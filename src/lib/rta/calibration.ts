@@ -19,7 +19,7 @@ export function parseCalibrationFile(name: string, contents: string): MicCalibra
   const points: Array<readonly [number, number]> = [];
   let sensitivityDb: number | undefined;
 
-  for (const line of contents.split(/\r?\n/)) {
+  for (const line of contents.split(/\r\n|\r|\n/)) {
     const sens = SENS_FACTOR.exec(line);
     if (sens) {
       sensitivityDb = parseFloat(sens[1]);

@@ -58,6 +58,14 @@ describe('parseCalibrationFile', () => {
     expect(cal.points).toEqual([[10.054, -2.4], [1000, 0], [20000, 1.5]]);
   });
 
+  it('reads files with old Mac (CR-only) line endings and a phase column, like the ECM999 file', () => {
+    const cal = parseCalibrationFile(
+      'ECM999 calibration file.TXT',
+      '      Hz      dB    phase\n\n    11.7  -11.03    24.4\r    17.6   -0.62    11.8\r  1002.0    0.42    -5.0\r 20003.9   -1.91  -112.1',
+    );
+    expect(cal.points).toEqual([[11.7, -11.03], [17.6, -0.62], [1002, 0.42], [20003.9, -1.91]]);
+  });
+
   it('rejects files without data', () => {
     expect(() => parseCalibrationFile('empty.txt', 'hello')).toThrow();
   });
