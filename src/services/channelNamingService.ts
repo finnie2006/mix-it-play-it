@@ -84,9 +84,16 @@ export class ChannelNamingService {
   public connectToMixer(websocket: WebSocket): void {
     this.websocket = websocket;
     console.log('🏷️ Connected channel naming to mixer WebSocket');
+    // Deliberately no push here: connecting must never silently overwrite the names
+    // on the mixer. Names are pulled from the mixer instead (syncFromMixer), and only
+    // written when the user edits, clears or imports them.
+  }
 
-    // Sync all current names to mixer
-    this.syncAllToMixer();
+  /** Re-reads names from storage after another part of the app (e.g. the setup wizard) changed them. */
+  public reloadFromStorage(): void {
+    this.channelNames.clear();
+    this.loadChannelNames();
+    this.notifyListeners();
   }
 
   public disconnect(): void {

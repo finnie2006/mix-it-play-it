@@ -1,0 +1,342 @@
+import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsService';
+import { channelNamingService, type ChannelName } from './channelNamingService';
+
+export type WizardSoftware = 'mairlist' | 'radiodj' | 'none';
+export type MappingMode = 'merge' | 'replace';
+
+export interface WizardMic {
+  channel: number;
+  name: string;
+}
+
+export interface WizardPlayer {
+  channel: number;
+  name: string;
+  isStereo: boolean;
+  startCommand: string;
+  stopCommand: string;
+}
+
+export interface WizardState {
+  software: WizardSoftware;
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+  mics: WizardMic[];
+  speakerMuteType: SpeakerMuteConfig['muteType'];
+  speakerMuteBus: number;
+  speakerMuteGroup: number;
+  players: WizardPlayer[];
+  mappingMode: MappingMode;
+  busMeterEnabled: boolean;
+  busMeterBus: number;
+  busMeterLabel: string;
+  mainLabel: string;
+  mixerIP: string;
+  autoConnect: boolean;
+  writeNamesToMixer: boolean;
+}
+
+export const CHANNEL_COUNT = 16;
+const MAX_NAME_LENGTH = 12; // X-Air channel names are limited to 12 characters
+
+const FADE_UP_THRESHOLD = 10;
+const FADE_DOWN_THRESHOLD = 5;
+
+const SETTINGS_KEY = 'xair-controller-settings';
+const CHANNEL_NAMES_KEY = 'channel-names';
+const ADVANCED_KEY = 'advancedSettings';
+const BACKUP_KEY = 'setup-wizard-backup';
+const DONE_KEY = 'setup-wizard-done';
+const BACKED_UP_KEYS = [SETTINGS_KEY, CHANNEL_NAMES_KEY, ADVANCED_KEY];
+
+export const DEFAULT_PORTS: Record<Exclude<WizardSoftware, 'none'>, number> = {
+  mairlist: 9300,
+  radiodj: 8090,
+};
+
+export const defaultPlayerCommands = (software: WizardSoftware, playerNumber: number) => {
+  switch (software) {
+    case 'mairlist':
+      return { start: `PLAYER 1-${playerNumber} START`, stop: `PLAYER 1-${playerNumber} STOP` };
+    case 'radiodj':
+      return { start: 'PlayPlaylist', stop: 'StopPlayer' };
+    default:
+      return { start: '', stop: '' };
+  }
+};
+
+export const clampName = (name: string) => name.slice(0, MAX_NAME_LENGTH);
+
+/** Channels a player occupies on the mixer (stereo uses the next channel too). */
+const channelsOf = (channel: number, isStereo: boolean) => (isStereo ? [channel, channel + 1] : [channel]);
+
+/** Pre-fills the wizard from what is already configured, so re-running it starts from the current setup. */
+export const loadInitialWizardState = (): WizardState => {
+  const settings = SettingsService.loadSettings();
+  const advanced = readJson<Record<string, unknown>>(ADVANCED_KEY) ?? {};
+  const hasRadio = settings.radioSoftware.enabled;
+  const software: WizardSoftware = hasRadio ? settings.radioSoftware.type : 'mairlist';
+  const names = new Map((readJson<ChannelName[]>(CHANNEL_NAMES_KEY) ?? []).map(n => [n.channel, n.name]));
+
+  const mics: WizardMic[] = settings.speakerMute.enabled
+    ? settings.speakerMute.triggerChannels.map(ch => ({ channel: ch, name: names.get(ch) ?? `MIC ${ch}` }))
+    : [];
+
+  const micChannels = new Set(mics.map(m => m.channel));
+  const seenChannels = new Set<number>();
+  const players: WizardPlayer[] = settings.faderMappings
+    .filter(m => m.enabled && !micChannels.has(m.channel))
+    .filter(m => !seenChannels.has(m.channel) && !!seenChannels.add(m.channel)) // one player per channel
+    .map(m => ({
+      channel: m.channel,
+      name: names.get(m.channel) ?? m.description,
+      isStereo: m.isStereo,
+      startCommand: m.command,
+      stopCommand: m.fadeDownCommand ?? '',
+    }));
+
+  return {
+    software,
+    host: settings.radioSoftware.host || 'localhost',
+    port: settings.radioSoftware.port || DEFAULT_PORTS[settings.radioSoftware.type],
+    username: settings.radioSoftware.username ?? '',
+    password: settings.radioSoftware.password ?? '',
+    mics,
+    speakerMuteType: settings.speakerMute.muteType,
+    speakerMuteBus: settings.speakerMute.busNumber ?? 1,
+    speakerMuteGroup: settings.speakerMute.muteGroupNumber ?? 1,
+    players,
+    mappingMode: 'merge',
+    busMeterEnabled: settings.busMeter?.enabled ?? false,
+    busMeterBus: settings.busMeter?.busNumber ?? 1,
+    busMeterLabel: settings.busMeter?.label ?? 'CRM',
+    mainLabel: settings.mainLR?.label ?? 'PGM',
+    mixerIP: typeof advanced.autoConnectIP === 'string' ? advanced.autoConnectIP : '',
+    autoConnect: advanced.autoConnectEnabled === true,
+    writeNamesToMixer: false,
+  };
+};
+
+/** Returns human-readable problems; the wizard cannot be applied while any exist. */
+export const validateWizard = (state: WizardState): string[] => {
+  const errors: string[] = [];
+  const used = new Map<number, string>();
+
+  const claim = (channel: number, owner: string) => {
+    if (channel < 1 || channel > CHANNEL_COUNT) {
+      errors.push(`${owner}: channel ${channel} does not exist (1-${CHANNEL_COUNT}).`);
+      return;
+    }
+    const existing = used.get(channel);
+    if (existing) errors.push(`Channel ${channel} is used by both "${existing}" and "${owner}".`);
+    else used.set(channel, owner);
+  };
+
+  state.mics.forEach((mic, i) => claim(mic.channel, mic.name || `Mic ${i + 1}`));
+  state.players.forEach((p, i) => channelsOf(p.channel, p.isStereo).forEach(ch => claim(ch, p.name || `Player ${i + 1}`)));
+
+  if (state.software !== 'none') {
+    if (!state.host.trim()) errors.push('Radio software host is empty.');
+    if (!Number.isInteger(state.port) || state.port < 1 || state.port > 65535) errors.push('Radio software port is invalid.');
+    state.players.forEach((p, i) => {
+      if (!p.startCommand.trim()) errors.push(`${p.name || `Player ${i + 1}`}: start command is empty.`);
+    });
+  }
+
+  if (state.autoConnect && !/^(\d{1,3}\.){3}\d{1,3}$/.test(state.mixerIP.trim())) {
+    errors.push('Auto-connect is on, but the mixer IP address is not valid.');
+  }
+
+  return errors;
+};
+
+/** A summary of what will change, shown on the review step before anything is written. */
+export const describeChanges = (state: WizardState) => {
+  const settings = SettingsService.loadSettings();
+  const wizardChannels = new Set(state.players.map(p => p.channel));
+  const existing = settings.faderMappings;
+  const removed = state.mappingMode === 'replace'
+    ? existing
+    : existing.filter(m => wizardChannels.has(m.channel));
+  return {
+    existingMappingCount: existing.length,
+    removedMappings: removed,
+    keptMappingCount: existing.length - removed.length,
+    newMappingCount: state.software === 'none' ? 0 : state.players.length,
+  };
+};
+
+const buildMappings = (state: WizardState, existing: FaderMapping[]): FaderMapping[] => {
+  const wizardChannels = new Set(state.players.map(p => p.channel));
+  const kept = state.mappingMode === 'replace' ? [] : existing.filter(m => !wizardChannels.has(m.channel));
+  if (state.software === 'none') return kept;
+
+  const created = state.players.map((p, i): FaderMapping => ({
+    id: `fader-wizard-${Date.now()}-${i}`,
+    channel: p.channel,
+    isStereo: p.isStereo,
+    followChannelName: false,
+    threshold: FADE_UP_THRESHOLD,
+    command: p.startCommand.trim(),
+    fadeDownThreshold: p.stopCommand.trim() ? FADE_DOWN_THRESHOLD : undefined,
+    fadeDownCommand: p.stopCommand.trim() || undefined,
+    enabled: true,
+    description: p.name || `Player ${i + 1}`,
+    listenToMute: false,
+  }));
+  return [...kept, ...created];
+};
+
+export const hasBackup = () => readBackup() !== null;
+export const getBackupDate = () => readBackup()?.date ?? null;
+
+/** True when the app has never been configured and the wizard has never been completed or dismissed. */
+export const shouldAutoOpenWizard = () => {
+  try {
+    return localStorage.getItem(DONE_KEY) === null && localStorage.getItem(SETTINGS_KEY) === null;
+  } catch {
+    return false;
+  }
+};
+
+export const markWizardDone = () => {
+  try {
+    localStorage.setItem(DONE_KEY, new Date().toISOString());
+  } catch {
+    // Not fatal: the wizard would just offer itself again next launch.
+  }
+};
+
+/**
+ * Writes the wizard result. A backup of every key it touches is stored first,
+ * so the previous configuration can always be restored from the wizard.
+ */
+export const applyWizard = (state: WizardState) => {
+  const errors = validateWizard(state);
+  if (errors.length > 0) throw new Error(errors[0]);
+
+  writeBackup();
+
+  const settings = SettingsService.loadSettings();
+
+  settings.radioSoftware = state.software === 'none'
+    ? { ...settings.radioSoftware, enabled: false }
+    : {
+        type: state.software,
+        host: state.host.trim(),
+        port: state.port,
+        username: state.username || undefined,
+        password: state.password || undefined,
+        enabled: true,
+      };
+
+  settings.faderMappings = buildMappings(state, settings.faderMappings);
+
+  settings.speakerMute = {
+    ...settings.speakerMute,
+    enabled: state.mics.length > 0,
+    triggerChannels: state.mics.map(m => m.channel),
+    followChannelNames: false,
+    triggerChannelNames: [],
+    muteType: state.speakerMuteType,
+    busNumber: state.speakerMuteBus,
+    muteGroupNumber: state.speakerMuteGroup,
+    threshold: FADE_UP_THRESHOLD,
+  };
+
+  settings.busMeter = {
+    enabled: state.busMeterEnabled,
+    busNumber: state.busMeterBus,
+    label: state.busMeterLabel.trim() || 'CRM',
+    isStereo: settings.busMeter?.isStereo ?? true,
+  };
+  settings.mainLR = { label: state.mainLabel.trim() || 'PGM' };
+
+  SettingsService.saveSettings(settings);
+
+  // Channel names: update only the channels the wizard configured, keep the rest.
+  const names = new Map((readJson<ChannelName[]>(CHANNEL_NAMES_KEY) ?? []).map(n => [n.channel, n]));
+  for (const { channel, name } of [...state.mics, ...state.players]) {
+    if (!name.trim()) continue;
+    names.set(channel, { ...names.get(channel), channel, name: clampName(name.trim()) });
+  }
+  localStorage.setItem(CHANNEL_NAMES_KEY, JSON.stringify(Array.from(names.values())));
+  channelNamingService.reloadFromStorage();
+
+  const advanced = readJson<Record<string, unknown>>(ADVANCED_KEY) ?? {};
+  localStorage.setItem(ADVANCED_KEY, JSON.stringify({
+    ...advanced,
+    autoConnectEnabled: state.autoConnect,
+    autoConnectIP: state.autoConnect ? state.mixerIP.trim() : (advanced.autoConnectIP ?? ''),
+  }));
+
+  markWizardDone();
+};
+
+/** Sends the wizard's channel names to the mixer. Only called when the user explicitly opted in. */
+export const writeNamesToMixer = (state: WizardState, bridgeUrl = 'ws://localhost:8080'): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const entries = [...state.mics, ...state.players].filter(e => e.name.trim());
+    if (entries.length === 0) {
+      resolve(0);
+      return;
+    }
+    const ws = new WebSocket(bridgeUrl);
+    const timeout = setTimeout(() => {
+      ws.close();
+      reject(new Error('Bridge did not respond'));
+    }, 5000);
+    ws.onopen = () => {
+      for (const { channel, name } of entries) {
+        ws.send(JSON.stringify({ type: 'set-channel-name', channel, name: clampName(name.trim()) }));
+      }
+      clearTimeout(timeout);
+      // Give the socket a moment to flush before closing.
+      setTimeout(() => ws.close(), 500);
+      resolve(entries.length);
+    };
+    ws.onerror = () => {
+      clearTimeout(timeout);
+      reject(new Error('Could not reach the bridge'));
+    };
+  });
+
+/** Puts back exactly what was stored before the last wizard run. */
+export const restoreBackup = () => {
+  const backup = readBackup();
+  if (!backup) throw new Error('No backup available');
+  for (const key of BACKED_UP_KEYS) {
+    const value = backup.values[key];
+    if (value === null || value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  }
+  channelNamingService.reloadFromStorage();
+};
+
+interface WizardBackup {
+  date: string;
+  values: Record<string, string | null>;
+}
+
+function writeBackup() {
+  const backup: WizardBackup = {
+    date: new Date().toISOString(),
+    values: Object.fromEntries(BACKED_UP_KEYS.map(key => [key, localStorage.getItem(key)])),
+  };
+  localStorage.setItem(BACKUP_KEY, JSON.stringify(backup));
+}
+
+function readBackup(): WizardBackup | null {
+  return readJson<WizardBackup>(BACKUP_KEY);
+}
+
+function readJson<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}

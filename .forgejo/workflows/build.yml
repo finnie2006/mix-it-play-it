@@ -1,0 +1,58 @@
+# Forgejo variant of .github/workflows/build.yml.
+# Forgejo picks up .forgejo/workflows/ and ignores .github/workflows/ when this directory exists,
+# so GitHub keeps using its own workflow unchanged.
+#
+# Differences from the GitHub workflow:
+# - Artifacts are uploaded with Forgejo's fork of upload-artifact. The upstream
+#   actions/upload-artifact@v4 refuses to run on Forgejo ("not supported on GHES").
+# - Linux only: the runner provides ubuntu-latest, there is no windows-latest runner.
+# - No GitHub release job (softprops/action-gh-release only works against github.com).
+
+name: Build X-Air radio App
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install bridge server dependencies
+        working-directory: bridge-server
+        run: npm ci
+
+      - name: Validate application
+        run: npm run lint && npm run typecheck && npm test
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+      - name: Audit bridge production dependencies
+        working-directory: bridge-server
+        run: npm audit --omit=dev
+
+      - name: Build application
+        run: npm run electron:build:linux
+
+      - name: Upload artifacts
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: linux-build
+          path: dist-electron/*.AppImage
+          retention-days: 30

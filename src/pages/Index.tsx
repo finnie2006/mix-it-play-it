@@ -9,9 +9,12 @@ import { AdvancedSettingsModal } from '@/components/AdvancedSettingsModal';
 import { SceneQuickSwitcher } from '@/components/SceneQuickSwitcher';
 import { SilenceAlarm } from '@/components/SilenceAlarm';
 import { CloudSyncModal } from '@/components/CloudSyncModal';
+import { SetupWizard } from '@/components/SetupWizard';
+import { shouldAutoOpenWizard } from '@/services/setupWizardService';
+import type { WizardState } from '@/services/setupWizardService';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { AudioLines, Gauge, Radio, Settings, Shield, ShieldOff, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, Gauge, Radio, Settings, Shield, ShieldOff, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useMixer } from '@/hooks/useMixer';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
@@ -51,6 +54,9 @@ const Index = () => {
   const [currentTab, setCurrentTab] = useState('dashboard');
   const [isEndUserMode, setIsEndUserMode] = useState(false);
   const [configPanelTab, setConfigPanelTab] = useState('radio');
+  const [isWizardOpen, setIsWizardOpen] = useState(shouldAutoOpenWizard);
+  // Remounts the configuration panel after the wizard so its tabs show the new settings.
+  const [settingsVersion, setSettingsVersion] = useState(0);
   const { isFullscreen, toggleFullscreen } = useFullscreen();
   const hasAutoConnected = useRef(false);
 
@@ -94,6 +100,18 @@ const Index = () => {
     }
   };
 
+  const handleWizardApplied = (state: WizardState | null) => {
+    reloadMappings();
+    setSettingsVersion(v => v + 1);
+    if (state?.autoConnect && state.mixerIP.trim()) {
+      setMixerIP(state.mixerIP.trim());
+    } else if (state === null) {
+      // Restored from backup: pick up whichever IP the backup had.
+      const restored = loadAutoConnectSettings();
+      if (restored) setMixerIP(restored.ip);
+    }
+  };
+
   // Handle quick channel configuration from dashboard
   const handleConfigureChannel = (_channel: number) => {
     setConfigPanelTab('faders'); // Set to fader mappings tab
@@ -131,6 +149,10 @@ const Index = () => {
               <p className="text-slate-400 app-header-subtitle text-sm">Professional X-Air 16/18 control for radio broadcasting</p>
             </div>
             <div className="flex flex-wrap gap-2 app-header-actions w-full md:w-auto justify-end">
+              <Button variant="outline" className={HEADER_BUTTON_CLASS} onClick={() => setIsWizardOpen(true)}>
+                <Wand2 size={16} />
+                Setup Wizard
+              </Button>
               <CloudSyncModal />
               <AdvancedSettingsModal onAutoConnectChange={handleAutoConnectChange} />
               <div className="fullscreen-btn-container hidden-in-classic">
@@ -224,6 +246,7 @@ const Index = () => {
             
             <TabsContent value="config">
               <ConfigurationPanel 
+                key={settingsVersion}
                 mixerModel={mixerModel} 
                 channelNames={channelNames}
                 onSettingsUpdate={reloadMappings}
@@ -234,6 +257,13 @@ const Index = () => {
           </Tabs>
         </div>
       </div>
+
+      <SetupWizard
+        open={isWizardOpen}
+        onOpenChange={setIsWizardOpen}
+        onApplied={handleWizardApplied}
+        isConnected={isConnected && mixerValidated}
+      />
     </div>
   );
 };

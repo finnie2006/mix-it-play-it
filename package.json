@@ -76,7 +76,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "concurrently": "^10.0.6",
-    "electron": "^44.9.0",
+    "electron": "^45.5.0",
     "electron-builder": "^26.15.3",
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -150,6 +150,8 @@
     }
   },
   "overrides": {
-    "ws": "^8.22.0"
+    "ws": "^8.22.0",
+    "minimatch@9": "^11.0.9",
+    "minimatch@10": "^11.0.9"
   }
 }
