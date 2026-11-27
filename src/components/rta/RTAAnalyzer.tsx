@@ -546,7 +546,7 @@ export const RTAAnalyzer: React.FC = () => {
             <div className="space-y-4">
               <Button
                 onClick={toggleNoise}
-                className={cn('w-full text-ink', noiseActive ? 'bg-bad hover:bg-bad/85' : 'bg-primary hover:bg-primary/85')}
+                className={cn('w-full text-on-fill', noiseActive ? 'bg-bad hover:bg-bad/85' : 'bg-primary hover:bg-primary/85')}
               >
                 {noiseActive ? <Square /> : <Play />}
                 {noiseActive ? 'Stop pink noise' : 'Start pink noise'}

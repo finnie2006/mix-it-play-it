@@ -8,6 +8,7 @@ import { AnalysisResult, Finding, FlatnessRating } from '@/lib/rta/analysis';
 import { BANDS, formatFrequency } from '@/lib/rta/bands';
 import { cn } from '@/lib/utils';
 import { SEVERITY_STYLES } from './severity';
+import { MixerEqApply } from './MixerEqApply';
 
 const RATING_LABEL: Record<FlatnessRating, string> = {
   excellent: 'Excellent',
@@ -188,6 +189,7 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
                   </tbody>
                 </table>
               )}
+              {analysis.peq.length > 0 && <MixerEqApply filters={analysis.peq} />}
             </TabsContent>
 
             <TabsContent value="geq" className="mt-3">

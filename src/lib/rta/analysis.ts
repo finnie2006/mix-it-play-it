@@ -499,8 +499,19 @@ function regionFinding(region: Region, isCancellation: boolean, peq: EqFilter[])
 
   if (region.sign > 0) {
     const f = band.nominal;
+    // A broad, strong lift that stays in the sub range is a level problem, not a room mode
+    const subTooLoud = region.width >= 3 && region.peakDb >= 8 && BANDS[region.end].nominal <= 125;
     const [title, cause, acoustic] =
-      f < 300
+      subTooLoud
+        ? [
+            `Too much sub-bass ${range}`,
+            'A broad lift this large below 125 Hz usually means the subwoofer level is set too high (or the speakers boost bass), rather than a room mode.',
+            [
+              `With subwoofers: turn the sub level down by about ${Math.round(mean(region.values))} dB first (on the sub or its amp/bus), then re-measure.`,
+              'Check the crossover and polarity of the sub against the tops, and the speakers’ own bass/boundary switches.',
+            ],
+          ]
+        : f < 300
         ? [
             region.width <= 2 ? `Room resonance at ${freq}` : `Bass build-up ${range}`,
             'Low-frequency peaks are almost always room modes or boundary gain from walls and corners.',
@@ -528,7 +539,9 @@ function regionFinding(region: Region, isCancellation: boolean, peq: EqFilter[])
       severity,
       title,
       detail: `${fmtDb(region.peakDb)} above target at ${freq}. ${cause}`,
-      actions: [...(eqAction ? [eqAction] : []), ...acoustic],
+      actions: subTooLoud
+        ? [...acoustic, ...(eqAction ? [`Only if a lift remains after that: ${eqAction}`] : [])]
+        : [...(eqAction ? [eqAction] : []), ...acoustic],
       frequency: f,
     };
   }

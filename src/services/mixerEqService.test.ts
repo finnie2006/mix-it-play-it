@@ -1,0 +1,78 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { eqAddresses, planMixerEq } from '@/lib/rta/mixerEq';
+
+/** A mixer that stores what it is sent and answers queries, like an XR18 over the bridge. */
+const mixer = vi.hoisted(() => ({
+  values: new Map<string, number>(),
+  answers: true,
+  /** Simulates the mixer rounding/ignoring a value */
+  tamper: null as null | ((address: string, value: number) => number),
+}));
+
+vi.mock('./bridgeClient', () => ({
+  bridgeClient: {
+    send(message: { address: string; args: { value: number }[] }) {
+      const value = message.args[0].value;
+      mixer.values.set(message.address, mixer.tamper ? mixer.tamper(message.address, value) : value);
+      return true;
+    },
+    async request(message: { address: string }) {
+      if (!mixer.answers || !mixer.values.has(message.address)) throw new Error('No reply');
+      return { type: 'osc', address: message.address, args: [{ value: mixer.values.get(message.address) }] };
+    },
+  },
+}));
+
+const { applyMixerEq, getEqBackup, readMixerEq, restoreMixerEq } = await import('./mixerEqService');
+
+// What the user's Main LR looked like: low cut + gentle cuts + high shelf
+const ORIGINAL = [1, 0, 0.225, 0.5, 0.2394, 2, 0.32, 0.45, 0.3944, 2, 0.49, 0.4583, 0.4366, 2, 0.735, 0.4917, 0.5352, 2, 0.83, 0.4417, 0.3944, 4, 0.905, 0.5167, 0.4648];
+const suggestion = planMixerEq([
+  { type: 'peak', frequency: 40, gainDb: -12, q: 1 },
+  { type: 'peak', frequency: 200, gainDb: -3.5, q: 4.3 },
+]);
+
+beforeEach(() => {
+  mixer.values.clear();
+  mixer.answers = true;
+  mixer.tamper = null;
+  eqAddresses('lr').forEach((address, i) => mixer.values.set(address, ORIGINAL[i]));
+});
+
+describe('applying EQ to the mixer', () => {
+  it('writes the suggestion and can put the original back exactly', async () => {
+    await applyMixerEq('lr', suggestion);
+    expect(await readMixerEq('lr')).toEqual(suggestion);
+
+    await restoreMixerEq('lr');
+    expect(eqAddresses('lr').map(a => mixer.values.get(a))).toEqual(ORIGINAL);
+    expect(getEqBackup('lr')).toBeNull();
+  });
+
+  it('keeps the original backup when applying twice', async () => {
+    await applyMixerEq('lr', suggestion);
+    await applyMixerEq('lr', planMixerEq([{ type: 'peak', frequency: 100, gainDb: -2, q: 2 }]));
+    await restoreMixerEq('lr');
+    expect(eqAddresses('lr').map(a => mixer.values.get(a))).toEqual(ORIGINAL);
+  });
+
+  it('writes nothing when the current EQ cannot be read', async () => {
+    mixer.answers = false;
+    await expect(applyMixerEq('lr', suggestion)).rejects.toThrow('did not answer');
+    expect(eqAddresses('lr').map(a => mixer.values.get(a))).toEqual(ORIGINAL);
+    expect(getEqBackup('lr')).toBeNull();
+  });
+
+  it('reports when the mixer ends up with different values', async () => {
+    mixer.tamper = (address, value) => (address.endsWith('/g') ? 0.5 : value);
+    await expect(applyMixerEq('lr', suggestion)).rejects.toThrow('different EQ values');
+    expect(getEqBackup('lr')).not.toBeNull(); // the original can still be restored
+  });
+
+  it('only touches the selected bus', async () => {
+    eqAddresses('bus3').forEach(address => mixer.values.set(address, 0));
+    await applyMixerEq('bus3', suggestion);
+    expect(mixer.values.get('/bus/3/eq/1/g')).toBeCloseTo(0.1); // -12 dB
+    expect(eqAddresses('lr').map(a => mixer.values.get(a))).toEqual(ORIGINAL);
+  });
+});

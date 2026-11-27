@@ -4,6 +4,7 @@ import { parseCalibrationFile } from './calibration';
 import { filterResponseDb, qFromOctaves } from './eq';
 import { analyzeMeasurement, assessLiveInput } from './analysis';
 import { TARGET_CURVES } from './targets';
+import { decodeFrequency, decodeGain, decodeQ, encodeFrequency, encodeGain, encodeQ, planMixerEq } from './mixerEq';
 
 const SAMPLE_RATE = 48000;
 const FFT_SIZE = 16384;
@@ -170,6 +171,23 @@ describe('analyzeMeasurement', () => {
   });
 });
 
+describe('sub-bass level', () => {
+  it('blames the subwoofer level for a broad, strong lift below 125 Hz', () => {
+    const levels = new Array<number>(BAND_COUNT).fill(-40);
+    for (const f of [31.5, 40, 50, 63, 80]) levels[bandIndex(f)] = -25;
+    const result = analyzeMeasurement({ bandLevelsDb: levels, target: TARGET_CURVES.flat, calibration: null });
+    const finding = result.findings.find(f => f.title.startsWith('Too much sub-bass'));
+    expect(finding?.actions[0]).toContain('turn the sub level down by about 15 dB');
+  });
+
+  it('still calls a narrow low peak a room resonance', () => {
+    const levels = new Array<number>(BAND_COUNT).fill(-40);
+    levels[bandIndex(50)] = -30;
+    const result = analyzeMeasurement({ bandLevelsDb: levels, target: TARGET_CURVES.flat, calibration: null });
+    expect(result.findings.some(f => f.title === 'Room resonance at 50 Hz')).toBe(true);
+  });
+});
+
 describe('assessLiveInput', () => {
   const base = { inputActive: true, noiseActive: true, rmsDbfs: -25, peakDbfs: -12, snrDb: 30 };
 
@@ -198,5 +216,31 @@ describe('formatFrequency', () => {
     expect(formatFrequency(125)).toBe('125 Hz');
     expect(formatFrequency(1250)).toBe('1.25 kHz');
     expect(formatFrequency(16000)).toBe('16 kHz');
+  });
+});
+
+describe('X Air EQ scaling', () => {
+  // Values read from a real XR18
+  it('matches the mixer for frequency, gain and Q', () => {
+    expect(decodeFrequency(0.49)).toBeCloseTo(590, -1);
+    expect(encodeFrequency(1000)).toBeCloseTo(0.565, 3);
+    expect(decodeGain(0.4583333)).toBeCloseTo(-1.25, 2);
+    expect(encodeGain(-12)).toBeCloseTo(0.1, 5);
+    expect(encodeQ(2)).toBeCloseTo(0.4647887, 5);
+    expect(encodeQ(10)).toBe(0);
+    expect(encodeQ(0.3)).toBe(1);
+  });
+
+  it('round-trips within one mixer step', () => {
+    for (const hz of [31.5, 40, 200, 4000]) expect(decodeFrequency(encodeFrequency(hz)) / hz).toBeCloseTo(1, 1);
+    expect(decodeGain(encodeGain(-3.5))).toBeCloseTo(-3.5, 5);
+    expect(decodeQ(encodeQ(4.3))).toBeCloseTo(4.3, 0);
+  });
+
+  it('fills unused bands with 0 dB so old settings do not linger', () => {
+    const state = planMixerEq([{ type: 'peak', frequency: 40, gainDb: -12, q: 1 }]);
+    expect(state.on).toBe(1);
+    expect(state.bands).toHaveLength(6);
+    expect(state.bands.slice(1).every(b => b.type === 2 && b.g === 0.5)).toBe(true);
   });
 });
