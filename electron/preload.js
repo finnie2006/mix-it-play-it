@@ -1,5 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const subscribe = (channel, callback) => {
+  ipcRenderer.on(channel, callback);
+  return () => ipcRenderer.removeListener(channel, callback);
+};
+
 contextBridge.exposeInMainWorld('electronAPI', {
   getBridgeStatus: () => ipcRenderer.invoke('bridge-status'),
   onBridgeMessage: (callback) => ipcRenderer.on('bridge-message', callback),
@@ -9,8 +14,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   fullscreen: {
     setFullscreen: (enabled) => ipcRenderer.invoke('set-fullscreen', enabled),
     getState: () => ipcRenderer.invoke('get-fullscreen-state'),
-    onRequestExit: (callback) => ipcRenderer.on('request-fullscreen-exit', callback),
-    onFullscreenChanged: (callback) => ipcRenderer.on('fullscreen-changed', callback)
+    // Both subscriptions return an unsubscribe function so React effects can clean up
+    onRequestExit: (callback) => subscribe('request-fullscreen-exit', callback),
+    onFullscreenChanged: (callback) => subscribe('fullscreen-changed', callback)
   },
   
   // Cloud Sync Server

@@ -101,7 +101,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
         <Card className="bg-blue-900/20 border-blue-600/30">
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
-              <Info size={20} className="text-blue-400 mt-1 flex-shrink-0" />
+              <Info size={20} className="text-blue-400 mt-1 shrink-0" />
               <div className="space-y-2">
                 <h4 className="font-medium text-blue-400">Radio Speaker Mute</h4>
                 <p className="text-sm text-slate-300">

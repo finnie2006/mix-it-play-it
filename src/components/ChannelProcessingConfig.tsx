@@ -329,7 +329,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
           compressor: new Map(parsed.compressor || [])
         };
       }
-    } catch (_error) {
+    } catch (error) {
       console.error('Failed to load channel processing settings:', error);
     }
     return { hpf: new Map(), gate: new Map(), compressor: new Map() };
@@ -344,7 +344,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
         compressor: Array.from(comp.entries())
       };
       localStorage.setItem('channelProcessingSettings', JSON.stringify(toSave));
-    } catch (_error) {
+    } catch (error) {
       console.error('Failed to save channel processing settings:', error);
     }
   };
@@ -573,7 +573,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
           setWsConnected(false);
           setWebsocket(null);
         };
-      } catch (_error) {
+      } catch (error) {
         console.error('🎛️ Failed to connect WebSocket:', error);
       }
     };

@@ -11,6 +11,23 @@ import { SettingsService, BusMeterConfig, MainLRConfig } from '@/services/settin
 import { formatTime, getTimeSettings, TimeSettings } from '@/lib/utils';
 import { Activity, Clock, Maximize, Minimize, Mic, Settings, VolumeX } from 'lucide-react';
 
+const SpeakerMuteIndicator: React.FC<{ enabled: boolean; isMuted: boolean }> = ({ enabled, isMuted }) => {
+  if (!enabled) return null;
+
+  return (
+    <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${
+      isMuted
+        ? 'bg-red-600/20 border border-red-500/50'
+        : 'bg-green-600/20 border border-green-500/50'
+    }`}>
+      <VolumeX className={isMuted ? 'text-red-400' : 'text-green-400'} size={16} />
+      <span className={`font-medium ${isMuted ? 'text-red-300' : 'text-green-300'}`}>
+        {isMuted ? 'ON AIR - TALKING' : 'SPEAKERS ACTIVE'}
+      </span>
+    </div>
+  );
+};
+
 interface VUMeterDashboardProps {
   isConnected?: boolean;
   endUserMode?: boolean;
@@ -20,7 +37,15 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const [meterData, setMeterData] = useState<VUMeterData | null>(null);
   const [serviceConnected, setServiceConnected] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [micChannels, setMicChannels] = useState<number[]>([]);
+  const [micChannels, setMicChannels] = useState<number[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('vuMeter_micChannels') ?? '[]');
+      return Array.isArray(saved) ? saved : [];
+    } catch (error) {
+      console.warn('Error parsing saved mic channels:', error);
+      return [];
+    }
+  });
   const [showMicSettings, setShowMicSettings] = useState(false);
   const [showBusSettings, setShowBusSettings] = useState(false);
   const [firmwareVersion, setFirmwareVersion] = useState<string | null>(null);
@@ -28,7 +53,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [passwordProtectionEnabled, setPasswordProtectionEnabled] = useState(false);
   const [savedPassword, setSavedPassword] = useState('');
-  const [timeSettings, setTimeSettings] = useState<TimeSettings>({ use24Hour: true });
+  const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
   const isElectron = typeof window !== 'undefined' && window.electronAPI;
   const [speakerMuteConfig, setSpeakerMuteConfig] = useState<{ enabled: boolean; isMuted: boolean; triggerChannels: number[] }>({
     enabled: false,
@@ -63,7 +88,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           
           setPasswordProtectionEnabled(isEnabled);
           setSavedPassword(settings.password || '');
-        } catch (_error) {
+        } catch (error) {
           console.error('Failed to parse settings:', error);
         }
       }
@@ -99,9 +124,6 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   // Load time settings
   useEffect(() => {
-    const loadedTimeSettings = getTimeSettings();
-    setTimeSettings(loadedTimeSettings);
-
     // Listen for storage changes to update time settings in real-time
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'timeSettings') {
@@ -147,8 +169,14 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       }
     };
 
-    window.electronAPI!.fullscreen.onFullscreenChanged(handleElectronFullscreenChange);
-    window.electronAPI!.fullscreen.onRequestExit(handleElectronRequestExit);
+    // Unsubscribe on re-run: stale handlers would otherwise keep the old
+    // endUserMode value and could exit fullscreen without the password.
+    const unsubscribeChanged = window.electronAPI!.fullscreen.onFullscreenChanged(handleElectronFullscreenChange);
+    const unsubscribeExit = window.electronAPI!.fullscreen.onRequestExit(handleElectronRequestExit);
+    return () => {
+      unsubscribeChanged?.();
+      unsubscribeExit?.();
+    };
   }, [isElectron, endUserMode, passwordProtectionEnabled]);
 
   // Handle fullscreen toggle
@@ -293,7 +321,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             unsubscribeFw();
           };
         }
-      } catch (_error) {
+      } catch (error) {
         console.error('Failed to connect VU meter service:', error);
         setServiceConnected(false);
       }
@@ -307,21 +335,6 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
     };
   }, [isConnected]);
 
-  // Load mic channels setting from localStorage
-  useEffect(() => {
-    const savedMicChannels = localStorage.getItem('vuMeter_micChannels');
-    if (savedMicChannels && savedMicChannels !== 'null') {
-      try {
-        const channels = JSON.parse(savedMicChannels);
-        if (Array.isArray(channels)) {
-          setMicChannels(channels);
-        }
-      } catch (_error) {
-        console.warn('Error parsing saved mic channels:', error);
-        setMicChannels([]);
-      }
-    }
-  }, []);
 
   // Save mic channels setting to localStorage
   const updateMicChannels = (channels: number[]) => {
@@ -616,22 +629,6 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   );
 
   // Speaker mute indicator component - updated to show real-time status
-  const SpeakerMuteIndicator = ({ className = "" }) => {
-    if (!speakerMuteConfig.enabled) return null;
-
-    return (
-      <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${className} ${
-        speakerMuteConfig.isMuted 
-          ? 'bg-red-600/20 border border-red-500/50' 
-          : 'bg-green-600/20 border border-green-500/50'
-      }`}>
-        <VolumeX className={speakerMuteConfig.isMuted ? 'text-red-400' : 'text-green-400'} size={16} />
-        <span className={`font-medium ${speakerMuteConfig.isMuted ? 'text-red-300' : 'text-green-300'}`}>
-          {speakerMuteConfig.isMuted ? 'ON AIR - TALKING' : 'SPEAKERS ACTIVE'}
-        </span>
-      </div>
-    );
-  };
 
   if (!isConnected) {
     return (
@@ -666,7 +663,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         
         {/* Fullscreen controls */}
         <div className="absolute top-4 right-4 z-10 flex items-center gap-2">
-          <SpeakerMuteIndicator />
+          <SpeakerMuteIndicator enabled={speakerMuteConfig.enabled} isMuted={speakerMuteConfig.isMuted} />
           <button
             onClick={() => {
               toggleFullscreen();
@@ -880,7 +877,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         </div>
         
         <div className="flex items-center gap-4">
-          <SpeakerMuteIndicator />
+          <SpeakerMuteIndicator enabled={speakerMuteConfig.enabled} isMuted={speakerMuteConfig.isMuted} />
           
           <div className="relative">
             <button

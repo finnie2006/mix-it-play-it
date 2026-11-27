@@ -10,10 +10,10 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
   if (!isVisible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-linear-to-br from-slate-900 via-slate-800 to-slate-900">
       {/* Background pattern */}
       <div className="absolute inset-0 opacity-10">
-        <div className="h-full w-full bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-green-400 via-transparent to-transparent"></div>
+        <div className="h-full w-full bg-[radial-gradient(circle_at_center,var(--tw-gradient-stops))] from-green-400 via-transparent to-transparent"></div>
       </div>
       
       <div className="relative flex flex-col items-center justify-center space-y-8">
@@ -28,7 +28,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
           </div>
           
           {/* Main logo container */}
-          <div className="relative w-24 h-24 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-2xl">
+          <div className="relative w-24 h-24 bg-linear-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-2xl">
             <Radio className="text-white" size={40} />
           </div>
         </div>
@@ -53,7 +53,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
           
           {/* Progress bar */}
           <div className="w-64 h-3 bg-slate-700 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-green-400 to-green-600 rounded-full animate-loading-bar"></div>
+            <div className="h-full bg-linear-to-r from-green-400 to-green-600 rounded-full animate-loading-bar"></div>
           </div>
           
           <p className="text-slate-400 text-sm">Initializing...</p>

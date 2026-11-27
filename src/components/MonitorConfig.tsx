@@ -62,55 +62,6 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
   });
   const { toast } = useToast();
 
-  // Connect to bridge WebSocket
-  useEffect(() => {
-    let ws: WebSocket | null = null;
-
-    const connectWebSocket = () => {
-      try {
-        ws = new WebSocket('ws://localhost:8080');
-
-        ws.onopen = () => {
-          console.log('🎧 Monitor config WebSocket connected');
-          setWsConnected(true);
-          setWebsocket(ws);
-
-          // Request current settings
-          requestCurrentSettings(ws);
-        };
-
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            handleMixerResponse(data);
-          } catch (_error) {
-            // Ignore non-JSON messages
-          }
-        };
-
-        ws.onerror = (error) => {
-          console.error('🎧 WebSocket error:', error);
-          setWsConnected(false);
-        };
-
-        ws.onclose = () => {
-          console.log('🎧 Monitor config WebSocket disconnected');
-          setWsConnected(false);
-          setWebsocket(null);
-        };
-      } catch (_error) {
-        console.error('🎧 Failed to connect WebSocket:', error);
-      }
-    };
-
-    connectWebSocket();
-
-    return () => {
-      if (ws) {
-        ws.close();
-      }
-    };
-  }, []);
 
   // Request current settings from mixer
   const requestCurrentSettings = (ws: WebSocket) => {
@@ -190,6 +141,57 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
         break;
     }
   };
+
+  // Connect to bridge WebSocket
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+
+    const connectWebSocket = () => {
+      try {
+        const socket = new WebSocket('ws://localhost:8080');
+        ws = socket;
+
+        socket.onopen = () => {
+          console.log('🎧 Monitor config WebSocket connected');
+          setWsConnected(true);
+          setWebsocket(socket);
+
+          // Request current settings
+          requestCurrentSettings(socket);
+        };
+
+        socket.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            handleMixerResponse(data);
+          } catch (_error) {
+            // Ignore non-JSON messages
+          }
+        };
+
+        socket.onerror = (error) => {
+          console.error('🎧 WebSocket error:', error);
+          setWsConnected(false);
+        };
+
+        socket.onclose = () => {
+          console.log('🎧 Monitor config WebSocket disconnected');
+          setWsConnected(false);
+          setWebsocket(null);
+        };
+      } catch (error) {
+        console.error('🎧 Failed to connect WebSocket:', error);
+      }
+    };
+
+    connectWebSocket();
+
+    return () => {
+      if (ws) {
+        ws.close();
+      }
+    };
+  }, []);
 
   // Send OSC command to mixer
   const sendOSC = (address: string, args: { type: string; value: number }[]) => {

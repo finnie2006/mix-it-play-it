@@ -5,7 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { sceneService, Scene } from '@/services/sceneService';
-import { Play, Save, RefreshCw, Film, CheckCircle } from 'lucide-react';
+import { Play, Save, RefreshCw, Film, CheckCircle, AlertTriangle } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import {
   Dialog,
   DialogContent,
@@ -25,6 +26,8 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
   const [saveSceneId, setSaveSceneId] = useState<number>(0);
   const [saveSceneName, setSaveSceneName] = useState('');
+  const [overwriteAcknowledged, setOverwriteAcknowledged] = useState(false);
+  const [pendingLoad, setPendingLoad] = useState<{ id: number; name: string } | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -46,7 +49,9 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
     };
   }, [isConnected]);
 
-  const handleLoadScene = async (sceneId: number, sceneName: string) => {
+  const handleLoadScene = async () => {
+    if (!pendingLoad) return;
+    const { id: sceneId, name: sceneName } = pendingLoad;
     setIsLoading(true);
     try {
       await sceneService.loadScene(sceneId);
@@ -54,7 +59,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
         title: "Scene Loaded",
         description: `Successfully loaded scene: ${sceneName || `Scene ${sceneId + 1}`}`,
       });
-    } catch (_error) {
+    } catch (error) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to load scene",
@@ -62,10 +67,15 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
       });
     } finally {
       setIsLoading(false);
+      setPendingLoad(null);
     }
   };
 
+  const existingSaveScene = scenes.find(s => s.id === saveSceneId);
+  const saveSlotOccupied = !!existingSaveScene?.name?.trim();
+
   const handleSaveScene = async () => {
+    if (saveSlotOccupied && !overwriteAcknowledged) return;
     setIsLoading(true);
     try {
       await sceneService.saveScene(saveSceneId, saveSceneName);
@@ -75,7 +85,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
       });
       setIsSaveDialogOpen(false);
       setSaveSceneName('');
-    } catch (_error) {
+    } catch (error) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to save scene",
@@ -90,6 +100,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
     setSaveSceneId(sceneId);
     const existingScene = scenes.find(s => s.id === sceneId);
     setSaveSceneName(existingScene?.name || '');
+    setOverwriteAcknowledged(false);
     setIsSaveDialogOpen(true);
   };
 
@@ -193,7 +204,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
 
                     <div className="flex gap-2">
                       <Button
-                        onClick={() => handleLoadScene(scene.id, scene.name)}
+                        onClick={() => setPendingLoad({ id: scene.id, name: scene.name })}
                         disabled={isLoading || isCurrentScene}
                         size="sm"
                         className="flex-1 bg-blue-600 hover:bg-blue-500 text-white h-8"
@@ -245,6 +256,31 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                   Give this scene a descriptive name to easily identify it later
                 </p>
               </div>
+
+              {saveSlotOccupied ? (
+                <div className="rounded-md border border-red-500/50 bg-red-900/20 p-3 space-y-3">
+                  <p className="flex items-start gap-2 text-sm text-red-200">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-400" />
+                    <span>
+                      Slot #{saveSceneId + 1} already contains <strong className="text-white">"{existingSaveScene?.name}"</strong>.
+                      Saving replaces it permanently with the current mixer state.
+                    </span>
+                  </p>
+                  <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={overwriteAcknowledged}
+                      onChange={(e) => setOverwriteAcknowledged(e.target.checked)}
+                      className="h-4 w-4 accent-red-500"
+                    />
+                    Yes, overwrite "{existingSaveScene?.name}"
+                  </label>
+                </div>
+              ) : (
+                <p className="text-xs text-amber-300">
+                  Anything stored in slot #{saveSceneId + 1} on the mixer will be replaced.
+                </p>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <Button
@@ -256,15 +292,34 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
               </Button>
               <Button
                 onClick={handleSaveScene}
-                disabled={isLoading}
-                className="bg-green-600 hover:bg-green-500 text-white"
+                disabled={isLoading || (saveSlotOccupied && !overwriteAcknowledged)}
+                className={saveSlotOccupied
+                  ? 'bg-red-600 hover:bg-red-500 text-white'
+                  : 'bg-green-600 hover:bg-green-500 text-white'}
               >
                 <Save size={16} className="mr-2" />
-                {isLoading ? 'Saving...' : 'Save Scene'}
+                {isLoading ? 'Saving...' : saveSlotOccupied ? 'Overwrite Scene' : 'Save Scene'}
               </Button>
             </div>
           </DialogContent>
         </Dialog>
+
+        <ConfirmDialog
+          open={pendingLoad !== null}
+          title="Load scene?"
+          description={
+            <>
+              <p>
+                Load <strong className="text-white">{pendingLoad?.name || `Scene ${(pendingLoad?.id ?? 0) + 1}`}</strong> (#{(pendingLoad?.id ?? 0) + 1}) on the mixer?
+              </p>
+              <p>All current mixer settings that are not saved in a scene will be replaced.</p>
+            </>
+          }
+          confirmLabel="Load scene"
+          onConfirm={handleLoadScene}
+          onCancel={() => setPendingLoad(null)}
+          busy={isLoading}
+        />
       </CardContent>
     </Card>
   );

@@ -12,6 +12,10 @@ export interface SceneMetadata {
   lastUpdated: string;
 }
 
+const SCENE_COUNT = 64;
+const isValidSceneId = (id: unknown): id is number =>
+  typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < SCENE_COUNT;
+
 export class SceneService {
   private bridgeConnection: WebSocket | null = null;
   private sceneListeners: Set<(scenes: Scene[]) => void> = new Set();
@@ -54,7 +58,7 @@ export class SceneService {
           // Refresh scene list to get updated metadata
           this.requestSceneList();
         }
-      } catch (_error) {
+      } catch (error) {
         console.error('🎬 Error parsing scene service message:', error);
       }
     };
@@ -81,6 +85,11 @@ export class SceneService {
   // Load a scene by ID
   public loadScene(sceneId: number): Promise<void> {
     return new Promise((resolve, reject) => {
+      if (!isValidSceneId(sceneId)) {
+        reject(new Error(`Invalid scene slot: ${sceneId}`));
+        return;
+      }
+
       if (!this.bridgeConnection || this.bridgeConnection.readyState !== WebSocket.OPEN) {
         reject(new Error('Bridge not connected'));
         return;
@@ -117,6 +126,11 @@ export class SceneService {
   // Save current mixer state to a scene slot
   public saveScene(sceneId: number, name?: string): Promise<void> {
     return new Promise((resolve, reject) => {
+      if (!isValidSceneId(sceneId)) {
+        reject(new Error(`Invalid scene slot: ${sceneId}`));
+        return;
+      }
+
       if (!this.bridgeConnection || this.bridgeConnection.readyState !== WebSocket.OPEN) {
         reject(new Error('Bridge not connected'));
         return;

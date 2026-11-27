@@ -24,13 +24,15 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
   const [attempts, setAttempts] = useState(0);
   const { toast } = useToast();
 
-  // Reset state when modal opens
-  useEffect(() => {
+  // Reset state when the modal (re)opens ("adjust state when props change" pattern)
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
     if (isOpen) {
       setPassword('');
       setAttempts(0);
     }
-  }, [isOpen]);
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

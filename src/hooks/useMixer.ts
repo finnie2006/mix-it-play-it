@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { XAirWebSocket, FaderData, MuteData, OSCBridgeConfig } from '@/services/xairWebSocket';
 import { faderMappingService } from '@/services/faderMappingService';
 import { vuMeterService, VUMeterData } from '@/services/vuMeterService';
@@ -18,25 +18,18 @@ export const useMixer = (config: MixerConfig) => {
   const [muteStates, setMuteStates] = useState<Record<number, boolean>>({});
   const [faderStates, setFaderStates] = useState<Record<number, { isActive: boolean; commandExecuted: boolean }>>({});
   const [vuLevels, setVuLevels] = useState<Record<number, number>>({});
-  const [channelNames, setChannelNames] = useState<ChannelNameMap>({});
-  const [mixer, setMixer] = useState<XAirWebSocket | null>(null);
+  const [channelNames, setChannelNames] = useState<ChannelNameMap>(() => SettingsService.getAllChannelNames());
 
-  // Initialize mixer connection
+  // The constructor has no side effects; connecting happens explicitly via connect()
+  const mixer = useMemo(
+    () => (config.ip ? new XAirWebSocket(config.ip, config.port, config.model) : null),
+    [config.ip, config.port, config.model]
+  );
+
+  // Wire up mixer subscriptions
   useEffect(() => {
-    if (!config.ip) return;
-
-    // Cleanup previous mixer if exists
-    if (mixer) {
-      mixer.disconnect();
-    }
-
-    const xairMixer = new XAirWebSocket(config.ip, config.port, config.model);
-    setMixer(xairMixer);
-
-    // Reset states for new connection
-    setIsConnected(false);
-    setMixerValidated(false);
-    setMixerStatusMessage('');
+    if (!mixer) return;
+    const xairMixer = mixer;
 
     // Subscribe to connection status
     const unsubscribeStatus = xairMixer.onStatusChange(setIsConnected);
@@ -84,9 +77,6 @@ export const useMixer = (config: MixerConfig) => {
       });
     });
 
-    // Load existing channel names from storage
-    setChannelNames(SettingsService.getAllChannelNames());
-
     return () => {
       unsubscribeStatus();
       unsubscribeMixerStatus();
@@ -94,9 +84,13 @@ export const useMixer = (config: MixerConfig) => {
       unsubscribeMute();
       unsubscribeChannelNames();
       xairMixer.disconnect();
+
+      // Reset connection state so a new mixer instance starts clean
+      setIsConnected(false);
+      setMixerValidated(false);
+      setMixerStatusMessage('');
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config.ip, config.port, config.model]);
+  }, [mixer]);
 
   // Subscribe to fader mapping status updates
   useEffect(() => {
@@ -110,6 +104,7 @@ export const useMixer = (config: MixerConfig) => {
 
   // Subscribe to VU meter updates
   useEffect(() => {
+    let channelNameTimer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribeVU = vuMeterService.onMeterUpdate((data: VUMeterData) => {
       if (data.channels && Array.isArray(data.channels)) {
         const newVuLevels: Record<number, number> = {};
@@ -129,14 +124,14 @@ export const useMixer = (config: MixerConfig) => {
 
       // NEW: Request channel names when mixer is validated
       if (mixer) {
-        setTimeout(() => {
-          mixer.requestChannelNames();
-        }, 1000); // Small delay to ensure mixer is fully ready
+        // Small delay to ensure mixer is fully ready
+        channelNameTimer = setTimeout(() => mixer.requestChannelNames(), 1000);
       }
     }
 
     return () => {
       unsubscribeVU();
+      clearTimeout(channelNameTimer);
     };
   }, [isConnected, mixerValidated, mixer]);
 

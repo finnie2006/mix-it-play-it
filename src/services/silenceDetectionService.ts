@@ -30,7 +30,7 @@ export class SilenceDetectionService {
     silenceDuration: 0,
     lastAudioTime: Date.now(),
   };
-  private checkInterval: NodeJS.Timeout | null = null;
+  private checkInterval: ReturnType<typeof setTimeout> | null = null;
   private listeners: Set<(state: SilenceAlarmState) => void> = new Set();
   private currentLevels: { main: number[]; buses: number[]; channels: number[] } = {
     main: [-90, -90],
@@ -48,7 +48,7 @@ export class SilenceDetectionService {
       if (stored) {
         return { ...DEFAULT_CONFIG, ...JSON.parse(stored) };
       }
-    } catch (_error) {
+    } catch (error) {
       console.error('Failed to load silence detection config:', error);
     }
     return DEFAULT_CONFIG;

@@ -4,7 +4,7 @@ import { formatTime, getTimeSettings, TimeSettings } from '@/lib/utils';
 
 export const AnalogClock: React.FC = () => {
   const [time, setTime] = useState(new Date());
-  const [timeSettings, setTimeSettings] = useState<TimeSettings>({ use24Hour: true });
+  const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -16,9 +16,6 @@ export const AnalogClock: React.FC = () => {
 
   // Load time settings
   useEffect(() => {
-    const loadedTimeSettings = getTimeSettings();
-    setTimeSettings(loadedTimeSettings);
-
     // Listen for storage changes to update time settings in real-time
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'timeSettings') {
@@ -65,7 +62,7 @@ export const AnalogClock: React.FC = () => {
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke="var(--color-primary, #10b981)"
+                stroke="var(--scheme-primary, #10b981)"
                 strokeWidth="2"
               />
             );
@@ -87,7 +84,7 @@ export const AnalogClock: React.FC = () => {
                   y1={y1}
                   x2={x2}
                   y2={y2}
-                  stroke="var(--color-primary, #10b981)"
+                  stroke="var(--scheme-primary, #10b981)"
                   strokeWidth="1"
                   opacity="0.6"
                 />
@@ -102,7 +99,7 @@ export const AnalogClock: React.FC = () => {
             y1="100"
             x2={100 + Math.cos(hourAngle * Math.PI / 180) * 40}
             y2={100 + Math.sin(hourAngle * Math.PI / 180) * 40}
-            stroke="var(--color-primary, #f59e0b)"
+            stroke="var(--scheme-primary, #f59e0b)"
             strokeWidth="4"
             strokeLinecap="round"
           />
@@ -113,7 +110,7 @@ export const AnalogClock: React.FC = () => {
             y1="100"
             x2={100 + Math.cos(minuteAngle * Math.PI / 180) * 60}
             y2={100 + Math.sin(minuteAngle * Math.PI / 180) * 60}
-            stroke="var(--color-accent, #3b82f6)"
+            stroke="var(--scheme-accent, #3b82f6)"
             strokeWidth="3"
             strokeLinecap="round"
           />
@@ -124,7 +121,7 @@ export const AnalogClock: React.FC = () => {
             y1="100"
             x2={100 + Math.cos(secondAngle * Math.PI / 180) * 70}
             y2={100 + Math.sin(secondAngle * Math.PI / 180) * 70}
-            stroke="var(--color-danger, #ef4444)"
+            stroke="var(--scheme-danger, #ef4444)"
             strokeWidth="1"
             strokeLinecap="round"
           />
@@ -134,7 +131,7 @@ export const AnalogClock: React.FC = () => {
             cx="100"
             cy="100"
             r="4"
-            fill="var(--color-primary, #10b981)"
+            fill="var(--scheme-primary, #10b981)"
           />
         </svg>
       </div>

@@ -9,7 +9,7 @@ export interface BridgeConfig {
 
 export class IntegratedOSCBridge {
   private ws: WebSocket | null = null;
-  private reconnectTimer: NodeJS.Timeout | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private isActiveState = false;
   private isStopped = false;
   private messageHandlers: Set<(message: XAirMessage) => void> = new Set();
@@ -56,7 +56,7 @@ export class IntegratedOSCBridge {
             }
             
             this.notifyMessageHandlers(message);
-          } catch (_error) {
+          } catch (error) {
             console.error('Error parsing bridge message:', error);
           }
         };
@@ -85,7 +85,7 @@ export class IntegratedOSCBridge {
           }
         }, 5000);
 
-      } catch (_error) {
+      } catch (error) {
         console.error('❌ Failed to create WebSocket connection:', error);
         resolve(false);
       }

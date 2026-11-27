@@ -42,7 +42,9 @@ const COLOR_OPTIONS = [
 
 export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerModel, isConnected }) => {
   const maxChannels = mixerModel === 'X-Air 18' ? 16 : 16; // Both have 16 channels
-  const [channelNames, setChannelNames] = useState<Map<number, ChannelName>>(new Map());
+  const [channelNames, setChannelNames] = useState<Map<number, ChannelName>>(
+    () => new Map(channelNamingService.getAllChannelNames())
+  );
   const [editingChannel, setEditingChannel] = useState<number | null>(null);
   const [tempName, setTempName] = useState('');
   const [tempColor, setTempColor] = useState<number | undefined>();
@@ -88,7 +90,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
           setWsConnected(false);
           channelNamingService.disconnect();
         };
-      } catch (_error) {
+      } catch (error) {
         console.error('🏷️ Failed to connect WebSocket:', error);
       }
     };
@@ -113,19 +115,12 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
   }, [isConnected, wsConnected]);
 
   useEffect(() => {
-    loadChannelNames();
-
     const unsubscribe = channelNamingService.onChange((names) => {
       setChannelNames(new Map(names));
     });
 
     return unsubscribe;
   }, []);
-
-  const loadChannelNames = () => {
-    const names = channelNamingService.getAllChannelNames();
-    setChannelNames(new Map(names));
-  };
 
   const handleEditChannel = (channel: number) => {
     const existing = channelNames.get(channel);
@@ -312,7 +307,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
       setTimeout(() => {
         channelNamingService.syncFromMixer();
       }, 1000);
-    } catch (_error) {
+    } catch (error) {
       toast({
         title: 'Operation Failed',
         description: error instanceof Error ? error.message : 'Failed to perform channel operation',

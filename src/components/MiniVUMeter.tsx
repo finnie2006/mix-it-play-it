@@ -1,55 +1,22 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React from 'react';
+import { usePeakHold } from '@/hooks/usePeakHold';
 
 interface MiniVUMeterProps {
   level: number;
   className?: string;
 }
 
+// Convert dB level (-60..0 dB) to percentage for display
+const normalizeLevel = (db: number) => {
+  const minDb = -60;
+  const maxDb = 0;
+  return Math.max(0, Math.min(100, ((db - minDb) / (maxDb - minDb)) * 100));
+};
+
 export const MiniVUMeter: React.FC<MiniVUMeterProps> = ({ level, className = '' }) => {
-  const [peakHold, setPeakHold] = useState(-90);
-  const [isShowingPeak, setIsShowingPeak] = useState(false);
-  const peakTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Convert dB level to percentage for display
-  const normalizeLevel = (db: number) => {
-    const minDb = -60;
-    const maxDb = 0;
-    return Math.max(0, Math.min(100, ((db - minDb) / (maxDb - minDb)) * 100));
-  };
-
+  const { peak: peakHold, isHolding: isShowingPeak } = usePeakHold(level, 1500, normalizeLevel);
   const percentage = normalizeLevel(level);
   const peakPercentage = normalizeLevel(peakHold);
-
-  // Peak hold logic
-  useEffect(() => {
-    const currentPercentage = normalizeLevel(level);
-    const currentPeakPercentage = normalizeLevel(peakHold);
-    
-    if (currentPercentage > currentPeakPercentage) {
-      setPeakHold(level);
-      setIsShowingPeak(true);
-      
-      if (peakTimeoutRef.current) {
-        clearTimeout(peakTimeoutRef.current);
-      }
-      
-      peakTimeoutRef.current = setTimeout(() => {
-        setIsShowingPeak(false);
-        setTimeout(() => {
-          setPeakHold(-90);
-        }, 200);
-      }, 1500);
-    }
-  }, [level, peakHold]);
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (peakTimeoutRef.current) {
-        clearTimeout(peakTimeoutRef.current);
-      }
-    };
-  }, []);
 
   // Determine color based on level
   const getBarColor = (position: number) => {

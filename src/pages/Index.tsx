@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MixerDashboard } from '@/components/MixerDashboard';
 import { ConnectionStatus } from '@/components/ConnectionStatus';
 import { ConfigurationPanel } from '@/components/ConfigurationPanel';
 import { VUMeterDashboard } from '@/components/VUMeterDashboard';
+import { RTAAnalyzer } from '@/components/rta/RTAAnalyzer';
 import { HelpModal } from '@/components/HelpModal';
 import { AdvancedSettingsModal } from '@/components/AdvancedSettingsModal';
 import { SceneQuickSwitcher } from '@/components/SceneQuickSwitcher';
@@ -10,62 +11,51 @@ import { SilenceAlarm } from '@/components/SilenceAlarm';
 import { CloudSyncModal } from '@/components/CloudSyncModal';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Radio, Volume2, Settings, Shield, ShieldOff } from 'lucide-react';
+import { AudioLines, Gauge, Radio, Settings, Shield, ShieldOff, SlidersHorizontal } from 'lucide-react';
 import { useMixer } from '@/hooks/useMixer';
 import { FullscreenButton } from '@/components/FullscreenButton';
+import { useFullscreen } from '@/hooks/useFullscreen';
+
+const HEADER_BUTTON_CLASS = 'gap-2 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white';
+
+const MAIN_TABS = [
+  { value: 'dashboard', label: 'Mixer Dashboard', icon: SlidersHorizontal },
+  { value: 'meters', label: 'VU Meters & Clock', icon: Gauge },
+  { value: 'rta', label: 'RTA Analyzer', icon: AudioLines },
+  { value: 'config', label: 'Configuration', icon: Settings },
+] as const;
+
+// Active tab follows the selected color scheme
+const TAB_TRIGGER_CLASS =
+  'gap-2 rounded-lg py-2 text-slate-400 transition-colors hover:text-white data-[state=active]:bg-(--scheme-bg-tertiary) data-[state=active]:text-(--scheme-text) data-[state=active]:shadow-sm';
+
+interface AutoConnectSettings {
+  ip: string;
+}
+
+const AUTO_CONNECT_DELAY_MS = 1000;
+
+const loadAutoConnectSettings = (): AutoConnectSettings | null => {
+  try {
+    const settings = JSON.parse(localStorage.getItem('advancedSettings') || '{}');
+    return settings.autoConnectEnabled && settings.autoConnectIP ? { ip: settings.autoConnectIP } : null;
+  } catch {
+    return null;
+  }
+};
 
 const Index = () => {
-  const [mixerIP, setMixerIP] = useState('');
+  const [autoConnect] = useState(loadAutoConnectSettings);
+  const [mixerIP, setMixerIP] = useState(autoConnect?.ip ?? '');
   const [mixerModel, setMixerModel] = useState<'X-Air 16' | 'X-Air 18'>('X-Air 18');
   const [currentTab, setCurrentTab] = useState('dashboard');
-  const [_autoConnectEnabled, setAutoConnectEnabled] = useState(false);
   const [isEndUserMode, setIsEndUserMode] = useState(false);
   const [configPanelTab, setConfigPanelTab] = useState('radio');
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
+  const hasAutoConnected = useRef(false);
 
-  // Fullscreen logic for the classic window maximize button
-  React.useEffect(() => {
-    const electronAPI = typeof window !== 'undefined' ? window.electronAPI : undefined;
-
-    if (electronAPI) {
-      const checkElectronFullscreen = async () => {
-        const state = await electronAPI.fullscreen.getState();
-        setIsFullscreen(state.isFullScreen);
-      };
-      checkElectronFullscreen();
-
-      const handleElectronFullscreenChange = (_event: unknown, isFS: boolean) => {
-        setIsFullscreen(isFS);
-      };
-      electronAPI.fullscreen.onFullscreenChanged(handleElectronFullscreenChange);
-    } else {
-      const handleFullscreenChange = () => {
-        setIsFullscreen(!!document.fullscreenElement);
-      };
-      document.addEventListener('fullscreenchange', handleFullscreenChange);
-      return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-    }
-  }, []);
-
-  const toggleFullscreen = async () => {
-    try {
-      const electronAPI = typeof window !== 'undefined' ? window.electronAPI : undefined;
-      if (electronAPI) {
-        await electronAPI.fullscreen.setFullscreen(!isFullscreen);
-      } else {
-        if (!document.fullscreenElement) {
-          await document.documentElement.requestFullscreen();
-        } else {
-          await document.exitFullscreen();
-        }
-      }
-    } catch (_error) {
-      console.log('Fullscreen not supported or failed:', _error);
-    }
-  };
-  
-  const { 
-    isConnected, 
+  const {
+    isConnected,
     mixerValidated,
     mixerStatusMessage,
     faderValues,
@@ -73,53 +63,35 @@ const Index = () => {
     faderStates,
     vuLevels,
     channelNames,
-    connect, 
-    disconnect, 
+    connect,
+    disconnect,
     validateMixer,
     configureBridge,
     reloadMappings
   } = useMixer({ ip: mixerIP, port: 10024, model: mixerModel });
 
-  // Load auto-connect settings and connect if enabled
-  React.useEffect(() => {
-    const savedSettings = localStorage.getItem('advancedSettings');
-    if (savedSettings) {
-      try {
-        const settings = JSON.parse(savedSettings);
-        if (settings.autoConnectEnabled && settings.autoConnectIP) {
-          setAutoConnectEnabled(true);
-          setMixerIP(settings.autoConnectIP);
-          // Auto-connect after a short delay to ensure everything is initialized
-          setTimeout(() => {
-            connect();
-          }, 1000);
-        }
-      } catch (_error) {
-        // Silent fail for auto-connect settings
-      }
-    }
-  }, [connect]);
+  // Auto-connect once on startup when enabled in advanced settings.
+  // `connect` changes identity once the mixer instance exists, which re-runs this effect.
+  useEffect(() => {
+    if (!autoConnect || hasAutoConnected.current) return;
+    const timer = setTimeout(async () => {
+      if (await connect()) hasAutoConnected.current = true;
+    }, AUTO_CONNECT_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [autoConnect, connect]);
 
-  // Reload mappings when tab changes to dashboard (to pick up any new settings)
+  // Reload mappings when returning to the dashboard to pick up new settings
   const handleTabChange = (value: string) => {
     setCurrentTab(value);
-    
     if (value === 'dashboard') {
       reloadMappings();
     }
   };
 
-  // Handle auto-connect settings change
   const handleAutoConnectChange = (enabled: boolean, ip: string) => {
-    setAutoConnectEnabled(enabled);
     if (enabled && ip) {
       setMixerIP(ip);
     }
-  };
-
-  // Handle password protection settings change
-  const handlePasswordProtectionChange = (_enabled: boolean, _password: string) => {
-    // This is handled within the VUMeterDashboard component now
   };
 
   // Handle quick channel configuration from dashboard
@@ -129,7 +101,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="min-h-screen bg-linear-to-br from-slate-900 via-slate-800 to-slate-900">
       {/* Silence Alarm - Global overlay */}
       <SilenceAlarm />
       
@@ -150,22 +122,21 @@ const Index = () => {
 
           <div className="app-header-titlebar flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-0 md:p-2">
             <div className="app-header-text-container">
-              <h1 className="text-3xl md:text-4xl font-bold text-white mb-1 md:mb-2 flex items-center gap-3 app-header-title">
-                <Radio className="text-green-400 app-header-icon" size={32} />
+              <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-white mb-1 flex items-center gap-3 app-header-title">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 ring-1 ring-green-500/30">
+                  <Radio className="text-green-400 app-header-icon" size={22} />
+                </span>
                 X-Air Radio Control
               </h1>
-              <p className="text-slate-300 app-header-subtitle text-sm md:text-base">Professional X-Air 16/18 Control for Radio Broadcasting</p>
+              <p className="text-slate-400 app-header-subtitle text-sm">Professional X-Air 16/18 control for radio broadcasting</p>
             </div>
             <div className="flex flex-wrap gap-2 app-header-actions w-full md:w-auto justify-end">
               <CloudSyncModal />
-              <AdvancedSettingsModal 
-                onPasswordProtectionChange={handlePasswordProtectionChange}
-                onAutoConnectChange={handleAutoConnectChange}
-              />
+              <AdvancedSettingsModal onAutoConnectChange={handleAutoConnectChange} />
               <div className="fullscreen-btn-container hidden-in-classic">
-                <FullscreenButton />
+                <FullscreenButton className={HEADER_BUTTON_CLASS} />
               </div>
-              <HelpModal />
+              <HelpModal triggerClassName={HEADER_BUTTON_CLASS} />
             </div>
           </div>
         </div>
@@ -192,19 +163,13 @@ const Index = () => {
 
         <div className="mt-8">
           <Tabs value={currentTab} className="w-full" onValueChange={handleTabChange}>
-            <TabsList className="grid w-full grid-cols-3 mb-6">
-              <TabsTrigger value="dashboard" className="flex items-center gap-2">
-                <Volume2 size={16} />
-                Mixer Dashboard
-              </TabsTrigger>
-              <TabsTrigger value="meters" className="flex items-center gap-2">
-                <Volume2 size={16} />
-                VU Meters & Clock
-              </TabsTrigger>
-              <TabsTrigger value="config" className="flex items-center gap-2">
-                <Settings size={16} />
-                Configuration
-              </TabsTrigger>
+            <TabsList className="mb-6 grid h-auto w-full grid-cols-2 gap-1 rounded-xl border border-slate-700 bg-slate-800/50 p-1 md:grid-cols-4">
+              {MAIN_TABS.map(({ value, label, icon: Icon }) => (
+                <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
+                  <Icon size={16} />
+                  {label}
+                </TabsTrigger>
+              ))}
             </TabsList>
             
             <TabsContent value="dashboard">
@@ -251,6 +216,10 @@ const Index = () => {
                   endUserMode={isEndUserMode}
                 />
               </div>
+            </TabsContent>
+            
+            <TabsContent value="rta">
+              <RTAAnalyzer />
             </TabsContent>
             
             <TabsContent value="config">

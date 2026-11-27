@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,32 +19,52 @@ interface AdvancedSettingsModalProps {
   onTimeSettingsChange?: (settings: TimeSettings) => void;
 }
 
+interface StoredAdvancedSettings {
+  passwordProtectionEnabled?: boolean;
+  password?: string;
+  autoConnectEnabled?: boolean;
+  autoConnectIP?: string;
+}
+
+const loadStoredAdvancedSettings = (): StoredAdvancedSettings => {
+  try {
+    return JSON.parse(localStorage.getItem('advancedSettings') || '{}') as StoredAdvancedSettings;
+  } catch (error) {
+    console.error('Failed to load advanced settings:', error);
+    return {};
+  }
+};
+
 export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   onPasswordProtectionChange,
   onAutoConnectChange,
   onTimeSettingsChange
 }) => {
+  // Lazy initializers read persisted settings once on mount.
+  const [stored] = useState(loadStoredAdvancedSettings);
+  const [initialSilenceConfig] = useState(() => silenceDetectionService.getConfig());
+
   const [isOpen, setIsOpen] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
-  const [passwordProtectionEnabled, setPasswordProtectionEnabled] = useState(false);
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordProtectionEnabled, setPasswordProtectionEnabled] = useState(stored.passwordProtectionEnabled ?? false);
+  const [password, setPassword] = useState(stored.password ?? '');
+  const [confirmPassword, setConfirmPassword] = useState(stored.password ?? '');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [autoConnectEnabled, setAutoConnectEnabled] = useState(false);
-  const [autoConnectIP, setAutoConnectIP] = useState('192.168.1.10');
-  const [timeSettings, setTimeSettings] = useState<TimeSettings>({ use24Hour: true });
-  
+  const [autoConnectEnabled, setAutoConnectEnabled] = useState(stored.autoConnectEnabled ?? false);
+  const [autoConnectIP, setAutoConnectIP] = useState(stored.autoConnectIP || '192.168.1.10');
+  const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
+
   // Silence detection settings
-  const [silenceDetectionEnabled, setSilenceDetectionEnabled] = useState(false);
-  const [silenceThreshold, setSilenceThreshold] = useState(-60);
-  const [silenceDuration, setSilenceDuration] = useState(5);
-  const [silenceMonitorSource, setSilenceMonitorSource] = useState<'main' | 'bus' | 'channels'>('main');
-  const [silenceBusNumber, setSilenceBusNumber] = useState(1);
-  
+  const [silenceDetectionEnabled, setSilenceDetectionEnabled] = useState(initialSilenceConfig.enabled);
+  const [silenceThreshold, setSilenceThreshold] = useState(initialSilenceConfig.threshold);
+  const [silenceDuration, setSilenceDuration] = useState(initialSilenceConfig.duration / 1000); // ms -> s
+  const [silenceMonitorSource, setSilenceMonitorSource] = useState<'main' | 'bus' | 'channels'>(initialSilenceConfig.monitorChannels);
+  const [silenceBusNumber, setSilenceBusNumber] = useState(initialSilenceConfig.busNumber || 1);
+
   // Color scheme settings
-  const [selectedColorScheme, setSelectedColorScheme] = useState<string>('default');
-  
+  const [selectedColorScheme, setSelectedColorScheme] = useState<string>(() => colorSchemeService.getCurrentScheme().id);
+
   const { toast } = useToast();
 
   // Check if password protection is enabled for this modal
@@ -88,38 +108,6 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     return false;
   };
 
-  // Load settings from localStorage on component mount
-  useEffect(() => {
-    const savedSettings = localStorage.getItem('advancedSettings');
-    if (savedSettings) {
-      try {
-        const settings = JSON.parse(savedSettings);
-        setPasswordProtectionEnabled(settings.passwordProtectionEnabled || false);
-        setPassword(settings.password || '');
-        setConfirmPassword(settings.password || '');
-        setAutoConnectEnabled(settings.autoConnectEnabled || false);
-        setAutoConnectIP(settings.autoConnectIP || '192.168.1.10');
-      } catch (_error) {
-        console.error('Failed to load advanced settings:', error);
-      }
-    }
-
-    // Load time settings
-    const loadedTimeSettings = getTimeSettings();
-    setTimeSettings(loadedTimeSettings);
-    
-    // Load silence detection settings
-    const silenceConfig = silenceDetectionService.getConfig();
-    setSilenceDetectionEnabled(silenceConfig.enabled);
-    setSilenceThreshold(silenceConfig.threshold);
-    setSilenceDuration(silenceConfig.duration / 1000); // Convert ms to seconds
-    setSilenceMonitorSource(silenceConfig.monitorChannels);
-    setSilenceBusNumber(silenceConfig.busNumber || 1);
-    
-    // Load color scheme
-    const currentScheme = colorSchemeService.getCurrentScheme();
-    setSelectedColorScheme(currentScheme.id);
-  }, []);
 
   const saveSettings = () => {
     if (passwordProtectionEnabled) {

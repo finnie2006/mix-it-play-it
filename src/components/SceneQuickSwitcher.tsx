@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/select';
 import { Film } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 interface SceneQuickSwitcherProps {
   isConnected?: boolean;
@@ -18,6 +19,7 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [currentSceneId, setCurrentSceneId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingSceneId, setPendingSceneId] = useState<number | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -41,11 +43,18 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
     };
   }, [isConnected]);
 
-  const handleSceneChange = async (sceneIdStr: string) => {
-    const sceneId = parseInt(sceneIdStr);
+  // Picking a scene in the dropdown (mouse or keyboard typeahead) only stages it.
+  // Loading replaces the whole live mixer state, so it always needs confirmation.
+  const handleSceneChange = (sceneIdStr: string) => {
+    const sceneId = Number.parseInt(sceneIdStr, 10);
+    if (!Number.isInteger(sceneId) || sceneId === currentSceneId) return;
+    setPendingSceneId(sceneId);
+  };
+
+  const confirmLoad = async () => {
+    if (pendingSceneId === null) return;
+    const sceneId = pendingSceneId;
     const scene = scenes.find(s => s.id === sceneId);
-    
-    if (sceneId === currentSceneId) return; // Already loaded
 
     setIsLoading(true);
     try {
@@ -54,7 +63,7 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
         title: "Scene Loaded",
         description: `Switched to: ${scene?.name || `Scene ${sceneId + 1}`}`,
       });
-    } catch (_error) {
+    } catch (error) {
       toast({
         title: "Error",
         description: error instanceof Error ? error.message : "Failed to load scene",
@@ -62,8 +71,11 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
       });
     } finally {
       setIsLoading(false);
+      setPendingSceneId(null);
     }
   };
+
+  const pendingScene = scenes.find(s => s.id === pendingSceneId);
 
   if (!isConnected || scenes.length === 0) {
     return null; // Don't show if not connected or no scenes available
@@ -96,6 +108,23 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
           ))}
         </SelectContent>
       </Select>
+
+      <ConfirmDialog
+        open={pendingSceneId !== null}
+        title="Load scene?"
+        description={
+          <>
+            <p>
+              Load <strong className="text-white">{pendingScene?.name || `Scene ${(pendingSceneId ?? 0) + 1}`}</strong> (#{(pendingSceneId ?? 0) + 1}) on the mixer?
+            </p>
+            <p>All current mixer settings that are not saved in a scene will be replaced.</p>
+          </>
+        }
+        confirmLabel="Load scene"
+        onConfirm={confirmLoad}
+        onCancel={() => setPendingSceneId(null)}
+        busy={isLoading}
+      />
     </div>
   );
 };

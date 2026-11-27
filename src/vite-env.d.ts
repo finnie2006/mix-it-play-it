@@ -7,10 +7,10 @@ interface ElectronFullscreenState {
 interface ElectronFullscreenAPI {
   setFullscreen: (enabled: boolean) => Promise<{ success?: boolean } | void>;
   getState: () => Promise<ElectronFullscreenState>;
-  onRequestExit: (callback: () => void) => void;
+  onRequestExit: (callback: () => void) => () => void;
   onFullscreenChanged: (
     callback: (event: unknown, isFullScreen: boolean) => void
-  ) => void;
+  ) => () => void;
 }
 
 interface ElectronAPI {

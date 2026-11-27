@@ -10,11 +10,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { HelpCircle, Radio, Volume2, Activity, Settings } from 'lucide-react';
 
-export const HelpModal = () => {
+export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: string }) => {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
+        <Button variant="outline" size="sm" className={triggerClassName}>
           <HelpCircle size={16} />
           Help
         </Button>

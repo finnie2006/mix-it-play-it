@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,17 +17,17 @@ export const CloudSyncModal: React.FC = () => {
   const [deviceName, setDeviceName] = useState('');
   const { toast } = useToast();
 
-  useEffect(() => {
-    if (isOpen) {
-      loadAvailableConfigs();
-      const storedName = localStorage.getItem('device-name') || '';
-      setDeviceName(storedName);
-    }
-  }, [isOpen]);
-
   const loadAvailableConfigs = async () => {
     const configs = await cloudSyncService.listAvailableConfigs();
     setAvailableConfigs(configs);
+  };
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (open) {
+      setDeviceName(localStorage.getItem('device-name') || '');
+      loadAvailableConfigs();
+    }
   };
 
   const handleSaveSettings = () => {
@@ -93,7 +93,7 @@ export const CloudSyncModal: React.FC = () => {
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           variant="outline"

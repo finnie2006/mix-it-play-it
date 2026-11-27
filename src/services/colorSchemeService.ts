@@ -183,6 +183,7 @@ export const COLOR_SCHEMES: ColorScheme[] = [
 ];
 
 const STORAGE_KEY = 'color-scheme';
+const LIGHT_SCHEMES = new Set(['light', 'winclassic']);
 
 export class ColorSchemeService {
   private currentScheme: ColorScheme;
@@ -199,7 +200,7 @@ export class ColorSchemeService {
         const scheme = COLOR_SCHEMES.find(s => s.id === stored);
         if (scheme) return scheme;
       }
-    } catch (_error) {
+    } catch (error) {
       console.error('Failed to load color scheme:', error);
     }
     return COLOR_SCHEMES[0]; // Default
@@ -226,19 +227,19 @@ export class ColorSchemeService {
     const root = document.documentElement;
     
     // Apply CSS custom properties
-    root.style.setProperty('--color-bg', scheme.colors.background);
-    root.style.setProperty('--color-bg-secondary', scheme.colors.backgroundSecondary);
-    root.style.setProperty('--color-bg-tertiary', scheme.colors.backgroundTertiary);
-    root.style.setProperty('--color-text', scheme.colors.text);
-    root.style.setProperty('--color-text-secondary', scheme.colors.textSecondary);
-    root.style.setProperty('--color-primary', scheme.colors.primary);
-    root.style.setProperty('--color-primary-hover', scheme.colors.primaryHover);
-    root.style.setProperty('--color-accent', scheme.colors.accent);
-    root.style.setProperty('--color-accent-hover', scheme.colors.accentHover);
-    root.style.setProperty('--color-border', scheme.colors.border);
-    root.style.setProperty('--color-success', scheme.colors.success);
-    root.style.setProperty('--color-warning', scheme.colors.warning);
-    root.style.setProperty('--color-danger', scheme.colors.danger);
+    root.style.setProperty('--scheme-bg', scheme.colors.background);
+    root.style.setProperty('--scheme-bg-secondary', scheme.colors.backgroundSecondary);
+    root.style.setProperty('--scheme-bg-tertiary', scheme.colors.backgroundTertiary);
+    root.style.setProperty('--scheme-text', scheme.colors.text);
+    root.style.setProperty('--scheme-text-secondary', scheme.colors.textSecondary);
+    root.style.setProperty('--scheme-primary', scheme.colors.primary);
+    root.style.setProperty('--scheme-primary-hover', scheme.colors.primaryHover);
+    root.style.setProperty('--scheme-accent', scheme.colors.accent);
+    root.style.setProperty('--scheme-accent-hover', scheme.colors.accentHover);
+    root.style.setProperty('--scheme-border', scheme.colors.border);
+    root.style.setProperty('--scheme-success', scheme.colors.success);
+    root.style.setProperty('--scheme-warning', scheme.colors.warning);
+    root.style.setProperty('--scheme-danger', scheme.colors.danger);
     
     // Apply main background gradient to body
     const body = document.body;
@@ -253,6 +254,8 @@ export class ColorSchemeService {
     
     // Apply data attribute for easier CSS targeting
     root.setAttribute('data-color-scheme', scheme.id);
+    // Dark schemes use the dark shadcn palette for dialogs, popovers and buttons
+    root.classList.toggle('dark', !LIGHT_SCHEMES.has(scheme.id));
 
     console.log('🎨 Applied color scheme:', scheme.name);
   }

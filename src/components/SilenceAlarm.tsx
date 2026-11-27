@@ -4,11 +4,11 @@ import { AlertTriangle, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export const SilenceAlarm: React.FC = () => {
-  const [alarmState, setAlarmState] = useState<SilenceAlarmState>({
+  const [alarmState, setAlarmState] = useState<SilenceAlarmState>(() => ({
     isActive: false,
     silenceDuration: 0,
     lastAudioTime: Date.now(),
-  });
+  }));
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {

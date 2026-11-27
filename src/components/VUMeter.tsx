@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { usePeakHold } from '@/hooks/usePeakHold';
 
 interface VUMeterProps {
   level: number;
@@ -8,12 +9,16 @@ interface VUMeterProps {
   showScale?: boolean;
 }
 
+// Convert dB level to percentage for display.
+// Professional broadcast range: -50dB to +5dB
+const normalizeLevel = (db: number) => {
+  const minDb = -50;
+  const maxDb = 5;
+  return Math.max(0, Math.min(100, ((db - minDb) / (maxDb - minDb)) * 100));
+};
+
 export const VUMeter: React.FC<VUMeterProps> = ({ level, label, className = '', height = 'normal', showScale = true }) => {
-  const [peakHold, setPeakHold] = useState(-90); // Initialize to minimum dB level
-  const [isShowingPeak, setIsShowingPeak] = useState(false);
   const [isClassicMode, setIsClassicMode] = useState(false);
-  const peakTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastPeakTimeRef = useRef<number>(0);
   const meterRef = useRef<HTMLDivElement>(null);
 
   // Detect if we're in the Windows classic mode
@@ -39,75 +44,10 @@ export const VUMeter: React.FC<VUMeterProps> = ({ level, label, className = '', 
     return () => observer.disconnect();
   }, []);
 
-  // Convert dB level to percentage for display
-  // Professional broadcast range: -50dB to +5dB
-  const normalizeLevel = (db: number) => {
-    const minDb = -50;
-    const maxDb = 5;
-    const normalized = Math.max(0, Math.min(100, ((db - minDb) / (maxDb - minDb)) * 100));
-    return normalized;
-  };
-
+  const { peak: peakHold, isHolding: isShowingPeak } = usePeakHold(level, 2000, normalizeLevel);
   const percentage = normalizeLevel(level);
   const peakPercentage = normalizeLevel(peakHold);
 
-  // Peak hold logic with guaranteed 2-second reset
-  useEffect(() => {
-    const currentPercentage = normalizeLevel(level);
-    const currentPeakPercentage = normalizeLevel(peakHold);
-    const now = Date.now();
-    
-    // Only update peak if current level is higher than stored peak
-    if (currentPercentage > currentPeakPercentage) {
-      setPeakHold(level);
-      setIsShowingPeak(true);
-      lastPeakTimeRef.current = now;
-      
-      // Clear existing timeout to prevent multiple timers
-      if (peakTimeoutRef.current) {
-        clearTimeout(peakTimeoutRef.current);
-      }
-      
-      // Set timeout to reset after exactly 2 seconds
-      peakTimeoutRef.current = setTimeout(() => {
-        setIsShowingPeak(false);
-        // Add small delay for smooth visual transition
-        setTimeout(() => {
-          setPeakHold(-90);
-        }, 200);
-      }, 2000);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [level]);
-
-  // Additional timer to ensure peak always resets after 2 seconds
-  useEffect(() => {
-    if (isShowingPeak) {
-      const checkReset = () => {
-        const timeSinceLastPeak = Date.now() - lastPeakTimeRef.current;
-        if (timeSinceLastPeak >= 2000) {
-          setIsShowingPeak(false);
-          setTimeout(() => {
-            setPeakHold(-90);
-          }, 200);
-        }
-      };
-
-      // Check every 100ms to ensure timely reset
-      const intervalId = setInterval(checkReset, 100);
-      
-      return () => clearInterval(intervalId);
-    }
-  }, [isShowingPeak, peakHold]);
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (peakTimeoutRef.current) {
-        clearTimeout(peakTimeoutRef.current);
-      }
-    };
-  }, []);
 
   // Determine color based on level - different for classic mode
   const getBarColor = (position: number) => {
@@ -190,7 +130,7 @@ export const VUMeter: React.FC<VUMeterProps> = ({ level, label, className = '', 
 
   return (
     <div className={`flex flex-col items-center space-y-2 vu-meter-container ${className}`} ref={meterRef}>
-      <div className={`text-xs font-mono text-center min-h-[2rem] flex items-center font-bold ${labelColorClass}`}>
+      <div className={`text-xs font-mono text-center min-h-8 flex items-center font-bold ${labelColorClass}`}>
         {label}
       </div>
       

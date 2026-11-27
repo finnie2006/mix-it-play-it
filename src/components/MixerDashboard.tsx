@@ -18,7 +18,7 @@ interface MixerDashboardProps {
 
 export const MixerDashboard: React.FC<MixerDashboardProps> = ({ 
   isConnected, 
-  faderValues, 
+  faderValues = {},
   muteStates = {},
   faderStates = {},
   vuLevels = {},
@@ -133,7 +133,7 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
               isMuted={isMuted}
               commandExecuted={commandExecuted}
               vuLevel={vuLevel}
-              onConfigureChannel={onConfigureChannel}
+              onConfigureClick={onConfigureChannel}
             />
           );
         })}

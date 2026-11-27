@@ -34,11 +34,6 @@ jobs:
           node-version: '22'
           cache: 'npm'
 
-      - name: Install Bun (for development dependencies)
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
       - name: Install dependencies
         run: npm ci
 
@@ -47,7 +42,7 @@ jobs:
         run: npm ci
 
       - name: Validate application
-        run: npm run lint && npm run typecheck
+        run: npm run lint && npm run typecheck && npm test
 
       - name: Audit production dependencies
         run: npm audit --omit=dev

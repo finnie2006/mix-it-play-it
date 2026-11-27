@@ -23,7 +23,7 @@ export class ChannelNamingService {
         this.channelNames = new Map(data.map(ch => [ch.channel, ch]));
         console.log(`🏷️ Loaded ${data.length} channel names`);
       }
-    } catch (_error) {
+    } catch (error) {
       console.error('Failed to load channel names:', error);
     }
   }
@@ -33,7 +33,7 @@ export class ChannelNamingService {
       const data = Array.from(this.channelNames.values());
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       this.notifyListeners();
-    } catch (_error) {
+    } catch (error) {
       console.error('Failed to save channel names:', error);
     }
   }
@@ -114,7 +114,7 @@ export class ChannelNamingService {
     try {
       this.websocket.send(JSON.stringify(command));
       console.log(`🏷️ Sent channel ${channel} name to mixer: "${name}"`);
-    } catch (_error) {
+    } catch (error) {
       console.error('🏷️ Failed to send channel name to mixer:', error);
     }
   }
@@ -137,7 +137,7 @@ export class ChannelNamingService {
     try {
       this.websocket.send(JSON.stringify(command));
       console.log(`🎨 Sent channel ${channel} color to mixer: ${color}`);
-    } catch (_error) {
+    } catch (error) {
       console.error('🎨 Failed to send channel color to mixer:', error);
     }
   }
@@ -169,7 +169,7 @@ export class ChannelNamingService {
     try {
       this.websocket.send(JSON.stringify(command));
       console.log('🏷️ Requested channel names from mixer');
-    } catch (_error) {
+    } catch (error) {
       console.error('🏷️ Failed to request channel names from mixer:', error);
     }
   }
@@ -187,7 +187,8 @@ export class ChannelNamingService {
       console.log(`🏷️ Received channel ${data.channel} name from mixer: "${data.name}"`);
     } else if (data.type === 'all-channel-names') {
       // Bulk update from mixer
-      data.channels.forEach((ch: { channel: number; name: string }) => {
+      const channels = data.channels ?? [];
+      channels.forEach((ch: { channel: number; name: string }) => {
         const existingColor = this.channelNames.get(ch.channel)?.color;
         this.channelNames.set(ch.channel, {
           channel: ch.channel,
@@ -196,7 +197,7 @@ export class ChannelNamingService {
         });
       });
       this.saveChannelNames();
-      console.log(`🏷️ Received ${data.channels.length} channel names from mixer`);
+      console.log(`🏷️ Received ${channels.length} channel names from mixer`);
     }
   }
 

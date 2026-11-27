@@ -489,6 +489,12 @@ function subscribeToDynamics() {
 }
 
 // Scene management functions
+// Scenes are 0-63 in the app (mixer uses 1-64). Reject anything else (NaN, floats, out of range)
+// so a malformed request can never load or overwrite an unintended snapshot.
+function isValidSceneId(id) {
+    return Number.isInteger(id) && id >= 0 && id < 64;
+}
+
 function loadScene(sceneId) {
     if (!oscPort || !oscPort.socket) {
         console.error('🎬 Cannot load scene - OSC port not ready');
@@ -1612,10 +1618,10 @@ wss.on('connection', (ws) => {
             timestamp: Date.now()
           }));
         }
-      } else if (message.type === 'load_scene' && typeof message.sceneId === 'number') {
+      } else if (message.type === 'load_scene' && isValidSceneId(message.sceneId)) {
         // Load a specific scene
         loadScene(message.sceneId);
-      } else if (message.type === 'save_scene' && typeof message.sceneId === 'number') {
+      } else if (message.type === 'save_scene' && isValidSceneId(message.sceneId)) {
         // Save current state to a scene
         saveScene(message.sceneId, message.name);
       } else if (message.type === 'get_fader_mappings') {

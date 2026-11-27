@@ -23,7 +23,7 @@ export class VUMeterService {
   private mappingSubscribers: Set<(mappings: FaderMapping[]) => void> = new Set();
   private ws: WebSocket | null = null;
   private connected: boolean = false;
-  private reconnectTimeout: NodeJS.Timeout | null = null;
+  private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private firmwareVersion: string | null = null;
   private firmwareSubscribers: Set<(fw: FirmwareVersionData) => void> = new Set();
 
@@ -74,7 +74,7 @@ export class VUMeterService {
                 timestamp: message.timestamp || Date.now()
               });
             }
-          } catch (_error) {
+          } catch (error) {
             console.error('📊 Error parsing VU meter message:', error);
           }
         };
@@ -98,7 +98,7 @@ export class VUMeterService {
           }
         }, 5000);
       });
-    } catch (_error) {
+    } catch (error) {
       console.error('📊 Failed to connect to VU meter service:', error);
       return false;
     }
