@@ -117,7 +117,7 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
         )}
       </div>
       <p className="text-xs text-muted">
-        Replaces the EQ bands of the selected output; low and high cuts are kept. The EQ that was there first is saved and can be restored.
+        Adds the corrections to the EQ that is on the selected output now (the measurement was made with it), so measuring and applying again refines it. Low and high cuts are never changed. The EQ that was there first is saved and can be restored.
         {target === 'lr' && ' Main LR also feeds recordings/streams taken from the Main mix.'}
       </p>
 
@@ -130,7 +130,7 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
         onConfirm={apply}
         description={pending && (
           <>
-            <p>The EQ bands will be overwritten; low and high cuts stay as they are. {backup
+            <p>The corrections are added to the current EQ; low and high cuts stay as they are.{pending.current.on ? '' : ' The EQ is switched off now, so it was not part of the measurement: its bands are replaced and the EQ is switched on.'} {backup
               ? 'The original EQ from before the first change stays saved.'
               : 'The current EQ is saved first so you can restore it.'}</p>
             <p className="font-medium text-ink">Now on the mixer</p>

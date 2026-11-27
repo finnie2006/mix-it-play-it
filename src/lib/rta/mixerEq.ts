@@ -87,47 +87,81 @@ export interface MixerEqPlan {
   state: MixerEqState;
   /** Suggestions that were not applied: outside the low/high cut, or no free band left */
   skipped: EqFilter[];
+  /** Suggestions added to a band that was already there (same region) */
+  merged: EqFilter[];
   /** Low cut that was kept on this output, in Hz */
   lowCutHz: number | null;
   highCutHz: number | null;
 }
 
+/** Suggestions within this distance of an existing peaking band are added to it. */
+const MERGE_OCTAVES = 1 / 3;
+const isPeaking = (band: MixerEqBand) => band.type === EQ_TYPE_PEQ || band.type === 3;
+
 /**
- * Turns suggested filters into a full 6-band EQ for an output whose EQ is
- * `current`. Low and high cuts already on the output are kept exactly (they
- * protect the speakers, e.g. a low cut on tops that run with subs), and
- * suggestions outside them are skipped: on such an output they would only
- * fight the cut. Other bands without a suggestion are set to 0 dB so nothing
- * left over from before colours the result.
+ * Adds suggested filters to the EQ that is on the output now (`current`).
+ *
+ * The suggestion comes from a measurement made with that EQ active, so it is a
+ * correction on top of it: a suggestion near an existing peaking band changes
+ * that band's gain, others go into bands that are at 0 dB. Re-measuring and
+ * applying again therefore refines the EQ instead of wiping earlier
+ * corrections. Low and high cuts are never touched (they protect the
+ * speakers, e.g. a low cut on tops that run with subs), and suggestions outside
+ * them are skipped: on that output they would only fight the cut.
+ * When the EQ is switched off, it was not part of the measurement, so its
+ * bands (other than the cuts) are replaced.
  */
 export function planMixerEq(filters: EqFilter[], current?: MixerEqState): MixerEqPlan {
+  const spread = [80, 250, 800, 2500, 6000, 12000]; // neutral positions for unused bands
+  const neutral = (i: number): MixerEqBand => ({ type: EQ_TYPE_PEQ, f: encodeFrequency(spread[i]), g: encodeGain(0), q: encodeQ(2) });
   const isCut = (band: MixerEqBand) => band.type === EQ_TYPE_LOW_CUT || band.type === EQ_TYPE_HIGH_CUT;
-  const kept = current?.bands.map(isCut) ?? new Array<boolean>(MIXER_EQ_BANDS).fill(false);
-  const cutFrequencies = (type: number) =>
-    (current?.bands ?? []).filter(b => b.type === type).map(b => decodeFrequency(b.f));
+  const eqWasActive = current?.on === 1;
+
+  const bands: MixerEqBand[] = Array.from({ length: MIXER_EQ_BANDS }, (_, i) => {
+    const band = current?.bands[i];
+    if (!band) return neutral(i);
+    return isCut(band) || eqWasActive ? { ...band } : neutral(i);
+  });
+
+  const cutFrequencies = (type: number) => bands.filter(b => b.type === type).map(b => decodeFrequency(b.f));
   const lowCuts = cutFrequencies(EQ_TYPE_LOW_CUT);
   const highCuts = cutFrequencies(EQ_TYPE_HIGH_CUT);
   const lowCutHz = lowCuts.length ? Math.max(...lowCuts) : null;
   const highCutHz = highCuts.length ? Math.min(...highCuts) : null;
 
-  const peaks = filters.filter(f => f.type === 'peak').sort((a, b) => a.frequency - b.frequency);
   const inRange = (f: EqFilter) =>
     (lowCutHz === null || f.frequency > lowCutHz) && (highCutHz === null || f.frequency < highCutHz);
-  const usable = peaks.filter(inRange);
-  const skipped = peaks.filter(f => !inRange(f));
+  // Largest corrections first, so they get a band when bands run out
+  const peaks = filters.filter(f => f.type === 'peak').sort((a, b) => Math.abs(b.gainDb) - Math.abs(a.gainDb));
+  const skipped: EqFilter[] = peaks.filter(f => !inRange(f));
+  const merged: EqFilter[] = [];
+  const touched = new Set<number>();
+  const isFlat = (band: MixerEqBand) => Math.abs(decodeGain(band.g)) < 0.125;
 
-  const free = kept.map((k, i) => (k ? -1 : i)).filter(i => i >= 0);
-  skipped.push(...usable.splice(free.length));
+  for (const filter of peaks.filter(inRange)) {
+    const distance = (band: MixerEqBand) => Math.abs(Math.log2(decodeFrequency(band.f) / filter.frequency));
+    const near = bands
+      .map((band, i) => ({ band, i }))
+      .filter(({ band, i }) => !touched.has(i) && isPeaking(band) && !isFlat(band) && distance(band) <= MERGE_OCTAVES)
+      .sort((a, b) => distance(a.band) - distance(b.band))[0];
+    if (near) {
+      const gain = Math.min(G_RANGE, Math.max(-G_RANGE, decodeGain(near.band.g) + filter.gainDb));
+      bands[near.i] = { ...near.band, g: encodeGain(gain) };
+      touched.add(near.i);
+      merged.push(filter);
+      continue;
+    }
+    const free = bands.findIndex((band, i) => !touched.has(i) && isPeaking(band) && isFlat(band));
+    if (free < 0) {
+      skipped.push(filter);
+      continue;
+    }
+    bands[free] = { type: EQ_TYPE_PEQ, f: encodeFrequency(filter.frequency), g: encodeGain(filter.gainDb), q: encodeQ(filter.q) };
+    touched.add(free);
+  }
 
-  const spread = [80, 250, 800, 2500, 6000, 12000]; // neutral positions for unused bands
-  const bands: MixerEqBand[] = Array.from({ length: MIXER_EQ_BANDS }, (_, i) => {
-    if (kept[i] && current) return { ...current.bands[i] };
-    const filter = usable[free.indexOf(i)];
-    return filter
-      ? { type: EQ_TYPE_PEQ, f: encodeFrequency(filter.frequency), g: encodeGain(filter.gainDb), q: encodeQ(filter.q) }
-      : { type: EQ_TYPE_PEQ, f: encodeFrequency(spread[i]), g: encodeGain(0), q: encodeQ(2) };
-  });
-  return { state: { on: 1, bands }, skipped, lowCutHz, highCutHz };
+  skipped.sort((a, b) => a.frequency - b.frequency);
+  return { state: { on: 1, bands }, skipped, merged, lowCutHz, highCutHz };
 }
 
 /** Reads a state from the values of eqAddresses(target), in that order. */
