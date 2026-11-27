@@ -135,11 +135,11 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
     <div className="space-y-6">
       <div className="mb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-3">
-            <Settings className="text-blue-400" size={28} />
+          <h2 className="text-2xl font-semibold text-ink mb-2 flex items-center gap-3">
+            <Settings className="text-muted" size={28} />
             Configuration
           </h2>
-          <p className="text-slate-300">Configure radio software integration, fader mappings, and speaker mute</p>
+          <p className="text-ink-2">Configure radio software integration, fader mappings, and speaker mute</p>
         </div>
         <div className="flex gap-2 items-center">
           <Button variant="outline" className="flex items-center gap-2" onClick={handleBackup} title="Download complete backup (all settings, scenes, and configurations)">
@@ -161,32 +161,32 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
       </div>
 
       <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-7 bg-slate-800/50 border-slate-700">
-          <TabsTrigger value="radio" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+        <TabsList className="grid w-full grid-cols-7 bg-paper-2 border-rule">
+          <TabsTrigger value="radio" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Radio size={16} />
             Radio Software
           </TabsTrigger>
-          <TabsTrigger value="faders" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+          <TabsTrigger value="faders" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Volume2 size={16} />
             Fader Mappings
           </TabsTrigger>
-          <TabsTrigger value="speakers" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+          <TabsTrigger value="speakers" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <VolumeX size={16} />
             Speaker Mute
           </TabsTrigger>
-          <TabsTrigger value="channels" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+          <TabsTrigger value="channels" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Tag size={16} />
             Channel Names
           </TabsTrigger>
-          <TabsTrigger value="processing" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+          <TabsTrigger value="processing" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Sliders size={16} />
             Processing
           </TabsTrigger>
-          <TabsTrigger value="monitor" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+          <TabsTrigger value="monitor" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Headphones size={16} />
             Monitor
           </TabsTrigger>
-          <TabsTrigger value="scenes" className="flex items-center gap-2 text-slate-300 data-[state=active]:bg-slate-700 data-[state=active]:text-white">
+          <TabsTrigger value="scenes" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Film size={16} />
             Scenes
           </TabsTrigger>

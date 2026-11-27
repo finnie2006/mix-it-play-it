@@ -44,7 +44,7 @@ export const AnalogClock: React.FC = () => {
 
   return (
     <div className="flex flex-col items-center space-y-4">
-      <div className="relative w-64 h-64 bg-slate-900 rounded-full border-4 border-slate-600 shadow-2xl">
+      <div className="relative w-64 h-64 bg-paper-3 rounded-full border-4 border-rule shadow-2xl">
         {/* Clock face with hour markers */}
         <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 200">
           {/* Hour markers */}
@@ -138,13 +138,13 @@ export const AnalogClock: React.FC = () => {
       
       {/* Digital time display */}
       <div className="text-center">
-        <div className="text-3xl font-mono font-bold text-green-400">
+        <div className="text-3xl font-mono font-semibold text-ink">
           {formatTime(time, timeSettings.use24Hour)}
         </div>
-        <div className="text-sm text-slate-400 mt-1">
+        <div className="text-sm text-muted mt-1">
           {formatDate(time)}
         </div>
-        <div className="text-xs text-slate-500 mt-1">
+        <div className="text-xs text-muted mt-1">
           System Time
         </div>
       </div>

@@ -19,10 +19,10 @@ const RATING_LABEL: Record<FlatnessRating, string> = {
 const signed = (db: number, digits = 1) => `${db > 0 ? '+' : ''}${db.toFixed(digits)}`;
 
 const Metric: React.FC<{ label: string; value: string; hint?: string }> = ({ label, value, hint }) => (
-  <div className="rounded-lg border border-slate-700 bg-slate-900/40 px-3 py-2">
-    <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">{label}</div>
-    <div className="mt-0.5 font-mono text-lg font-semibold text-white tabular-nums">{value}</div>
-    {hint && <div className="text-xs text-slate-500">{hint}</div>}
+  <div className="rounded-lg border border-rule bg-paper-3 px-3 py-2">
+    <div className="text-[11px] font-medium uppercase tracking-wider text-muted">{label}</div>
+    <div className="mt-0.5 font-mono text-lg font-semibold text-ink tabular-nums">{value}</div>
+    {hint && <div className="text-xs text-muted">{hint}</div>}
   </div>
 );
 
@@ -34,13 +34,13 @@ const FindingCard: React.FC<{ finding: Finding }> = ({ finding }) => {
       <div className="flex items-start gap-3">
         <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', style.text)} />
         <div className="min-w-0 space-y-1.5">
-          <div className="font-medium text-white">{finding.title}</div>
-          <p className="text-sm text-slate-300">{finding.detail}</p>
+          <div className="font-medium text-ink">{finding.title}</div>
+          <p className="text-sm text-ink-2">{finding.detail}</p>
           {finding.actions.length > 0 && (
             <ul className="space-y-1 pt-0.5">
               {finding.actions.map(action => (
-                <li key={action} className="flex items-start gap-2 text-sm text-slate-200">
-                  <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <li key={action} className="flex items-start gap-2 text-sm text-ink">
+                  <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />
                   <span>{action}</span>
                 </li>
               ))}
@@ -84,24 +84,24 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
   return (
     <div className="grid gap-4 xl:grid-cols-5">
       <div className="space-y-4 xl:col-span-3">
-        <Card className={cn('border p-4', summaryStyle.border, 'bg-slate-800/50')}>
+        <Card className={cn('border p-4', summaryStyle.border, 'bg-paper-2')}>
           <div className="flex items-start gap-3">
             <div className={cn('rounded-lg p-2', summaryStyle.bg)}>
               <SummaryIcon className={cn('h-5 w-5', summaryStyle.text)} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-lg font-semibold text-white">{analysis.summary.title}</h3>
+                <h3 className="text-lg font-semibold text-ink">{analysis.summary.title}</h3>
                 {hasAnalysis && (
                   <span className={cn('rounded-full border px-2 py-0.5 text-xs font-medium', summaryStyle.border, summaryStyle.text)}>
                     {RATING_LABEL[analysis.rating]}
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-sm text-slate-300">{analysis.summary.detail}</p>
+              <p className="mt-1 text-sm text-ink-2">{analysis.summary.detail}</p>
               {analysis.summary.actions.map(action => (
-                <p key={action} className="mt-1 flex items-center gap-2 text-sm text-slate-200">
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                <p key={action} className="mt-1 flex items-center gap-2 text-sm text-ink">
+                  <ArrowRight className="h-3.5 w-3.5 text-muted" />
                   {action}
                 </p>
               ))}
@@ -123,7 +123,7 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
 
         {analysis.findings.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400">What to do</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">What to do</h3>
             {analysis.findings.map(finding => (
               <FindingCard key={finding.id} finding={finding} />
             ))}
@@ -132,34 +132,34 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
       </div>
 
       {hasAnalysis && (
-        <Card className="h-fit bg-slate-800/50 border-slate-700 p-4 xl:col-span-2">
+        <Card className="h-fit bg-paper-2 border-rule p-4 xl:col-span-2">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <SlidersHorizontal className="h-4 w-4 text-slate-400" />
-              <h3 className="font-semibold text-white">Suggested EQ</h3>
+              <SlidersHorizontal className="h-4 w-4 text-muted" />
+              <h3 className="font-semibold text-ink">Suggested EQ</h3>
             </div>
-            <Button variant="outline" size="sm" onClick={copyEq} className="bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white">
+            <Button variant="outline" size="sm" onClick={copyEq} className="bg-paper-2 border-rule text-ink hover:bg-raise hover:text-ink">
               <ClipboardCopy />
               Copy
             </Button>
           </div>
-          <p className="mb-3 text-xs text-slate-400">
+          <p className="mb-3 text-xs text-muted">
             Apply on the bus or Main LR that feeds these speakers — not on the mic channels. Re-measure after every change.
           </p>
 
           <Tabs defaultValue="peq">
-            <TabsList className="grid w-full grid-cols-2 bg-slate-900/60">
-              <TabsTrigger value="peq" className="data-[state=active]:bg-(--scheme-bg-tertiary) data-[state=active]:text-(--scheme-text)">Parametric (6-band)</TabsTrigger>
-              <TabsTrigger value="geq" className="data-[state=active]:bg-(--scheme-bg-tertiary) data-[state=active]:text-(--scheme-text)">31-band GEQ</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 bg-paper-3">
+              <TabsTrigger value="peq" className="data-[state=active]:bg-raise data-[state=active]:text-ink">Parametric (6-band)</TabsTrigger>
+              <TabsTrigger value="geq" className="data-[state=active]:bg-raise data-[state=active]:text-ink">31-band GEQ</TabsTrigger>
             </TabsList>
 
             <TabsContent value="peq" className="mt-3">
               {analysis.peq.length === 0 && !analysis.highPassHz ? (
-                <p className="py-6 text-center text-sm text-slate-400">No EQ corrections needed.</p>
+                <p className="py-6 text-center text-sm text-muted">No EQ corrections needed.</p>
               ) : (
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400">
+                    <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
                       <th className="pb-2 font-medium">Band</th>
                       <th className="pb-2 font-medium">Freq</th>
                       <th className="pb-2 text-right font-medium">Gain</th>
@@ -168,21 +168,21 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
                   </thead>
                   <tbody className="font-mono tabular-nums">
                     {analysis.highPassHz && (
-                      <tr className="border-t border-slate-700/60">
-                        <td className="py-1.5 font-sans text-slate-300">Low cut</td>
-                        <td className="py-1.5 text-white">{analysis.highPassHz} Hz</td>
-                        <td className="py-1.5 text-right text-slate-400">—</td>
-                        <td className="py-1.5 text-right text-slate-400">—</td>
+                      <tr className="border-t border-rule">
+                        <td className="py-1.5 font-sans text-ink-2">Low cut</td>
+                        <td className="py-1.5 text-ink">{analysis.highPassHz} Hz</td>
+                        <td className="py-1.5 text-right text-muted">—</td>
+                        <td className="py-1.5 text-right text-muted">—</td>
                       </tr>
                     )}
                     {analysis.peq.map((filter, i) => (
-                      <tr key={`${filter.frequency}-${i}`} className="border-t border-slate-700/60">
-                        <td className="py-1.5 font-sans text-slate-300">PEQ {i + 1}</td>
-                        <td className="py-1.5 text-white">{formatFrequency(filter.frequency)}</td>
-                        <td className={cn('py-1.5 text-right', filter.gainDb < 0 ? 'text-sky-300' : 'text-amber-300')}>
+                      <tr key={`${filter.frequency}-${i}`} className="border-t border-rule">
+                        <td className="py-1.5 font-sans text-ink-2">PEQ {i + 1}</td>
+                        <td className="py-1.5 text-ink">{formatFrequency(filter.frequency)}</td>
+                        <td className={cn('py-1.5 text-right', filter.gainDb < 0 ? 'text-info' : 'text-warn')}>
                           {signed(filter.gainDb)} dB
                         </td>
-                        <td className="py-1.5 text-right text-white">{filter.q.toFixed(1)}</td>
+                        <td className="py-1.5 text-right text-ink">{filter.q.toFixed(1)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -197,13 +197,13 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
                   return (
                     <div
                       key={BANDS[i].nominal}
-                      className="relative flex-1 rounded-sm bg-slate-900/50"
+                      className="relative flex-1 rounded-sm bg-paper-3"
                       title={`${formatFrequency(BANDS[i].nominal)}: ${signed(gain)} dB`}
                     >
-                      <div className="absolute inset-x-0 top-1/2 h-px bg-slate-600" />
+                      <div className="absolute inset-x-0 top-1/2 h-px bg-raise-2" />
                       {gain !== 0 && (
                         <div
-                          className={cn('absolute inset-x-0', gain < 0 ? 'top-1/2 bg-sky-400/80' : 'bottom-1/2 bg-amber-400/80')}
+                          className={cn('absolute inset-x-0', gain < 0 ? 'top-1/2 bg-primary/80' : 'bottom-1/2 bg-warn/80')}
                           style={{ height }}
                         />
                       )}
@@ -211,7 +211,7 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
                   );
                 })}
               </div>
-              <div className="mt-1 flex justify-between font-mono text-[10px] text-slate-500">
+              <div className="mt-1 flex justify-between font-mono text-[10px] text-muted">
                 <span>20</span>
                 <span>200</span>
                 <span>2k</span>
@@ -220,7 +220,7 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {analysis.geq.map((gain, i) =>
                   gain === 0 ? null : (
-                    <span key={BANDS[i].nominal} className="rounded border border-slate-700 bg-slate-900/50 px-1.5 py-0.5 font-mono text-xs text-slate-200">
+                    <span key={BANDS[i].nominal} className="rounded border border-rule bg-paper-3 px-1.5 py-0.5 font-mono text-xs text-ink">
                       {formatFrequency(BANDS[i].nominal).replace(' ', '')} {signed(gain)}
                     </span>
                   ),

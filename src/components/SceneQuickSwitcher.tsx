@@ -82,27 +82,27 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
   }
 
   return (
-    <div className="flex items-center gap-2 bg-slate-800/50 border border-slate-700 rounded-lg px-3 py-2">
-      <Film className="text-blue-400" size={16} />
-      <span className="text-sm text-slate-300">Scene:</span>
+    <div className="flex items-center gap-2 bg-paper-2 border border-rule rounded-lg px-3 py-2">
+      <Film className="text-muted" size={16} />
+      <span className="text-sm text-ink-2">Scene:</span>
       <Select
         value={currentSceneId?.toString() || ''}
         onValueChange={handleSceneChange}
         disabled={isLoading}
       >
-        <SelectTrigger className="w-[200px] bg-slate-700 border-slate-600 text-white h-8">
+        <SelectTrigger className="w-[200px] bg-raise border-rule text-ink h-8">
           <SelectValue placeholder="Select scene..." />
         </SelectTrigger>
-        <SelectContent className="bg-slate-800 border-slate-700">
+        <SelectContent className="bg-paper-2 border-rule">
           {scenes.map((scene) => (
             <SelectItem
               key={scene.id}
               value={scene.id.toString()}
-              className="text-white hover:bg-slate-700 focus:bg-slate-700"
+              className="text-ink hover:bg-raise focus:bg-raise"
             >
               <div className="flex items-center justify-between w-full">
                 <span>{scene.name}</span>
-                <span className="text-xs text-slate-400 ml-2">#{scene.id + 1}</span>
+                <span className="text-xs text-muted ml-2">#{scene.id + 1}</span>
               </div>
             </SelectItem>
           ))}
@@ -115,7 +115,7 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
         description={
           <>
             <p>
-              Load <strong className="text-white">{pendingScene?.name || `Scene ${(pendingSceneId ?? 0) + 1}`}</strong> (#{(pendingSceneId ?? 0) + 1}) on the mixer?
+              Load <strong className="text-ink">{pendingScene?.name || `Scene ${(pendingSceneId ?? 0) + 1}`}</strong> (#{(pendingSceneId ?? 0) + 1}) on the mixer?
             </p>
             <p>All current mixer settings that are not saved in a scene will be replaced.</p>
           </>

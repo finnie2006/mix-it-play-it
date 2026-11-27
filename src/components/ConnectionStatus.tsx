@@ -137,21 +137,21 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
 
   return (
     <div className="space-y-6">
-      <Card className="p-6 bg-slate-800/50 border-slate-700">
-        <div className="flex items-center justify-between">
+      <Card className="p-6 bg-paper-2 border-rule">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
             <div className={`p-3 rounded-full ${
-              connectionInfo.color === 'green' ? 'bg-green-600/20 text-green-400' :
-              connectionInfo.color === 'yellow' ? 'bg-yellow-600/20 text-yellow-400' :
-              'bg-red-600/20 text-red-400'
+              connectionInfo.color === 'green' ? 'bg-ok-soft text-ok' :
+              connectionInfo.color === 'yellow' ? 'bg-warn-soft text-warn' :
+              'bg-bad-soft text-bad'
             }`}>
               {isConnected ? <Server size={24} /> : <WifiOff size={24} />}
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-white">
+              <h3 className="text-lg font-semibold text-ink">
                 {connectionInfo.status}
               </h3>
-              <p className="text-slate-400">
+              <p className="text-muted">
                 {isConnected 
                   ? `${mixerModel} at ${mixerIP} - ${mixerStatusMessage || 'Checking mixer status...'}`
                   : `Not connected to ${mixerModel} mixer`
@@ -160,29 +160,29 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             {!isConnected && (
               <>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="mixer-model" className="text-slate-300">Model:</Label>
+                  <Label htmlFor="mixer-model" className="text-ink-2">Model:</Label>
                   <Select value={mixerModel} onValueChange={onModelChange}>
-                    <SelectTrigger className="w-32 bg-slate-700 border-slate-600 text-white">
+                    <SelectTrigger className="w-32 bg-raise border-rule text-ink">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-slate-700 border-slate-600">
-                      <SelectItem value="X-Air 16" className="text-white hover:bg-slate-600">X-Air 16</SelectItem>
-                      <SelectItem value="X-Air 18" className="text-white hover:bg-slate-600">X-Air 18</SelectItem>
+                    <SelectContent className="bg-raise border-rule">
+                      <SelectItem value="X-Air 16" className="text-ink hover:bg-raise-2">X-Air 16</SelectItem>
+                      <SelectItem value="X-Air 18" className="text-ink hover:bg-raise-2">X-Air 18</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="mixer-ip" className="text-slate-300">IP Address:</Label>
+                  <Label htmlFor="mixer-ip" className="text-ink-2">IP Address:</Label>
                   <Input
                     id="mixer-ip"
                     value={mixerIP}
                     onChange={(e) => onIPChange(e.target.value)}
                     placeholder="192.168.1.100"
-                    className="w-40 bg-slate-700 border-slate-600 text-white"
+                    className="w-40 bg-raise border-rule text-ink font-mono"
                   />
                 </div>
               </>
@@ -192,7 +192,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
               <Button
                 onClick={handleValidateMixer}
                 variant="outline"
-                className="border-yellow-600 text-yellow-400 hover:bg-yellow-600/10"
+                className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <Settings size={16} className="mr-2" />
                 Validate Mixer
@@ -204,7 +204,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 variant="outline"
-                className="border-blue-600 text-blue-400 hover:bg-blue-600/10"
+                className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <RefreshCw size={16} className={`mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
                 {isRefreshing ? 'Refreshing...' : 'Refresh'}
@@ -215,8 +215,8 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
               onClick={isConnected ? handleDisconnect : handleConnect}
               disabled={isConnecting}
               className={isConnected 
-                ? 'bg-red-600 hover:bg-red-700 text-white' 
-                : 'bg-green-600 hover:bg-green-700 text-white'
+                ? 'border border-rule-2 bg-transparent text-bad hover:bg-bad-soft' 
+                : 'bg-primary hover:bg-primary/85 text-on-fill'
               }
             >
               {isConnecting ? 'Connecting...' : (isConnected ? 'Disconnect' : 'Connect')}
@@ -226,7 +226,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
               <Button
                 onClick={() => setShowBridgeInfo(!showBridgeInfo)}
                 variant="outline"
-                className="border-yellow-600 text-yellow-400 hover:bg-yellow-600/10"
+                className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <AlertTriangle size={16} className="mr-2" />
                 Help

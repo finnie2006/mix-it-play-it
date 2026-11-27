@@ -119,18 +119,18 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
 
   if (!isConnected) {
     return (
-      <Card className="bg-slate-800/50 border-slate-700">
+      <Card className="bg-paper-2 border-rule">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-white">
-            <Film className="text-blue-400" size={20} />
+          <CardTitle className="flex items-center gap-2 text-ink">
+            <Film className="text-muted" size={20} />
             Scene Manager
           </CardTitle>
-          <CardDescription className="text-slate-300">
+          <CardDescription className="text-ink-2">
             Connect to mixer to manage scenes
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-slate-400 text-sm">
+          <p className="text-muted text-sm">
             Mixer connection required to load and save scenes.
           </p>
         </CardContent>
@@ -139,21 +139,21 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
   }
 
   return (
-    <Card className="bg-slate-800/50 border-slate-700">
+    <Card className="bg-paper-2 border-rule">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-white">
-          <Film className="text-blue-400" size={20} />
+        <CardTitle className="flex items-center gap-2 text-ink">
+          <Film className="text-muted" size={20} />
           Scene Manager
         </CardTitle>
-        <CardDescription className="text-slate-300">
+        <CardDescription className="text-ink-2">
           Save and load mixer configurations for different show formats
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-700">
+        <div className="flex items-center justify-between pb-4 border-b border-rule">
           <div className="flex items-center gap-2">
-            <CheckCircle className="text-green-400" size={16} />
-            <span className="text-sm text-slate-300">
+            <CheckCircle className="text-ok" size={16} />
+            <span className="text-sm text-ink-2">
               Current Scene: {currentSceneId !== null ? 
                 (scenes.find(s => s.id === currentSceneId)?.name || `Scene ${currentSceneId + 1}`) : 
                 'None'}
@@ -163,7 +163,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
             onClick={() => sceneService.requestSceneList()}
             size="sm"
             variant="outline"
-            className="border-slate-600 text-slate-300 hover:bg-slate-700"
+            className="border-rule text-ink-2 hover:bg-raise"
           >
             <RefreshCw size={14} className="mr-2" />
             Refresh
@@ -172,7 +172,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
 
         {sceneGroups.map((group, groupIdx) => (
           <div key={groupIdx} className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-400">{group.name}</h3>
+            <h3 className="text-sm font-semibold text-muted">{group.name}</h3>
             <div className="grid grid-cols-4 gap-3">
               {group.scenes.map((scene) => {
                 const isCurrentScene = currentSceneId === scene.id;
@@ -181,23 +181,23 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                 return (
                   <div
                     key={scene.id}
-                    className={`p-3 rounded-lg border transition-all ${
+                    className={`p-3 rounded-lg border transition-colors ${
                       isCurrentScene
-                        ? 'bg-green-900/20 border-green-500/50'
-                        : 'bg-slate-700/50 border-slate-600 hover:border-slate-500'
+                        ? 'bg-ok-soft border-ok/50'
+                        : 'bg-raise border-rule hover:border-rule-2'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-slate-400">
+                      <span className="text-xs font-semibold text-muted">
                         #{scene.id + 1}
                       </span>
                       {isCurrentScene && (
-                        <CheckCircle className="text-green-400" size={12} />
+                        <CheckCircle className="text-ok" size={12} />
                       )}
                     </div>
                     
                     <p className={`text-sm mb-3 truncate ${
-                      hasName ? 'text-white font-medium' : 'text-slate-500 italic'
+                      hasName ? 'text-ink font-medium' : 'text-muted italic'
                     }`}>
                       {hasName ? scene.name : 'Empty'}
                     </p>
@@ -207,7 +207,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                         onClick={() => setPendingLoad({ id: scene.id, name: scene.name })}
                         disabled={isLoading || isCurrentScene}
                         size="sm"
-                        className="flex-1 bg-blue-600 hover:bg-blue-500 text-white h-8"
+                        className="flex-1 bg-primary hover:bg-primary/85 text-on-fill h-8"
                       >
                         <Play size={12} className="mr-1" />
                         Load
@@ -217,7 +217,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                         disabled={isLoading}
                         size="sm"
                         variant="outline"
-                        className="flex-1 border-slate-600 text-slate-300 hover:bg-slate-700 h-8"
+                        className="flex-1 border-rule text-ink-2 hover:bg-raise h-8"
                       >
                         <Save size={12} className="mr-1" />
                         Save
@@ -232,16 +232,16 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
 
         {/* Save Dialog */}
         <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
-          <DialogContent className="bg-slate-800 border-slate-700 text-white">
+          <DialogContent className="bg-paper-2 border-rule text-ink">
             <DialogHeader>
-              <DialogTitle className="text-white">Save Current Mixer State</DialogTitle>
-              <DialogDescription className="text-slate-300">
+              <DialogTitle className="text-ink">Save Current Mixer State</DialogTitle>
+              <DialogDescription className="text-ink-2">
                 Save the current mixer configuration to scene {saveSceneId + 1}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="scene-name" className="text-slate-200">
+                <Label htmlFor="scene-name" className="text-ink">
                   Scene Name (Optional)
                 </Label>
                 <Input
@@ -249,35 +249,35 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                   value={saveSceneName}
                   onChange={(e) => setSaveSceneName(e.target.value)}
                   placeholder="e.g., Morning Show, News Hour, Music Automation"
-                  className="bg-slate-700 border-slate-600 text-white"
+                  className="bg-raise border-rule text-ink"
                   maxLength={32}
                 />
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   Give this scene a descriptive name to easily identify it later
                 </p>
               </div>
 
               {saveSlotOccupied ? (
-                <div className="rounded-md border border-red-500/50 bg-red-900/20 p-3 space-y-3">
-                  <p className="flex items-start gap-2 text-sm text-red-200">
-                    <AlertTriangle size={16} className="mt-0.5 shrink-0 text-red-400" />
+                <div className="rounded-md border border-bad/50 bg-bad-soft p-3 space-y-3">
+                  <p className="flex items-start gap-2 text-sm text-bad">
+                    <AlertTriangle size={16} className="mt-0.5 shrink-0 text-bad" />
                     <span>
-                      Slot #{saveSceneId + 1} already contains <strong className="text-white">"{existingSaveScene?.name}"</strong>.
+                      Slot #{saveSceneId + 1} already contains <strong className="text-ink">"{existingSaveScene?.name}"</strong>.
                       Saving replaces it permanently with the current mixer state.
                     </span>
                   </p>
-                  <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
+                  <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
                     <input
                       type="checkbox"
                       checked={overwriteAcknowledged}
                       onChange={(e) => setOverwriteAcknowledged(e.target.checked)}
-                      className="h-4 w-4 accent-red-500"
+                      className="h-4 w-4 accent-bad"
                     />
                     Yes, overwrite "{existingSaveScene?.name}"
                   </label>
                 </div>
               ) : (
-                <p className="text-xs text-amber-300">
+                <p className="text-xs text-warn">
                   Anything stored in slot #{saveSceneId + 1} on the mixer will be replaced.
                 </p>
               )}
@@ -286,7 +286,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
               <Button
                 onClick={() => setIsSaveDialogOpen(false)}
                 variant="outline"
-                className="border-slate-600 text-slate-300 hover:bg-slate-700"
+                className="border-rule text-ink-2 hover:bg-raise"
               >
                 Cancel
               </Button>
@@ -294,8 +294,8 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                 onClick={handleSaveScene}
                 disabled={isLoading || (saveSlotOccupied && !overwriteAcknowledged)}
                 className={saveSlotOccupied
-                  ? 'bg-red-600 hover:bg-red-500 text-white'
-                  : 'bg-green-600 hover:bg-green-500 text-white'}
+                  ? 'bg-bad hover:bg-bad/85 text-on-fill'
+                  : 'bg-ok hover:bg-ok/85 text-on-fill'}
               >
                 <Save size={16} className="mr-2" />
                 {isLoading ? 'Saving...' : saveSlotOccupied ? 'Overwrite Scene' : 'Save Scene'}
@@ -310,7 +310,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
           description={
             <>
               <p>
-                Load <strong className="text-white">{pendingLoad?.name || `Scene ${(pendingLoad?.id ?? 0) + 1}`}</strong> (#{(pendingLoad?.id ?? 0) + 1}) on the mixer?
+                Load <strong className="text-ink">{pendingLoad?.name || `Scene ${(pendingLoad?.id ?? 0) + 1}`}</strong> (#{(pendingLoad?.id ?? 0) + 1}) on the mixer?
               </p>
               <p>All current mixer settings that are not saved in a scene will be replaced.</p>
             </>

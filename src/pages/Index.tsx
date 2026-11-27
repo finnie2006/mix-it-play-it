@@ -21,9 +21,9 @@ const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').
 const RTAAnalyzer = lazy(() => import('@/components/rta/RTAAnalyzer').then(m => ({ default: m.RTAAnalyzer })));
 const SetupWizard = lazy(() => import('@/components/SetupWizard').then(m => ({ default: m.SetupWizard })));
 
-const TabFallback = () => <div className="py-12 text-center text-sm text-slate-400">Loading…</div>;
+const TabFallback = () => <div className="py-12 text-center text-sm text-muted">Loading…</div>;
 
-const HEADER_BUTTON_CLASS = 'gap-2 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white';
+const HEADER_BUTTON_CLASS = 'gap-2 border-rule bg-paper-2 text-ink hover:bg-raise hover:text-ink';
 
 const MAIN_TABS = [
   { value: 'dashboard', label: 'Mixer Dashboard', icon: SlidersHorizontal },
@@ -34,7 +34,7 @@ const MAIN_TABS = [
 
 // Active tab follows the selected color scheme
 const TAB_TRIGGER_CLASS =
-  'gap-2 rounded-lg py-2 text-slate-400 transition-colors hover:text-white data-[state=active]:bg-(--scheme-bg-tertiary) data-[state=active]:text-(--scheme-text) data-[state=active]:shadow-sm';
+  'gap-2 rounded-lg py-2 text-muted transition-colors hover:text-ink data-[state=active]:bg-raise data-[state=active]:text-ink';
 
 interface AutoConnectSettings {
   ip: string;
@@ -123,7 +123,7 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div className="min-h-screen bg-paper">
       {/* Silence Alarm - Global overlay */}
       <SilenceAlarm />
       
@@ -144,13 +144,13 @@ const Index = () => {
 
           <div className="app-header-titlebar flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-0 md:p-2">
             <div className="app-header-text-container">
-              <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-white mb-1 flex items-center gap-3 app-header-title">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 ring-1 ring-green-500/30">
-                  <Radio className="text-green-400 app-header-icon" size={22} />
+              <h1 className="text-2xl font-medium text-ink mb-1 flex items-center gap-3 app-header-title">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-paper-2 ring-1 ring-rule">
+                  <Radio className="text-ink app-header-icon" size={20} />
                 </span>
                 X-Air Radio Control
               </h1>
-              <p className="text-slate-400 app-header-subtitle text-sm">Professional X-Air 16/18 control for radio broadcasting</p>
+              <p className="text-muted app-header-subtitle text-sm">Professional X-Air 16/18 control for radio broadcasting</p>
             </div>
             <div className="flex flex-wrap gap-2 app-header-actions w-full md:w-auto justify-end">
               <Button variant="outline" className={HEADER_BUTTON_CLASS} onClick={() => setIsWizardOpen(true)}>
@@ -189,7 +189,7 @@ const Index = () => {
 
         <div className="mt-8">
           <Tabs value={currentTab} className="w-full" onValueChange={handleTabChange}>
-            <TabsList className="mb-6 grid h-auto w-full grid-cols-2 gap-1 rounded-xl border border-slate-700 bg-slate-800/50 p-1 md:grid-cols-4">
+            <TabsList className="mb-6 grid h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 md:grid-cols-4">
               {MAIN_TABS.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
                   <Icon size={16} />
@@ -216,10 +216,10 @@ const Index = () => {
                 {/* Mode Toggle */}
                 <div className="flex justify-between items-center">
                   <div>
-                    <h2 className="text-xl font-semibold text-white">
+                    <h2 className="text-xl font-semibold text-ink">
                       VU Meters & Clock - {isEndUserMode ? 'End User Mode' : 'Admin Mode'}
                     </h2>
-                    <p className="text-slate-400">
+                    <p className="text-muted">
                       {isEndUserMode 
                         ? 'Protected mode' 
                         : 'Full admin access mode'

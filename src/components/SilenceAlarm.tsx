@@ -37,13 +37,13 @@ export const SilenceAlarm: React.FC = () => {
 
   return (
     <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50 animate-in fade-in slide-in-from-top-2 duration-300">
-      <div className="bg-red-600 border-2 border-red-400 rounded-lg shadow-2xl px-6 py-4 min-w-[400px] animate-pulse">
+      <div className="bg-bad text-on-fill border border-bad rounded-lg px-6 py-4 min-w-[400px] animate-pulse">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="text-white animate-bounce" size={32} />
+            <AlertTriangle className="text-on-fill" size={28} />
             <div>
-              <h3 className="text-white font-bold text-lg">SILENCE DETECTED!</h3>
-              <p className="text-red-100 text-sm">
+              <h3 className="text-on-fill font-semibold text-lg">SILENCE DETECTED!</h3>
+              <p className="text-on-fill/80 text-sm">
                 No audio for {silenceDurationSeconds} seconds
               </p>
             </div>
@@ -54,7 +54,7 @@ export const SilenceAlarm: React.FC = () => {
               onClick={handleAcknowledge}
               size="sm"
               variant="outline"
-              className="bg-white/20 border-white/40 text-white hover:bg-white/30"
+              className="bg-transparent border-on-fill/50 text-on-fill hover:bg-on-fill/15 hover:text-on-fill"
             >
               <Volume2 size={16} className="mr-2" />
               Acknowledge
@@ -63,7 +63,7 @@ export const SilenceAlarm: React.FC = () => {
               onClick={handleAcknowledge}
               size="sm"
               variant="ghost"
-              className="text-white hover:bg-white/20"
+              className="text-on-fill hover:bg-on-fill/15 hover:text-on-fill"
             >
               <X size={16} />
             </Button>

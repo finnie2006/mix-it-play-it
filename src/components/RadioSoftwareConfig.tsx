@@ -109,13 +109,13 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
   };
 
   return (
-    <Card className="bg-slate-800/50 border-slate-700">
+    <Card className="bg-paper-2 border-rule">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-white">
-          <Radio className="text-blue-400" size={20} />
+        <CardTitle className="flex items-center gap-2 text-ink">
+          <Radio className="text-muted" size={20} />
           Radio Software Configuration
         </CardTitle>
-        <CardDescription className="text-slate-300">
+        <CardDescription className="text-ink-2">
           Configure connection to your radio automation software
         </CardDescription>
       </CardHeader>
@@ -125,60 +125,60 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
             checked={config.enabled}
             onCheckedChange={(checked) => handleConfigChange('enabled', checked)}
           />
-          <Label className="text-slate-200">Enable Radio Software Integration</Label>
+          <Label className="text-ink">Enable Radio Software Integration</Label>
         </div>
 
         {config.enabled && (
           <>
             <div className="space-y-2">
-              <Label className="text-slate-200">Software Type</Label>
+              <Label className="text-ink">Software Type</Label>
               <Select
                 value={config.type}
                 onValueChange={(value: 'mairlist' | 'radiodj') => handleConfigChange('type', value)}
               >
-                <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                <SelectTrigger className="bg-raise border-rule text-ink">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-slate-700 border-slate-600">
-                  <SelectItem value="mairlist" className="text-white hover:bg-slate-600">mAirList</SelectItem>
-                  <SelectItem value="radiodj" className="text-white hover:bg-slate-600">RadioDJ</SelectItem>
+                <SelectContent className="bg-raise border-rule">
+                  <SelectItem value="mairlist" className="text-ink hover:bg-raise-2">mAirList</SelectItem>
+                  <SelectItem value="radiodj" className="text-ink hover:bg-raise-2">RadioDJ</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-slate-200">Host</Label>
+                <Label className="text-ink">Host</Label>
                 <Input
                   value={config.host}
                   onChange={(e) => handleConfigChange('host', e.target.value)}
                   placeholder="localhost"
-                  className="bg-slate-700 border-slate-600 text-white"
+                  className="bg-raise border-rule text-ink"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-slate-200">Port</Label>
+                <Label className="text-ink">Port</Label>
                 <Input
                   type="number"
                   value={config.port}
                   onChange={(e) => handleConfigChange('port', parseInt(e.target.value))}
                   placeholder={config.type === 'radiodj' ? '8090' : '9300'}
-                  className="bg-slate-700 border-slate-600 text-white"
+                  className="bg-raise border-rule text-ink"
                 />
               </div>
             </div>
 
             {config.type === 'radiodj' && (
               <div className="space-y-2">
-                <Label className="text-slate-200">Password (auth parameter)</Label>
+                <Label className="text-ink">Password (auth parameter)</Label>
                 <Input
                   type="password"
                   value={config.password || ''}
                   onChange={(e) => handleConfigChange('password', e.target.value)}
                   placeholder="Password for RadioDJ auth"
-                  className="bg-slate-700 border-slate-600 text-white"
+                  className="bg-raise border-rule text-ink"
                 />
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   This will be used as the 'auth' parameter in RadioDJ requests
                 </p>
               </div>
@@ -187,22 +187,22 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
             {config.type === 'mairlist' && (
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-slate-200">Username (Optional)</Label>
+                  <Label className="text-ink">Username (Optional)</Label>
                   <Input
                     value={config.username || ''}
                     onChange={(e) => handleConfigChange('username', e.target.value)}
                     placeholder="username"
-                    className="bg-slate-700 border-slate-600 text-white"
+                    className="bg-raise border-rule text-ink"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-slate-200">Password (Optional)</Label>
+                  <Label className="text-ink">Password (Optional)</Label>
                   <Input
                     type="password"
                     value={config.password || ''}
                     onChange={(e) => handleConfigChange('password', e.target.value)}
                     placeholder="password"
-                    className="bg-slate-700 border-slate-600 text-white"
+                    className="bg-raise border-rule text-ink"
                   />
                 </div>
               </div>
@@ -213,7 +213,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 onClick={testConnection} 
                 disabled={isTestingConnection || !config.host || !config.port}
                 variant="outline"
-                className="flex-1 bg-slate-700 border-slate-600 text-white hover:bg-slate-600"
+                className="flex-1 bg-raise border-rule text-ink hover:bg-raise-2"
               >
                 {isTestingConnection ? (
                   <>
@@ -228,7 +228,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 )}
               </Button>
               
-              <Button onClick={handleSave} className="flex-1 bg-blue-600 hover:bg-blue-700">
+              <Button onClick={handleSave} className="flex-1 bg-primary hover:bg-primary/85">
                 <Settings size={16} className="mr-2" />
                 Save Configuration
               </Button>

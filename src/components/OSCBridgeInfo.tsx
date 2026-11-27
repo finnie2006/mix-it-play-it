@@ -28,63 +28,63 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
 
   return (
     <div className="space-y-4">
-      <Alert className="border-yellow-500/20 bg-yellow-500/10">
-        <Info className="h-4 w-4 text-yellow-500" />
-        <AlertDescription className="text-yellow-100">
+      <Alert className="border-warn/20 bg-warn-soft">
+        <Info className="h-4 w-4 text-warn" />
+        <AlertDescription className="text-warn">
           <strong>X-Air Bridge Required:</strong> X-Air mixers use UDP OSC protocol. Web browsers need a bridge server to communicate with the mixer.
         </AlertDescription>
       </Alert>
 
-      <Card className="p-6 bg-slate-800/50 border-slate-700">
+      <Card className="p-6 bg-paper-2 border-rule">
         <div className="flex items-center gap-3 mb-4">
-          <Terminal className="text-blue-400" size={24} />
-          <h3 className="text-xl font-semibold text-white">Setup OSC Bridge Server</h3>
+          <Terminal className="text-muted" size={24} />
+          <h3 className="text-xl font-semibold text-ink">Setup OSC Bridge Server</h3>
         </div>
 
         {showInstructions && (
           <div className="space-y-4">
-            <div className="p-4 bg-slate-900/50 rounded-lg">
-              <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
+            <div className="p-4 bg-paper-3 rounded-lg">
+              <h4 className="font-semibold text-ink mb-3 flex items-center gap-2">
                 <Badge>Step 1</Badge>
                 Install Dependencies
               </h4>
               <div className="space-y-2">
-                <p className="text-sm text-slate-300">Navigate to the bridge server directory:</p>
-                <code className="block p-2 bg-slate-900 rounded text-green-400 font-mono text-sm">
+                <p className="text-sm text-ink-2">Navigate to the bridge server directory:</p>
+                <code className="block p-2 bg-paper-3 rounded text-ok font-mono text-sm">
                   cd bridge-server
                 </code>
-                <code className="block p-2 bg-slate-900 rounded text-green-400 font-mono text-sm">
+                <code className="block p-2 bg-paper-3 rounded text-ok font-mono text-sm">
                   npm install
                 </code>
               </div>
             </div>
 
-            <div className="p-4 bg-slate-900/50 rounded-lg">
-              <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
+            <div className="p-4 bg-paper-3 rounded-lg">
+              <h4 className="font-semibold text-ink mb-3 flex items-center gap-2">
                 <Badge>Step 2</Badge>
                 Start Bridge Server
               </h4>
               <div className="space-y-2">
-                <p className="text-sm text-slate-300">Run with your mixer IP ({mixerIP}):</p>
-                <code className="block p-2 bg-slate-900 rounded text-green-400 font-mono text-sm">
+                <p className="text-sm text-ink-2">Run with your mixer IP ({mixerIP}):</p>
+                <code className="block p-2 bg-paper-3 rounded text-ok font-mono text-sm">
                   MIXER_IP={mixerIP} npm start
                 </code>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-muted mt-1">
                   The bridge will run on localhost:8080 and connect to your mixer at {mixerIP}:10024
                 </p>
               </div>
             </div>
 
-            <div className="p-4 bg-slate-900/50 rounded-lg">
-              <h4 className="font-semibold text-white mb-3 flex items-center gap-2">
+            <div className="p-4 bg-paper-3 rounded-lg">
+              <h4 className="font-semibold text-ink mb-3 flex items-center gap-2">
                 <Badge>Step 3</Badge>
                 Configure Web App
               </h4>
               <div className="space-y-2">
-                <p className="text-sm text-slate-300">Once the bridge is running, configure this app:</p>
+                <p className="text-sm text-ink-2">Once the bridge is running, configure this app:</p>
                 <Button 
                   onClick={handleConfigureBridge}
-                  className="bg-green-600 hover:bg-green-700"
+                  className="bg-primary hover:bg-primary/85"
                   size="sm"
                 >
                   <CheckCircle size={16} className="mr-2" />
@@ -93,9 +93,9 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
               </div>
             </div>
 
-            <Alert className="border-blue-500/20 bg-blue-500/10">
-              <Terminal className="h-4 w-4 text-blue-400" />
-              <AlertDescription className="text-blue-100">
+            <Alert className="border-info/20 bg-info-soft">
+              <Terminal className="h-4 w-4 text-info" />
+              <AlertDescription className="text-muted">
                 <strong>Note:</strong> Make sure your X-Air mixer and computer are on the same network. 
                 The mixer should be accessible at {mixerIP} and have OSC enabled (default).
               </AlertDescription>

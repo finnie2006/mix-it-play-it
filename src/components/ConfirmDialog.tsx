@@ -37,19 +37,19 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel(); }}>
       <DialogContent
-        className="bg-slate-800 border-slate-700 text-white"
+        className="bg-paper-2 border-rule text-ink"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           cancelRef.current?.focus();
         }}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-white">
-            <AlertTriangle className="text-amber-400" size={20} />
+          <DialogTitle className="flex items-center gap-2 text-ink">
+            <AlertTriangle className="text-warn" size={20} />
             {title}
           </DialogTitle>
           <DialogDescription asChild>
-            <div className="text-slate-300 space-y-2">{description}</div>
+            <div className="text-ink-2 space-y-2">{description}</div>
           </DialogDescription>
         </DialogHeader>
         <div className="flex justify-end gap-2">
@@ -58,14 +58,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             onClick={onCancel}
             disabled={busy}
             variant="outline"
-            className="border-slate-600 text-slate-300 hover:bg-slate-700"
+            className="border-rule text-ink-2 hover:bg-raise"
           >
             Cancel
           </Button>
           <Button
             onClick={onConfirm}
             disabled={busy}
-            className="bg-amber-600 hover:bg-amber-500 text-white"
+            className="bg-warn hover:bg-warn/85 text-on-fill"
           >
             {busy ? 'Working...' : confirmLabel}
           </Button>

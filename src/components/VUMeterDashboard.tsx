@@ -18,11 +18,11 @@ const SpeakerMuteIndicator: React.FC<{ enabled: boolean; isMuted: boolean }> = (
   return (
     <div className={`flex items-center gap-2 px-3 py-2 rounded-lg ${
       isMuted
-        ? 'bg-red-600/20 border border-red-500/50'
-        : 'bg-green-600/20 border border-green-500/50'
+        ? 'bg-bad-soft border border-bad/50'
+        : 'bg-ok-soft border border-ok/50'
     }`}>
-      <VolumeX className={isMuted ? 'text-red-400' : 'text-green-400'} size={16} />
-      <span className={`font-medium ${isMuted ? 'text-red-300' : 'text-green-300'}`}>
+      <VolumeX className={isMuted ? 'text-bad' : 'text-ok'} size={16} />
+      <span className={`font-medium ${isMuted ? 'text-bad' : 'text-ok'}`}>
         {isMuted ? 'ON AIR - TALKING' : 'SPEAKERS ACTIVE'}
       </span>
     </div>
@@ -418,14 +418,14 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   // Enhanced mic settings panel 
   const renderMicSettings = () => (
-    <div className="absolute top-full right-0 mt-2 p-4 bg-slate-800 border border-slate-600 rounded-lg shadow-lg z-20 min-w-[280px] max-h-96 overflow-y-auto">
+    <div className="absolute top-full right-0 mt-2 p-4 bg-paper-2 border border-rule rounded-lg shadow-lg z-20 min-w-[280px] max-h-96 overflow-y-auto">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-white font-semibold">Mic Channel Settings</h4>
+        <h4 className="text-ink font-semibold">Mic Channel Settings</h4>
       </div>
       
       <div className="space-y-3">
         <div>
-          <label className="block text-sm text-slate-300 mb-2">
+          <label className="block text-sm text-ink-2 mb-2">
             Select Mic Channels (multiple allowed):
           </label>
           <div className="grid grid-cols-4 gap-2">
@@ -439,8 +439,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                   onClick={() => toggleMicChannel(channel)}
                   className={`p-2 text-xs rounded border transition-colors ${
                     isSelected
-                      ? 'bg-green-600 border-green-500 text-white'
-                      : 'bg-slate-700 border-slate-600 text-slate-300 hover:bg-slate-600'
+                      ? 'bg-ok border-ok text-on-fill'
+                      : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                   }`}
                 >
                   <div>CH {channel}</div>
@@ -456,13 +456,13 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         </div>
         
         {micChannels.length > 0 && (
-          <div className="pt-2 border-t border-slate-600">
-            <span className="text-sm text-slate-400">
+          <div className="pt-2 border-t border-rule">
+            <span className="text-sm text-muted">
               Selected: {micChannels.join(', ')}
             </span>
             <button
               onClick={() => updateMicChannels([])}
-              className="ml-2 px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-xs"
+              className="ml-2 px-2 py-1 bg-bad hover:bg-bad/85 text-on-fill rounded text-xs"
             >
               Clear All
             </button>
@@ -472,7 +472,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       
       <button
         onClick={() => setShowMicSettings(false)}
-        className="mt-3 w-full px-3 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded text-sm"
+        className="mt-3 w-full px-3 py-2 bg-raise-2 hover:bg-rule-2 text-ink rounded text-sm"
       >
         Close
       </button>
@@ -481,15 +481,15 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   // Bus meter settings panel
   const renderBusSettings = () => (
-    <div className="absolute top-full right-0 mt-2 p-4 bg-slate-800 border border-slate-600 rounded-lg shadow-lg z-20 min-w-[320px] max-h-96 overflow-y-auto">
+    <div className="absolute top-full right-0 mt-2 p-4 bg-paper-2 border border-rule rounded-lg shadow-lg z-20 min-w-[320px] max-h-96 overflow-y-auto">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-white font-semibold">Bus & Main Meter Settings</h4>
+        <h4 className="text-ink font-semibold">Bus & Main Meter Settings</h4>
       </div>
       
       <div className="space-y-4">
         {/* Stereo Fader Mapping Display */}
         <div>
-          <label className="flex items-center gap-2 text-sm text-slate-300">
+          <label className="flex items-center gap-2 text-sm text-ink-2">
             <input
               type="checkbox"
               checked={showStereoFaderMappings}
@@ -502,14 +502,14 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             />
             Show Stereo Meters for Stereo Mappings
           </label>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted mt-1">
             Display stereo fader mappings as L/R meters (uses channel + next channel)
           </p>
         </div>
 
         {/* Main LR Label */}
-        <div className="pt-3 border-t border-slate-600">
-          <label className="block text-sm text-slate-300 mb-2">
+        <div className="pt-3 border-t border-rule">
+          <label className="block text-sm text-ink-2 mb-2">
             Main LR Label:
           </label>
           <input
@@ -520,14 +520,14 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               setMainLRConfig(newConfig);
               SettingsService.updateMainLR(newConfig);
             }}
-            className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white text-sm"
+            className="w-full px-3 py-2 bg-raise border border-rule rounded text-ink text-sm"
             placeholder="e.g., PGM"
           />
         </div>
 
         {/* Enable Bus Meter */}
-        <div className="pt-3 border-t border-slate-600">
-          <label className="flex items-center gap-2 text-sm text-slate-300 mb-3">
+        <div className="pt-3 border-t border-rule">
+          <label className="flex items-center gap-2 text-sm text-ink-2 mb-3">
             <input
               type="checkbox"
               checked={busMeterConfig.enabled}
@@ -545,7 +545,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             <div className="space-y-3 pl-6">
               {/* Bus Number */}
               <div>
-                <label className="block text-sm text-slate-300 mb-2">
+                <label className="block text-sm text-ink-2 mb-2">
                   Bus Number (1-6):
                 </label>
                 <select
@@ -555,7 +555,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                     setBusMeterConfig(newConfig);
                     SettingsService.updateBusMeter(newConfig);
                   }}
-                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white text-sm"
+                  className="w-full px-3 py-2 bg-raise border border-rule rounded text-ink text-sm"
                 >
                   {[1, 2, 3, 4, 5, 6].map(num => (
                     <option key={num} value={num}>Bus {num}</option>
@@ -565,7 +565,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
               {/* Bus Label */}
               <div>
-                <label className="block text-sm text-slate-300 mb-2">
+                <label className="block text-sm text-ink-2 mb-2">
                   Bus Label:
                 </label>
                 <input
@@ -576,14 +576,14 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                     setBusMeterConfig(newConfig);
                     SettingsService.updateBusMeter(newConfig);
                   }}
-                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded text-white text-sm"
+                  className="w-full px-3 py-2 bg-raise border border-rule rounded text-ink text-sm"
                   placeholder="e.g., CRM"
                 />
               </div>
 
               {/* Display as Stereo */}
               <div>
-                <label className="flex items-center gap-2 text-sm text-slate-300">
+                <label className="flex items-center gap-2 text-sm text-ink-2">
                   <input
                     type="checkbox"
                     checked={busMeterConfig.isStereo}
@@ -596,7 +596,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                   />
                   Display as Stereo (L/R)
                 </label>
-                <p className="text-xs text-slate-500 mt-1 ml-6">
+                <p className="text-xs text-muted mt-1 ml-6">
                   Note: Buses are mono, but this will show two identical meters
                 </p>
               </div>
@@ -607,7 +607,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       
       <button
         onClick={() => setShowBusSettings(false)}
-        className="mt-4 w-full px-3 py-2 bg-slate-600 hover:bg-slate-500 text-white rounded text-sm"
+        className="mt-4 w-full px-3 py-2 bg-raise-2 hover:bg-rule-2 text-ink rounded text-sm"
       >
         Close
       </button>
@@ -618,8 +618,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   if (!isConnected) {
     return (
-      <Card className="p-8 bg-slate-800/50 border-slate-700 text-center">
-        <div className="text-slate-400">
+      <Card className="p-8 bg-paper-2 border-rule text-center">
+        <div className="text-muted">
           <Activity className="mx-auto mb-4" size={48} />
           <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
           <p>Connect to your X-Air mixer to see live VU meters.</p>
@@ -630,8 +630,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   if (!serviceConnected) {
     return (
-      <Card className="p-8 bg-slate-800/50 border-slate-700 text-center">
-        <div className="text-slate-400">
+      <Card className="p-8 bg-paper-2 border-rule text-center">
+        <div className="text-muted">
           <Activity className="mx-auto mb-4 animate-pulse" size={48} />
           <h3 className="text-xl font-semibold mb-2">Connecting to VU Meters</h3>
           <p>Establishing connection to meter bridge service...</p>
@@ -643,7 +643,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   // Fullscreen wrapper
   if (isFullscreen) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-900 p-4 overflow-hidden">
+      <div className="fixed inset-0 z-50 bg-paper-3 p-4 overflow-hidden">
         {/* Silence Alarm - critical for fullscreen broadcasting */}
         <SilenceAlarm />
         
@@ -654,7 +654,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             onClick={() => {
               toggleFullscreen();
             }}
-            className="p-2 bg-slate-800/80 hover:bg-slate-700/80 rounded-lg text-white transition-colors border-2 border-red-500"
+            className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors border-2 border-bad"
             title="Exit Fullscreen (Custom Button)"
           >
             <Minimize size={20} />
@@ -665,8 +665,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         <div className="h-full flex flex-col">
           {/* Compact header */}
           <div className="text-center mb-6">
-            <h1 className="text-3xl font-bold text-white flex items-center justify-center gap-3">
-              <Activity className="text-green-400" size={36} />
+            <h1 className="text-3xl font-semibold text-ink flex items-center justify-center gap-3">
+              <Activity className="text-muted" size={36} />
               Broadcasting Dashboard
             </h1>
           </div>
@@ -678,8 +678,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             'grid-cols-3'
           }`}>
             {/* Input Channel VU Meters */}
-            <Card className="p-8 bg-slate-800/50 border-slate-700 flex flex-col">
-              <h3 className="text-2xl font-semibold text-white mb-6 flex items-center gap-3 justify-center">
+            <Card className="p-8 bg-paper-2 border-rule flex flex-col">
+              <h3 className="text-2xl font-semibold text-ink mb-6 flex items-center gap-3 justify-center">
                 <Activity size={24} />
                 {faderMappingService.getAllMappings().length > 0 ? 'Mapped Channels' : 'Input Channels'}
               </h3>
@@ -689,7 +689,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                   {displayChannels.map((channel, index) => (
                     channel.isStereo ? (
                       <div key={`input-stereo-${index}`} className="flex flex-col items-center">
-                        <div className="text-xs text-slate-400 mb-1">{channel.label}</div>
+                        <div className="text-xs text-muted mb-1">{channel.label}</div>
                         <div className="flex gap-1 pl-9">
                           <VUMeter
                             level={channel.level}
@@ -723,8 +723,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
             {/* Mic Channels (if enabled) */}
             {micChannels.length > 0 && (
-              <Card className="p-8 bg-slate-800/50 border-slate-700 flex flex-col">
-                <h3 className="text-2xl font-semibold text-white mb-6 flex items-center gap-3 justify-center">
+              <Card className="p-8 bg-paper-2 border-rule flex flex-col">
+                <h3 className="text-2xl font-semibold text-ink mb-6 flex items-center gap-3 justify-center">
                   <Mic size={24} />
                   Microphones ({micChannels.length})
                 </h3>
@@ -763,15 +763,15 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             )}
 
             {/* Analog Clock - larger in fullscreen */}
-            <Card className="p-8 bg-slate-800/50 border-slate-700 flex items-center justify-center">
+            <Card className="p-8 bg-paper-2 border-rule flex items-center justify-center">
               <div className="scale-150">
                 <AnalogClock />
               </div>
             </Card>
 
             {/* Main LR Output */}
-            <Card className="p-8 bg-slate-800/50 border-slate-700 flex flex-col">
-              <h3 className="text-2xl font-semibold text-white mb-6 flex items-center gap-3 justify-center">
+            <Card className="p-8 bg-paper-2 border-rule flex flex-col">
+              <h3 className="text-2xl font-semibold text-ink mb-6 flex items-center gap-3 justify-center">
                 <Activity size={24} />
                 {mainLRConfig.label} Output
               </h3>
@@ -793,8 +793,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
             {/* Bus Output (if enabled) */}
             {busMeterConfig.enabled && (
-              <Card className="p-8 bg-slate-800/50 border-slate-700 flex flex-col">
-                <h3 className="text-2xl font-semibold text-white mb-6 flex items-center gap-3 justify-center">
+              <Card className="p-8 bg-paper-2 border-rule flex flex-col">
+                <h3 className="text-2xl font-semibold text-ink mb-6 flex items-center gap-3 justify-center">
                   <Activity size={24} />
                   {busMeterConfig.label} Output
                 </h3>
@@ -817,18 +817,18 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           </div>
 
           {/* Fullscreen status bar */}
-          <div className="mt-6 p-4 bg-slate-800/50 rounded-lg">
+          <div className="mt-6 p-4 bg-paper-2 rounded-lg">
             <div className="flex items-center justify-between text-sm">
               <div className="flex items-center gap-6">
                 <div className="flex items-center gap-2">
-                  <div className={`w-3 h-3 rounded-full ${serviceConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
-                  <span className="text-slate-300 text-lg">{serviceConnected ? 'VU Meters Active' : 'VU Meters Disconnected'}</span>
+                  <div className={`w-3 h-3 rounded-full ${serviceConnected ? 'bg-ok animate-pulse' : 'bg-bad'}`}></div>
+                  <span className="text-ink-2 text-lg">{serviceConnected ? 'VU Meters Active' : 'VU Meters Disconnected'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock size={16} />
                 </div>
               </div>
-              <div className="text-slate-500">
+              <div className="text-muted">
                 {meterData && `Last update: ${formatTime(new Date(meterData.timestamp), timeSettings.use24Hour)}`}
               </div>
             </div>
@@ -855,11 +855,11 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-white flex items-center gap-3">
-            <Activity className="text-green-400" size={32} />
+          <h2 className="text-2xl font-semibold text-ink flex items-center gap-3">
+            <Activity className="text-muted" size={32} />
             Broadcasting Dashboard
           </h2>
-          <p className="text-slate-400 mt-1">Real-time audio level monitoring and system time</p>
+          <p className="text-muted mt-1">Real-time audio level monitoring and system time</p>
         </div>
         
         <div className="flex items-center gap-4">
@@ -868,7 +868,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           <div className="relative">
             <button
               onClick={() => setShowMicSettings(!showMicSettings)}
-              className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-white transition-colors"
+              className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors"
               title="Mic Settings"
             >
               <Mic size={20} />
@@ -880,7 +880,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           <div className="relative">
             <button
               onClick={() => setShowBusSettings(!showBusSettings)}
-              className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-white transition-colors"
+              className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors"
               title="Bus & Main Meter Settings"
             >
               <Settings size={20} />
@@ -891,7 +891,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           
           <button
             onClick={toggleFullscreen}
-            className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-white transition-colors"
+            className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors"
             title="Enter Fullscreen (F11)"
           >
             <Maximize size={20} />
@@ -905,8 +905,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         'lg:grid-cols-3'
       }`}>
         {/* Input Channel VU Meters */}
-        <Card className="lg:col-span-1 p-6 bg-slate-800/50 border-slate-700">
-          <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+        <Card className="lg:col-span-1 p-6 bg-paper-2 border-rule">
+          <h3 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
             <Activity size={20} />
             {faderMappingService.getAllMappings().length > 0 ? 'Mapped Channels' : 'Input Channels'}
           </h3>
@@ -915,7 +915,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             {displayChannels.map((channel, index) => (
               channel.isStereo ? (
                 <div key={`input-stereo-${index}`} className="flex flex-col items-center">
-                  <div className="text-xs text-slate-400 mb-1">{channel.label}</div>
+                  <div className="text-xs text-muted mb-1">{channel.label}</div>
                   <div className="flex gap-1 pl-9">
                     <VUMeter
                       level={channel.level}
@@ -945,8 +945,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
         {/* Mic Channels (if enabled) */}
         {micChannels.length > 0 && (
-          <Card className="lg:col-span-1 p-6 bg-slate-800/50 border-slate-700">
-            <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+          <Card className="lg:col-span-1 p-6 bg-paper-2 border-rule">
+            <h3 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
               <Mic size={20} />
               Microphones ({micChannels.length})
             </h3>
@@ -979,7 +979,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             </div>
             
             {micLevels.length > 8 && (
-              <div className="text-xs text-slate-400 mt-2 text-center">
+              <div className="text-xs text-muted mt-2 text-center">
                 +{micLevels.length - 8} more channels
               </div>
             )}
@@ -987,13 +987,13 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         )}
 
         {/* Analog Clock */}
-        <Card className="lg:col-span-1 p-6 bg-slate-800/50 border-slate-700 flex items-center justify-center">
+        <Card className="lg:col-span-1 p-6 bg-paper-2 border-rule flex items-center justify-center">
           <AnalogClock />
         </Card>
 
         {/* Main LR Output */}
-        <Card className="lg:col-span-1 p-6 bg-slate-800/50 border-slate-700">
-          <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+        <Card className="lg:col-span-1 p-6 bg-paper-2 border-rule">
+          <h3 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
             <Activity size={20} />
             {mainLRConfig.label} Output
           </h3>
@@ -1012,8 +1012,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
         {/* Bus Output (if enabled) */}
         {busMeterConfig.enabled && (
-          <Card className="lg:col-span-1 p-6 bg-slate-800/50 border-slate-700">
-            <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+          <Card className="lg:col-span-1 p-6 bg-paper-2 border-rule">
+            <h3 className="text-lg font-semibold text-ink mb-4 flex items-center gap-2">
               <Activity size={20} />
               {busMeterConfig.label} Output
             </h3>
@@ -1033,40 +1033,40 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       </div>
 
       {/* Status Information */}
-      <Card className="p-4 bg-slate-800/50 border-slate-700">
+      <Card className="p-4 bg-paper-2 border-rule">
         <div className="flex items-center justify-between text-sm">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${serviceConnected ? 'bg-green-500 animate-pulse' : 'bg-red-500'}`}></div>
-              <span className="text-slate-300">{serviceConnected ? 'VU Meters Active' : 'VU Meters Disconnected'}</span>
+              <div className={`w-2 h-2 rounded-full ${serviceConnected ? 'bg-ok animate-pulse' : 'bg-bad'}`}></div>
+              <span className="text-ink-2">{serviceConnected ? 'VU Meters Active' : 'VU Meters Disconnected'}</span>
             </div>
             <div className="flex items-center gap-2">
               <Clock size={14} />
-              <span className="text-slate-300">
+              <span className="text-ink-2">
                 {firmwareVersion ? `Firmware: ${firmwareVersion}` : 'Firmware: ...'}
               </span>
             </div>
             {faderMappingService.getAllMappings().length > 0 && (
               <div className="flex items-center gap-2">
                 <Activity size={14} />
-                <span className="text-slate-300">{faderMappingService.getAllMappings().length} fader mappings loaded</span>
+                <span className="text-ink-2">{faderMappingService.getAllMappings().length} fader mappings loaded</span>
               </div>
             )}
             {micChannels.length > 0 && (
               <div className="flex items-center gap-2">
                 <Mic size={14} />
-                <span className="text-slate-300">Mic channels: {micChannels.join(', ')}</span>
+                <span className="text-ink-2">Mic channels: {micChannels.join(', ')}</span>
               </div>
             )}
           </div>
           
           <div className="flex items-center gap-4">
             {meterData && (
-              <div className="text-slate-500">
+              <div className="text-muted">
                 Last update: {formatTime(new Date(meterData.timestamp), timeSettings.use24Hour)}
               </div>
             )}
-            <div className="text-slate-500">
+            <div className="text-muted">
               {meterData?.channels.length || 0} channels monitored
             </div>
           </div>

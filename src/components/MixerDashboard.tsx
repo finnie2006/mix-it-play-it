@@ -58,8 +58,8 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
 
   if (!isConnected) {
     return (
-      <Card className="p-8 bg-slate-800/50 border-slate-700 text-center">
-        <div className="text-slate-400">
+      <Card className="p-8 bg-paper-2 border-rule text-center">
+        <div className="text-muted">
           <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
           <p>Connect to your {mixerModel} mixer to see live fader values.</p>
           <p className="text-sm mt-2">Make sure your mixer is connected to the same network and OSC is enabled.</p>
@@ -71,10 +71,10 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
   return (
     <div className="space-y-6">
       <div className="mb-4">
-        <h3 className="text-lg font-semibold text-white mb-2">
+        <h3 className="text-lg font-semibold text-ink mb-2">
           {mixerModel} Channels ({maxChannels} channels)
         </h3>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-muted">
           The percentage bars show the current fader positions.
         </p>
       </div>
@@ -105,10 +105,10 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
       </div>
 
       <div className="mt-8">
-        <h3 className="text-lg font-semibold text-white mb-4">
+        <h3 className="text-lg font-semibold text-ink mb-4">
           Dynamics Meters
         </h3>
-        <p className="text-sm text-slate-400 mb-4">
+        <p className="text-sm text-muted mb-4">
           Real-time gate and compressor reduction levels for each channel.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">

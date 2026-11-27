@@ -1,0 +1,19 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "restyle",
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "console",
+  "axes": "dark/grotesk-sans/neutral",
+  "hero": "none (app)",
+  "nav": "kept",
+  "footer": "none",
+  "imagery": "none",
+  "photos": [],
+  "signature": "kept: fader strips and VU meters",
+  "waived": [],
+  "prompt": "studio console app for radio engineers controlling an X-Air mixer",
+  "date": "2026-11-27"
+ }
+]

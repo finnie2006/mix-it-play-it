@@ -222,8 +222,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
 
   if (!isConnected) {
     return (
-      <Card className="p-8 bg-slate-800/50 border-slate-700 text-center">
-        <div className="text-slate-400">
+      <Card className="p-8 bg-paper-2 border-rule text-center">
+        <div className="text-muted">
           <Headphones className="mx-auto mb-4" size={48} />
           <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
           <p>Connect to your X-Air mixer to configure monitor output.</p>
@@ -236,40 +236,40 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Headphones size={20} className="text-purple-400" />
-          <h3 className="text-lg font-semibold text-white">Monitor / Headphone Output</h3>
+          <Headphones size={20} className="text-muted" />
+          <h3 className="text-lg font-semibold text-ink">Monitor / Headphone Output</h3>
         </div>
 
         <Badge variant={wsConnected ? 'default' : 'destructive'} className="gap-1">
-          <div className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+          <div className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-ok' : 'bg-bad'}`} />
           {wsConnected ? 'Connected' : 'Disconnected'}
         </Badge>
       </div>
 
       {/* Main Controls */}
-      <Card className="p-6 bg-slate-800 border-slate-600">
+      <Card className="p-6 bg-paper-2 border-rule">
         <div className="space-y-6">
           {/* Source Selection */}
           <div>
-            <Label className="text-slate-300 mb-3 block text-base font-semibold">
+            <Label className="text-ink-2 mb-3 block text-base font-semibold">
               Monitor Source
             </Label>
             <Select
               value={String(settings.source)}
               onValueChange={(val) => setMonitorSource(parseInt(val))}
             >
-              <SelectTrigger className="bg-slate-700 border-slate-600 text-white h-12">
+              <SelectTrigger className="bg-raise border-rule text-ink h-12">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-slate-700 border-slate-600">
+              <SelectContent className="bg-raise border-rule">
                 {MONITOR_SOURCES.map((source) => (
-                  <SelectItem key={source.value} value={String(source.value)} className="text-white">
+                  <SelectItem key={source.value} value={String(source.value)} className="text-ink">
                     {source.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-sm text-slate-400 mt-2">
+            <p className="text-sm text-muted mt-2">
               Select what you want to hear in your headphones/monitors
             </p>
           </div>
@@ -277,11 +277,11 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
           {/* Volume Control */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <Label className="text-slate-300 text-base font-semibold">
+              <Label className="text-ink-2 text-base font-semibold">
                 Monitor Level
               </Label>
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-slate-300">
+                <Badge variant="outline" className="text-ink-2">
                   {levelToDb(settings.level) === -Infinity ? '-∞' : `${levelToDb(settings.level)} dB`}
                 </Badge>
                 <Button
@@ -304,7 +304,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
               step={0.01}
               className="flex-1"
             />
-            <div className="flex justify-between text-xs text-slate-500 mt-1">
+            <div className="flex justify-between text-xs text-muted mt-1">
               <span>-∞</span>
               <span>+10 dB</span>
             </div>
@@ -317,8 +317,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
               variant="outline"
               className={
                 settings.mono
-                  ? 'bg-slate-600 border-slate-500 text-white hover:bg-slate-500'
-                  : 'bg-slate-700/50 border-slate-600 text-slate-300 hover:bg-slate-600'
+                  ? 'bg-raise-2 border-rule-2 text-ink hover:bg-rule-2'
+                  : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
               }
             >
               <Speaker size={16} className="mr-2" />
@@ -330,8 +330,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
               variant="outline"
               className={
                 settings.dim
-                  ? 'bg-slate-600 border-slate-500 text-white hover:bg-slate-500'
-                  : 'bg-slate-700/50 border-slate-600 text-slate-300 hover:bg-slate-600'
+                  ? 'bg-raise-2 border-rule-2 text-ink hover:bg-rule-2'
+                  : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
               }
             >
               <Volume2 size={16} className="mr-2" />
@@ -341,8 +341,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
 
           {/* Dim Attenuation (when dim is enabled) */}
           {settings.dim && (
-            <div className="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
-              <Label className="text-slate-300 mb-2 block">
+            <div className="bg-raise p-4 rounded-lg border border-rule">
+              <Label className="text-ink-2 mb-2 block">
                 Dim Attenuation: {settings.dimAttenuation.toFixed(1)} dB
               </Label>
               <Slider
@@ -355,7 +355,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                 max={0}
                 step={0.5}
               />
-              <div className="flex justify-between text-xs text-slate-500 mt-1">
+              <div className="flex justify-between text-xs text-muted mt-1">
                 <span>-40 dB</span>
                 <span>0 dB</span>
               </div>
@@ -365,20 +365,20 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
       </Card>
 
       {/* Advanced Settings */}
-      <Card className="p-6 bg-slate-800 border-slate-600">
-        <h4 className="text-white font-semibold mb-4">Solo/Monitor Tap Points</h4>
+      <Card className="p-6 bg-paper-2 border-rule">
+        <h4 className="text-ink font-semibold mb-4">Solo/Monitor Tap Points</h4>
         <div className="space-y-4">
           {/* Channel Solo Mode */}
           <div>
-            <Label className="text-slate-300 mb-2 block">Channel Solo Mode</Label>
+            <Label className="text-ink-2 mb-2 block">Channel Solo Mode</Label>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 onClick={() => setChannelMode(0)}
                 variant="outline"
                 className={
                   settings.channelMode === 0
-                    ? 'bg-slate-600 border-slate-500 text-white hover:bg-slate-500'
-                    : 'bg-slate-700/50 border-slate-600 text-slate-300 hover:bg-slate-600'
+                    ? 'bg-raise-2 border-rule-2 text-ink hover:bg-rule-2'
+                    : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
                 PFL (Pre-Fader)
@@ -388,14 +388,14 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                 variant="outline"
                 className={
                   settings.channelMode === 1
-                    ? 'bg-slate-600 border-slate-500 text-white hover:bg-slate-500'
-                    : 'bg-slate-700/50 border-slate-600 text-slate-300 hover:bg-slate-600'
+                    ? 'bg-raise-2 border-rule-2 text-ink hover:bg-rule-2'
+                    : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
                 AFL (After-Fader)
               </Button>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-muted mt-1">
               {settings.channelMode === 0
                 ? 'PFL: Monitor before fader/mute (useful for cueing)'
                 : 'AFL: Monitor after fader/mute (hear what goes to output)'}
@@ -404,15 +404,15 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
 
           {/* Bus Solo Mode */}
           <div>
-            <Label className="text-slate-300 mb-2 block">Bus Solo Mode</Label>
+            <Label className="text-ink-2 mb-2 block">Bus Solo Mode</Label>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 onClick={() => setBusMode(0)}
                 variant="outline"
                 className={
                   settings.busMode === 0
-                    ? 'bg-slate-600 border-slate-500 text-white hover:bg-slate-500'
-                    : 'bg-slate-700/50 border-slate-600 text-slate-300 hover:bg-slate-600'
+                    ? 'bg-raise-2 border-rule-2 text-ink hover:bg-rule-2'
+                    : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
                 PFL (Pre-Fader)
@@ -422,14 +422,14 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                 variant="outline"
                 className={
                   settings.busMode === 1
-                    ? 'bg-slate-600 border-slate-500 text-white hover:bg-slate-500'
-                    : 'bg-slate-700/50 border-slate-600 text-slate-300 hover:bg-slate-600'
+                    ? 'bg-raise-2 border-rule-2 text-ink hover:bg-rule-2'
+                    : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
                 AFL (After-Fader)
               </Button>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-muted mt-1">
               {settings.busMode === 0
                 ? 'PFL: Monitor bus before fader/mute'
                 : 'AFL: Monitor bus after fader/mute'}
@@ -439,8 +439,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
       </Card>
 
       {/* Info Panel */}
-      <div className="text-xs text-slate-400 bg-slate-800/50 p-3 rounded border border-slate-600">
-        <p className="font-medium mb-1 text-slate-300">Monitor Output Tips:</p>
+      <div className="text-xs text-muted bg-paper-2 p-3 rounded border border-rule">
+        <p className="font-medium mb-1 text-ink-2">Monitor Output Tips:</p>
         <ul className="list-disc list-inside space-y-0.5">
           <li>Use "Main LR" to monitor what's going to the audience</li>
           <li>Use "LR + PFL" to hear channels you solo while still hearing the main mix</li>

@@ -106,18 +106,18 @@ const SectionTitle: React.FC<{ icon: React.ElementType; title: string; step?: nu
   <div className="mb-4 flex items-center justify-between gap-2">
     <div className="flex items-center gap-2.5">
       {step !== undefined ? (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold text-white">{step}</span>
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-raise text-xs font-semibold text-ink">{step}</span>
       ) : (
-        <Icon className="h-4 w-4 text-slate-400" />
+        <Icon className="h-4 w-4 text-muted" />
       )}
-      <h3 className="font-semibold text-white">{title}</h3>
+      <h3 className="font-semibold text-ink">{title}</h3>
     </div>
     {children}
   </div>
 );
 
-const fieldClass = 'bg-slate-900/60 border-slate-700 text-white';
-const selectContentClass = 'bg-slate-800 border-slate-700 text-white';
+const fieldClass = 'bg-paper-3 border-rule text-ink';
+const selectContentClass = 'bg-paper-2 border-rule text-ink';
 
 export const RTAAnalyzer: React.FC = () => {
   const { toast } = useToast();
@@ -427,11 +427,11 @@ export const RTAAnalyzer: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-semibold text-white">
-            <AudioLines className="h-5 w-5 text-slate-400" />
+          <h2 className="flex items-center gap-2 text-xl font-semibold text-ink">
+            <AudioLines className="h-5 w-5 text-muted" />
             Room &amp; Speaker Analyzer
           </h2>
-          <p className="text-sm text-slate-400">
+          <p className="text-sm text-muted">
             1/3-octave real-time analyzer with pink noise, measurement-mic calibration and EQ guidance.
           </p>
         </div>
@@ -446,19 +446,19 @@ export const RTAAnalyzer: React.FC = () => {
       <div className={cn('flex items-start gap-3 rounded-lg border px-4 py-3', statusStyle.border, statusStyle.bg)} role="status" aria-live="polite">
         <StatusIcon className={cn('mt-0.5 h-5 w-5 shrink-0', statusStyle.text)} />
         <div>
-          <div className="font-medium text-white">{liveStatus.title}</div>
-          <div className="text-sm text-slate-300">{liveStatus.detail}</div>
+          <div className="font-medium text-ink">{liveStatus.title}</div>
+          <div className="text-sm text-ink-2">{liveStatus.detail}</div>
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(300px,360px)_1fr]">
         {/* Controls */}
         <div className="space-y-4">
-          <Card className="bg-slate-800/50 border-slate-700 p-4">
+          <Card className="bg-paper-2 border-rule p-4">
             <SectionTitle icon={Mic} title="Measurement mic" step={1} />
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-400">Input device</Label>
+                <Label className="text-xs text-muted">Input device</Label>
                 <Select value={inputDeviceId} onValueChange={handleInputDeviceChange} disabled={inputs.length === 0 && nativeSources.length === 0}>
                   <SelectTrigger className={fieldClass}>
                     <SelectValue placeholder="No input devices found" />
@@ -479,12 +479,12 @@ export const RTAAnalyzer: React.FC = () => {
                   </SelectContent>
                 </Select>
                 {nativeSources.length > 0 && !nativeSourceName(inputDeviceId) && (
-                  <p className="text-xs text-amber-300">
+                  <p className="text-xs text-warn">
                     This route only delivers USB channels 1–2. Pick an "all channels" input to measure on any other channel.
                   </p>
                 )}
                 {selectedNative?.kind === 'playback' && (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Measures what the computer sends to the mixer (e.g. a channel with source USB 1/2), before the mixer's EQ and dynamics.
                   </p>
                 )}
@@ -492,7 +492,7 @@ export const RTAAnalyzer: React.FC = () => {
 
               {inputActive && inputChannelCount > 1 && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-slate-400">{isPlayback ? 'USB return' : 'Mic channel'} ({inputChannelCount} available)</Label>
+                  <Label className="text-xs text-muted">{isPlayback ? 'USB return' : 'Mic channel'} ({inputChannelCount} available)</Label>
                   <Select value={String(inputChannel)} onValueChange={handleInputChannelChange}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
@@ -511,7 +511,7 @@ export const RTAAnalyzer: React.FC = () => {
 
               <Button
                 onClick={() => (inputActive ? stopInput() : startInput())}
-                className={cn('w-full', inputActive ? 'bg-slate-700 hover:bg-slate-600 text-white' : 'bg-green-600 hover:bg-green-700 text-white')}
+                className={cn('w-full', inputActive ? 'bg-raise hover:bg-raise-2 text-ink' : 'bg-primary hover:bg-primary/85 text-on-fill')}
               >
                 {inputActive ? <MicOff /> : <Mic />}
                 {inputActive ? 'Stop mic input' : 'Start mic input'}
@@ -519,19 +519,19 @@ export const RTAAnalyzer: React.FC = () => {
 
               <LevelMeter rmsDbfs={level.rmsDbfs} peakDbfs={level.peakDbfs} active={inputActive} />
 
-              <div className="flex items-center justify-between gap-2 rounded-md border border-slate-700 bg-slate-900/40 px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-md border border-rule bg-paper-3 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2 text-sm">
-                  <FileAudio className="h-4 w-4 shrink-0 text-slate-400" />
-                  <span className={cn('truncate', calibration ? 'text-white' : 'text-slate-400')}>
+                  <FileAudio className="h-4 w-4 shrink-0 text-muted" />
+                  <span className={cn('truncate', calibration ? 'text-ink' : 'text-muted')}>
                     {calibration ? calibration.name : 'No calibration file'}
                   </span>
                 </div>
                 {calibration ? (
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-white hover:bg-slate-700" onClick={() => setCalibration(null)} aria-label="Remove calibration">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted hover:text-ink hover:bg-raise" onClick={() => setCalibration(null)} aria-label="Remove calibration">
                     <X />
                   </Button>
                 ) : (
-                  <Button variant="ghost" size="sm" className="h-7 text-slate-300 hover:text-white hover:bg-slate-700" onClick={() => fileInputRef.current?.click()}>
+                  <Button variant="ghost" size="sm" className="h-7 text-ink-2 hover:text-ink hover:bg-raise" onClick={() => fileInputRef.current?.click()}>
                     <Upload />
                     Load
                   </Button>
@@ -541,12 +541,12 @@ export const RTAAnalyzer: React.FC = () => {
             </div>
           </Card>
 
-          <Card className="bg-slate-800/50 border-slate-700 p-4">
+          <Card className="bg-paper-2 border-rule p-4">
             <SectionTitle icon={Waves} title="Test signal" step={2} />
             <div className="space-y-4">
               <Button
                 onClick={toggleNoise}
-                className={cn('w-full text-white', noiseActive ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700')}
+                className={cn('w-full text-ink', noiseActive ? 'bg-bad hover:bg-bad/85' : 'bg-primary hover:bg-primary/85')}
               >
                 {noiseActive ? <Square /> : <Play />}
                 {noiseActive ? 'Stop pink noise' : 'Start pink noise'}
@@ -554,20 +554,20 @@ export const RTAAnalyzer: React.FC = () => {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="flex items-center gap-1.5 text-xs text-slate-400">
+                  <Label className="flex items-center gap-1.5 text-xs text-muted">
                     <Volume2 className="h-3.5 w-3.5" />
                     Output level
                   </Label>
-                  <span className="font-mono text-xs tabular-nums text-white">
-                    {noiseLevelDb} dB{noiseOutputDbfs !== null && <span className="text-slate-400"> · {noiseOutputDbfs.toFixed(0)} dBFS RMS</span>}
+                  <span className="font-mono text-xs tabular-nums text-ink">
+                    {noiseLevelDb} dB{noiseOutputDbfs !== null && <span className="text-muted"> · {noiseOutputDbfs.toFixed(0)} dBFS RMS</span>}
                   </span>
                 </div>
                 <Slider value={[noiseLevelDb]} onValueChange={([value]) => setNoiseLevelDb(value)} min={-60} max={0} step={1} />
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-400">Speaker</Label>
-                <div className="grid grid-cols-3 gap-1 rounded-md border border-slate-700 bg-slate-900/40 p-1" role="radiogroup" aria-label="Pink noise routing">
+                <Label className="text-xs text-muted">Speaker</Label>
+                <div className="grid grid-cols-3 gap-1 rounded-md border border-rule bg-paper-3 p-1" role="radiogroup" aria-label="Pink noise routing">
                   {(['left', 'both', 'right'] as const).map(option => (
                     <button
                       key={option}
@@ -576,7 +576,7 @@ export const RTAAnalyzer: React.FC = () => {
                       onClick={() => setRouting(option)}
                       className={cn(
                         'rounded px-2 py-1.5 text-xs font-medium capitalize transition-colors',
-                        routing === option ? 'bg-slate-600 text-white shadow-xs' : 'text-slate-400 hover:text-white',
+                        routing === option ? 'bg-raise-2 text-ink shadow-xs' : 'text-muted hover:text-ink',
                       )}
                     >
                       {option === 'both' ? 'L + R' : option}
@@ -587,7 +587,7 @@ export const RTAAnalyzer: React.FC = () => {
 
               {outputs.length > 0 && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-slate-400">Output device</Label>
+                  <Label className="text-xs text-muted">Output device</Label>
                   <Select value={outputDeviceId} onValueChange={handleOutputDeviceChange}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
@@ -605,11 +605,11 @@ export const RTAAnalyzer: React.FC = () => {
             </div>
           </Card>
 
-          <Card className="bg-slate-800/50 border-slate-700 p-4">
+          <Card className="bg-paper-2 border-rule p-4">
             <SectionTitle icon={Activity} title="Analysis settings" />
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-400">Target curve</Label>
+                <Label className="text-xs text-muted">Target curve</Label>
                 <Select value={targetId} onValueChange={value => setTargetId(value as TargetCurveId)}>
                   <SelectTrigger className={fieldClass}>
                     <SelectValue />
@@ -622,10 +622,10 @@ export const RTAAnalyzer: React.FC = () => {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-slate-500">{target.description}</p>
+                <p className="text-xs text-muted">{target.description}</p>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-400">Live averaging</Label>
+                <Label className="text-xs text-muted">Live averaging</Label>
                 <Select value={averaging} onValueChange={value => setAveraging(value as AveragingMode)}>
                   <SelectTrigger className={fieldClass}>
                     <SelectValue />
@@ -645,9 +645,9 @@ export const RTAAnalyzer: React.FC = () => {
 
         {/* Chart + workflow */}
         <div className="min-w-0 space-y-4">
-          <Card className="bg-slate-800/50 border-slate-700 p-4">
+          <Card className="bg-paper-2 border-rule p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-md border border-slate-700 bg-slate-900/40 p-1" role="tablist">
+              <div className="inline-flex rounded-md border border-rule bg-paper-3 p-1" role="tablist">
                 {(
                   [
                     ['spectrum', 'Spectrum'],
@@ -662,7 +662,7 @@ export const RTAAnalyzer: React.FC = () => {
                     onClick={() => setView(id)}
                     className={cn(
                       'rounded px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-                      view === id ? 'bg-slate-600 text-white shadow-xs' : 'text-slate-400 hover:text-white',
+                      view === id ? 'bg-raise-2 text-ink shadow-xs' : 'text-muted hover:text-ink',
                     )}
                   >
                     {label}
@@ -680,19 +680,19 @@ export const RTAAnalyzer: React.FC = () => {
               targetDb={analysis?.alignedTargetDb}
               deviations={analysis?.deviations}
               correctedDeviations={analysis?.peq.length ? analysis.correctedDeviations : null}
-              className="h-[300px] overflow-hidden rounded-md border border-slate-700 md:h-[380px]"
+              className="h-[300px] overflow-hidden rounded-md border border-rule md:h-[380px]"
             />
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-muted">
               {view === 'spectrum' || !analysis
                 ? 'Band levels in dBFS. Pink noise through a perfect system shows as a flat line.'
                 : 'Bars show deviation from the target; the dashed line predicts the response with the suggested EQ.'}
             </p>
           </Card>
 
-          <Card className="bg-slate-800/50 border-slate-700 p-4">
+          <Card className="bg-paper-2 border-rule p-4">
             <SectionTitle icon={Crosshair} title="Measure" step={3}>
               {(positions.length > 0 || noiseFloorDb) && (
-                <Button variant="ghost" size="sm" onClick={clearMeasurements} className="h-8 text-slate-400 hover:text-white hover:bg-slate-700">
+                <Button variant="ghost" size="sm" onClick={clearMeasurements} className="h-8 text-muted hover:text-ink hover:bg-raise">
                   <RotateCcw />
                   Reset
                 </Button>
@@ -700,32 +700,32 @@ export const RTAAnalyzer: React.FC = () => {
             </SectionTitle>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-slate-700 bg-slate-900/40 p-3">
-                <div className="mb-1 text-sm font-medium text-white">Noise floor <span className="font-normal text-slate-500">(optional)</span></div>
-                <p className="mb-3 text-xs text-slate-400">
+              <div className="rounded-lg border border-rule bg-paper-3 p-3">
+                <div className="mb-1 text-sm font-medium text-ink">Noise floor <span className="font-normal text-muted">(optional)</span></div>
+                <p className="mb-3 text-xs text-muted">
                   With pink noise off, measure the room's background noise so noisy bands are ignored.
                 </p>
                 <Button
                   size="sm"
                   variant="outline"
-                  className="w-full bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700 hover:text-white"
+                  className="w-full bg-paper-2 border-rule text-ink hover:bg-raise hover:text-ink"
                   disabled={!inputActive || noiseActive || capture !== null}
                   onClick={() => startCapture('noise')}
                 >
                   {noiseFloorDb ? 'Re-capture noise floor' : `Capture noise floor (${NOISE_FLOOR_SECONDS} s)`}
                 </Button>
-                {noiseActive && inputActive && <p className="mt-2 text-xs text-amber-400/90">Stop the pink noise first.</p>}
+                {noiseActive && inputActive && <p className="mt-2 text-xs text-warn">Stop the pink noise first.</p>}
                 {capture?.kind === 'noise' && <Progress value={capture.progress} className="mt-3 h-1.5" />}
               </div>
 
-              <div className="rounded-lg border border-slate-700 bg-slate-900/40 p-3">
-                <div className="mb-1 text-sm font-medium text-white">Listening positions</div>
-                <p className="mb-3 text-xs text-slate-400">
+              <div className="rounded-lg border border-rule bg-paper-3 p-3">
+                <div className="mb-1 text-sm font-medium text-ink">Listening positions</div>
+                <p className="mb-3 text-xs text-muted">
                   Capture 3–5 positions around the listening spot. Results are power-averaged.
                 </p>
                 <Button
                   size="sm"
-                  className="w-full bg-green-600 text-white hover:bg-green-700"
+                  className="w-full bg-primary text-on-fill hover:bg-primary/85"
                   disabled={!liveStatus.readyToMeasure || capture !== null}
                   onClick={() => startCapture('position')}
                 >
@@ -736,11 +736,11 @@ export const RTAAnalyzer: React.FC = () => {
                 {positions.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {positions.map((position, i) => (
-                      <span key={position.id} className="inline-flex items-center gap-1 rounded-full border border-slate-600 bg-slate-800 py-0.5 pl-2.5 pr-1 text-xs text-slate-200">
+                      <span key={position.id} className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper-2 py-0.5 pl-2.5 pr-1 text-xs text-ink">
                         P{i + 1}
                         <button
                           onClick={() => setPositions(prev => prev.filter(p => p.id !== position.id))}
-                          className="rounded-full p-0.5 text-slate-400 hover:bg-slate-700 hover:text-white"
+                          className="rounded-full p-0.5 text-muted hover:bg-raise hover:text-ink"
                           aria-label={`Remove position ${i + 1}`}
                         >
                           <Trash2 className="h-3 w-3" />
@@ -758,9 +758,9 @@ export const RTAAnalyzer: React.FC = () => {
       {analysis ? (
         <RTAFeedback analysis={analysis} />
       ) : (
-        <Card className="bg-slate-800/50 border-slate-700 p-6">
-          <h3 className="mb-3 font-semibold text-white">How to measure</h3>
-          <ol className="grid gap-3 text-sm text-slate-300 md:grid-cols-2 xl:grid-cols-4">
+        <Card className="bg-paper-2 border-rule p-6">
+          <h3 className="mb-3 font-semibold text-ink">How to measure</h3>
+          <ol className="grid gap-3 text-sm text-ink-2 md:grid-cols-2 xl:grid-cols-4">
             {[
               ['Set up the mic', 'Measurement mic on a stand at ear height at the listening position, pointing at the speakers. Load its calibration file.'],
               ['Check the noise floor', 'With everything quiet and pink noise off, capture the noise floor.'],
@@ -768,10 +768,10 @@ export const RTAAnalyzer: React.FC = () => {
               ['Capture positions', 'Capture 3–5 positions 30–50 cm apart. You get a verdict, causes and EQ suggestions below.'],
             ].map(([title, text], i) => (
               <li key={title} className="flex gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xs font-semibold text-white">{i + 1}</span>
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-raise text-xs font-semibold text-ink">{i + 1}</span>
                 <div>
-                  <div className="font-medium text-white">{title}</div>
-                  <div className="text-slate-400">{text}</div>
+                  <div className="font-medium text-ink">{title}</div>
+                  <div className="text-muted">{text}</div>
                 </div>
               </li>
             ))}
@@ -786,7 +786,7 @@ const StatusPill: React.FC<{ active: boolean; icon: React.ElementType; label: st
   <span
     className={cn(
       'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium',
-      active ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 bg-slate-800/60 text-slate-400',
+      active ? 'border-ok/40 bg-ok-soft text-ok' : 'border-rule bg-paper-2 text-muted',
     )}
   >
     <Icon className="h-3.5 w-3.5" />
@@ -798,18 +798,18 @@ const ChartLegend: React.FC<{ view: ChartView; hasMeasurement: boolean; hasNoise
   const items: Array<[string, string]> =
     view === 'spectrum' || !hasMeasurement
       ? [
-          ['bg-blue-500', 'Live'],
-          ...(hasMeasurement ? ([['bg-amber-400', 'Measured avg'], ['bg-emerald-500', 'Target ±3 dB']] as Array<[string, string]>) : []),
-          ...(hasNoiseFloor ? ([['bg-slate-500', 'Noise floor']] as Array<[string, string]>) : []),
+          ['bg-primary', 'Live'],
+          ...(hasMeasurement ? ([['bg-warn', 'Measured avg'], ['bg-ok', 'Target ±3 dB']] as Array<[string, string]>) : []),
+          ...(hasNoiseFloor ? ([['bg-rule-2', 'Noise floor']] as Array<[string, string]>) : []),
         ]
       : [
-          ['bg-emerald-500', '≤ 3 dB'],
-          ['bg-amber-400', '3–6 dB'],
-          ['bg-red-500', '> 6 dB'],
-          ['bg-blue-500', 'After EQ'],
+          ['bg-ok', '≤ 3 dB'],
+          ['bg-warn', '3–6 dB'],
+          ['bg-bad', '> 6 dB'],
+          ['bg-primary', 'After EQ'],
         ];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       {items.map(([color, label]) => (
         <span key={label} className="inline-flex items-center gap-1.5">
           <span className={cn('h-2 w-2 rounded-full', color)} />

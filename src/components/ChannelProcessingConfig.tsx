@@ -729,8 +729,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
   if (!isConnected) {
     return (
-      <Card className="p-8 bg-slate-800/50 border-slate-700 text-center">
-        <div className="text-slate-400">
+      <Card className="p-8 bg-paper-2 border-rule text-center">
+        <div className="text-muted">
           <Sliders className="mx-auto mb-4" size={48} />
           <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
           <p>Connect to your X-Air mixer to configure channel processing.</p>
@@ -743,14 +743,14 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Sliders size={20} className="text-blue-400" />
-          <h3 className="text-lg font-semibold text-white">Channel Processing</h3>
+          <Sliders size={20} className="text-muted" />
+          <h3 className="text-lg font-semibold text-ink">Channel Processing</h3>
         </div>
 
         <div className="flex items-center gap-3">
           <Badge variant={wsConnected ? 'default' : 'destructive'} className="gap-1">
             <div
-              className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-green-500' : 'bg-red-500'}`}
+              className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-ok' : 'bg-bad'}`}
             />
             {wsConnected ? 'Connected' : 'Disconnected'}
           </Badge>
@@ -758,22 +758,22 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
       </div>
 
       {/* Channel Selector and Presets */}
-      <Card className="p-4 bg-slate-800 border-slate-600">
+      <Card className="p-4 bg-paper-2 border-rule">
         <div className="space-y-4">
           <div className="flex items-center gap-4">
-            <Label className="text-slate-300">Select Channel:</Label>
+            <Label className="text-ink-2">Select Channel:</Label>
             <Select
               value={String(selectedChannel)}
               onValueChange={(val) => setSelectedChannel(parseInt(val))}
             >
-              <SelectTrigger className="w-64 bg-slate-700 border-slate-600 text-white">
+              <SelectTrigger className="w-64 bg-raise border-rule text-ink">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="bg-slate-700 border-slate-600">
+              <SelectContent className="bg-raise border-rule">
                 {Array.from({ length: maxChannels }, (_, i) => i + 1).map((ch) => {
                   const channelName = channelNames[ch];
                   return (
-                    <SelectItem key={ch} value={String(ch)} className="text-white">
+                    <SelectItem key={ch} value={String(ch)} className="text-ink">
                       Channel {ch}{channelName ? ` (${channelName})` : ''}
                     </SelectItem>
                   );
@@ -783,7 +783,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
           </div>
 
           <div>
-            <Label className="text-slate-300 mb-3 block">Quick Presets:</Label>
+            <Label className="text-ink-2 mb-3 block">Quick Presets:</Label>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
               {Object.entries(BROADCAST_PRESETS).map(([key, preset]) => (
                 <Button
@@ -791,11 +791,11 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                   size="sm"
                   onClick={() => applyPreset(selectedChannel, preset)}
                   variant="outline"
-                  className="border-slate-600 bg-slate-700/50 text-slate-200 hover:bg-slate-600/70 hover:border-blue-500 h-auto py-2 px-3 flex flex-col items-start transition-all"
+                  className="border-rule bg-raise text-ink hover:bg-raise-2 hover:border-info h-auto py-2 px-3 flex flex-col items-start transition-colors"
                   title={preset.description}
                 >
                   <span className="font-semibold">{preset.name}</span>
-                  <span className="text-xs text-slate-400 font-normal mt-0.5">
+                  <span className="text-xs text-muted font-normal mt-0.5">
                     {preset.description}
                   </span>
                 </Button>
@@ -806,16 +806,16 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
       </Card>
 
       <Tabs defaultValue="hpf" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 bg-slate-800">
-          <TabsTrigger value="hpf" className="data-[state=active]:bg-slate-700">
+        <TabsList className="grid w-full grid-cols-3 bg-paper-2">
+          <TabsTrigger value="hpf" className="data-[state=active]:bg-raise">
             <Filter size={16} className="mr-2" />
             High-Pass Filter
           </TabsTrigger>
-          <TabsTrigger value="gate" className="data-[state=active]:bg-slate-700">
+          <TabsTrigger value="gate" className="data-[state=active]:bg-raise">
             <Gauge size={16} className="mr-2" />
             Gate
           </TabsTrigger>
-          <TabsTrigger value="compressor" className="data-[state=active]:bg-slate-700">
+          <TabsTrigger value="compressor" className="data-[state=active]:bg-raise">
             <Sliders size={16} className="mr-2" />
             Compressor
           </TabsTrigger>
@@ -823,12 +823,12 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
         {/* High-Pass Filter Tab */}
         <TabsContent value="hpf">
-          <Card className="p-6 bg-slate-800 border-slate-600">
+          <Card className="p-6 bg-paper-2 border-rule">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-white font-semibold mb-1">High-Pass Filter</h4>
-                  <p className="text-sm text-slate-400">
+                  <h4 className="text-ink font-semibold mb-1">High-Pass Filter</h4>
+                  <p className="text-sm text-muted">
                     Remove low-frequency rumble and noise
                   </p>
                 </div>
@@ -837,8 +837,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                   variant={currentHPF.enabled ? 'default' : 'outline'}
                   className={
                     currentHPF.enabled
-                      ? 'bg-green-600 hover:bg-green-700'
-                      : 'border-slate-600 text-slate-300'
+                      ? 'bg-ok hover:bg-ok/85'
+                      : 'border-rule text-ink-2'
                   }
                 >
                   <Power size={16} className="mr-2" />
@@ -848,12 +848,12 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-slate-300">Frequency: {currentHPF.frequency} Hz</Label>
+                  <Label className="text-ink-2">Frequency: {currentHPF.frequency} Hz</Label>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setHPF(selectedChannel, currentHPF.enabled, 80)}
-                    className="text-slate-400 hover:text-white"
+                    className="text-muted hover:text-ink"
                   >
                     <RotateCcw size={14} className="mr-1" />
                     Reset
@@ -876,29 +876,29 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                   step={1}
                   className="flex-1"
                 />
-                <div className="flex justify-between text-xs text-slate-500">
+                <div className="flex justify-between text-xs text-muted">
                   <span>20 Hz</span>
                   <span>200 Hz</span>
                 </div>
               </div>
 
-              <div className="bg-slate-700/50 p-4 rounded text-sm text-slate-300 border border-slate-600">
+              <div className="bg-raise p-4 rounded text-sm text-ink-2 border border-rule">
                 <p className="font-medium mb-2 flex items-center gap-2">
                   💡 High-Pass Filter Guide
                 </p>
-                <div className="space-y-2 text-slate-400">
+                <div className="space-y-2 text-muted">
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">60-75 Hz:</span> Warm, natural tone
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">60-75 Hz:</span> Warm, natural tone
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">80-90 Hz:</span> Broadcast standard
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">80-90 Hz:</span> Broadcast standard
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">100-120 Hz:</span> Extra clarity
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">100-120 Hz:</span> Extra clarity
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">120+ Hz:</span> Thin/telephone effect
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">120+ Hz:</span> Thin/telephone effect
                     </div>
                   </div>
                   <p className="text-xs mt-2">
@@ -912,12 +912,12 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
         {/* Gate Tab */}
         <TabsContent value="gate">
-          <Card className="p-6 bg-slate-800 border-slate-600">
+          <Card className="p-6 bg-paper-2 border-rule">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-white font-semibold mb-1">Noise Gate</h4>
-                  <p className="text-sm text-slate-400">
+                  <h4 className="text-ink font-semibold mb-1">Noise Gate</h4>
+                  <p className="text-sm text-muted">
                     Automatically mute when signal is below threshold
                   </p>
                 </div>
@@ -926,8 +926,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                   variant={currentGate.enabled ? 'default' : 'outline'}
                   className={
                     currentGate.enabled
-                      ? 'bg-green-600 hover:bg-green-700'
-                      : 'border-slate-600 text-slate-300'
+                      ? 'bg-ok hover:bg-ok/85'
+                      : 'border-rule text-ink-2'
                   }
                 >
                   <Power size={16} className="mr-2" />
@@ -938,29 +938,29 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
               <div className="space-y-4">
                 {/* Mode */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">Mode</Label>
+                  <Label className="text-ink-2 mb-2 block">Mode</Label>
                   <Select
                     value={currentGate.mode}
                     onValueChange={(val) =>
                       setGate(selectedChannel, { ...currentGate, mode: val as GateSettings['mode'] })
                     }
                   >
-                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                    <SelectTrigger className="bg-raise border-rule text-ink">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-slate-700 border-slate-600">
-                      <SelectItem value="GATE" className="text-white">Gate</SelectItem>
-                      <SelectItem value="EXP2" className="text-white">Expander 2</SelectItem>
-                      <SelectItem value="EXP3" className="text-white">Expander 3</SelectItem>
-                      <SelectItem value="EXP4" className="text-white">Expander 4</SelectItem>
-                      <SelectItem value="DUCK" className="text-white">Ducker</SelectItem>
+                    <SelectContent className="bg-raise border-rule">
+                      <SelectItem value="GATE" className="text-ink">Gate</SelectItem>
+                      <SelectItem value="EXP2" className="text-ink">Expander 2</SelectItem>
+                      <SelectItem value="EXP3" className="text-ink">Expander 3</SelectItem>
+                      <SelectItem value="EXP4" className="text-ink">Expander 4</SelectItem>
+                      <SelectItem value="DUCK" className="text-ink">Ducker</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
                 {/* Threshold */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Threshold: {currentGate.threshold} dB
                   </Label>
                   <Slider
@@ -983,7 +983,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Attack */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Attack: {currentGate.attack.toFixed(1)} ms
                   </Label>
                   <Slider
@@ -1006,7 +1006,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Release */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Release: {currentGate.release.toFixed(0)} ms
                   </Label>
                   <Slider
@@ -1029,7 +1029,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Range */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Range: {currentGate.range} dB
                   </Label>
                   <Slider
@@ -1051,26 +1051,26 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                 </div>
               </div>
 
-              <div className="bg-slate-700/50 p-4 rounded text-sm text-slate-300 border border-slate-600">
+              <div className="bg-raise p-4 rounded text-sm text-ink-2 border border-rule">
                 <p className="font-medium mb-2 flex items-center gap-2">
                   💡 Noise Gate Guide
                 </p>
-                <div className="space-y-2 text-slate-400">
+                <div className="space-y-2 text-muted">
                   <div className="grid grid-cols-1 gap-2 text-xs">
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Threshold:</span> Set 3-6 dB above room noise floor. Use headphones to find the sweet spot.
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Threshold:</span> Set 3-6 dB above room noise floor. Use headphones to find the sweet spot.
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Attack:</span> Fast (0.5-2ms) for speech, slower (2-5ms) for singing to avoid clicks.
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Attack:</span> Fast (0.5-2ms) for speech, slower (2-5ms) for singing to avoid clicks.
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Hold:</span> 80-150ms bridges syllables in speech, 200-300ms for natural conversation.
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Hold:</span> 80-150ms bridges syllables in speech, 200-300ms for natural conversation.
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Release:</span> 100-250ms for tight control, 300-500ms for transparent gating.
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Release:</span> 100-250ms for tight control, 300-500ms for transparent gating.
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Mode:</span> GATE for hard cutoff, EXP2/3 for gradual, natural reduction.
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Mode:</span> GATE for hard cutoff, EXP2/3 for gradual, natural reduction.
                     </div>
                   </div>
                 </div>
@@ -1081,12 +1081,12 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
         {/* Compressor Tab */}
         <TabsContent value="compressor">
-          <Card className="p-6 bg-slate-800 border-slate-600">
+          <Card className="p-6 bg-paper-2 border-rule">
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-white font-semibold mb-1">Compressor</h4>
-                  <p className="text-sm text-slate-400">Even out levels and add punch</p>
+                  <h4 className="text-ink font-semibold mb-1">Compressor</h4>
+                  <p className="text-sm text-muted">Even out levels and add punch</p>
                 </div>
                 <Button
                   onClick={() =>
@@ -1098,8 +1098,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                   variant={currentCompressor.enabled ? 'default' : 'outline'}
                   className={
                     currentCompressor.enabled
-                      ? 'bg-green-600 hover:bg-green-700'
-                      : 'border-slate-600 text-slate-300'
+                      ? 'bg-ok hover:bg-ok/85'
+                      : 'border-rule text-ink-2'
                   }
                 >
                   <Power size={16} className="mr-2" />
@@ -1110,7 +1110,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
               <div className="space-y-4">
                 {/* Threshold */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Threshold: {currentCompressor.threshold} dB
                   </Label>
                   <Slider
@@ -1133,7 +1133,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Ratio */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Ratio: {RATIO_VALUES[currentCompressor.ratio].label}
                   </Label>
                   <Select
@@ -1145,12 +1145,12 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                       })
                     }
                   >
-                    <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                    <SelectTrigger className="bg-raise border-rule text-ink">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-slate-700 border-slate-600">
+                    <SelectContent className="bg-raise border-rule">
                       {RATIO_VALUES.map((ratio) => (
-                        <SelectItem key={ratio.index} value={String(ratio.index)} className="text-white">
+                        <SelectItem key={ratio.index} value={String(ratio.index)} className="text-ink">
                           {ratio.label}
                         </SelectItem>
                       ))}
@@ -1160,7 +1160,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Attack */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Attack: {currentCompressor.attack.toFixed(1)} ms
                   </Label>
                   <Slider
@@ -1183,7 +1183,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Release */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Release: {currentCompressor.release.toFixed(0)} ms
                   </Label>
                   <Slider
@@ -1206,7 +1206,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Knee */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Knee: {currentCompressor.knee.toFixed(1)}
                   </Label>
                   <Slider
@@ -1229,7 +1229,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
                 {/* Makeup Gain */}
                 <div>
-                  <Label className="text-slate-300 mb-2 block">
+                  <Label className="text-ink-2 mb-2 block">
                     Makeup Gain: {currentCompressor.makeupGain.toFixed(1)} dB
                   </Label>
                   <Slider
@@ -1251,32 +1251,32 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                 </div>
               </div>
 
-              <div className="bg-slate-700/50 p-4 rounded text-sm text-slate-300 border border-slate-600">
+              <div className="bg-raise p-4 rounded text-sm text-ink-2 border border-rule">
                 <p className="font-medium mb-2 flex items-center gap-2">
                   💡 Compression Guide
                 </p>
-                <div className="space-y-2 text-slate-400">
+                <div className="space-y-2 text-muted">
                   <div className="grid grid-cols-1 gap-2 text-xs">
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Ratio:</span> 1.5-2.5:1 subtle, 3-5:1 broadcast standard, 7-12:1 heavy, 20:1+ limiting
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Ratio:</span> 1.5-2.5:1 subtle, 3-5:1 broadcast standard, 7-12:1 heavy, 20:1+ limiting
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Threshold:</span> -24 to -20dB light, -18 to -14dB medium, -12 to -8dB aggressive
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Threshold:</span> -24 to -20dB light, -18 to -14dB medium, -12 to -8dB aggressive
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Attack:</span> 2-5ms catches peaks, 10-20ms preserves punch, 25+ms transparent
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Attack:</span> 2-5ms catches peaks, 10-20ms preserves punch, 25+ms transparent
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Release:</span> 50-80ms fast/dense, 100-150ms balanced, 200-300ms slow/musical
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Release:</span> 50-80ms fast/dense, 100-150ms balanced, 200-300ms slow/musical
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Knee:</span> 0-1 hard/aggressive, 2-3 balanced, 4-5 soft/transparent
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Knee:</span> 0-1 hard/aggressive, 2-3 balanced, 4-5 soft/transparent
                     </div>
-                    <div className="bg-slate-800/50 p-2 rounded">
-                      <span className="text-slate-300 font-medium">Makeup Gain:</span> Set to match perceived loudness. Typical: 50-80% of threshold value.
+                    <div className="bg-paper-2 p-2 rounded">
+                      <span className="text-ink-2 font-medium">Makeup Gain:</span> Set to match perceived loudness. Typical: 50-80% of threshold value.
                     </div>
                   </div>
-                  <p className="text-xs mt-2 bg-blue-900/20 border border-blue-600/30 p-2 rounded">
+                  <p className="text-xs mt-2 bg-info-soft border border-info/30 p-2 rounded">
                     ⚡ Pro Tip: Aim for 3-6dB gain reduction on average speech. More than 10dB sounds over-processed.
                   </p>
                 </div>
@@ -1286,8 +1286,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
         </TabsContent>
       </Tabs>
 
-      <div className="text-xs text-slate-400 bg-slate-800/50 p-3 rounded border border-slate-600">
-        <p className="font-medium mb-1 text-slate-300">Channel Processing:</p>
+      <div className="text-xs text-muted bg-paper-2 p-3 rounded border border-rule">
+        <p className="font-medium mb-1 text-ink-2">Channel Processing:</p>
         <ul className="list-disc list-inside space-y-0.5">
           <li>HPF removes low-frequency noise and rumble</li>
           <li>Gate automatically mutes when signal is too quiet</li>

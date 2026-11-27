@@ -86,29 +86,29 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
   };
 
   return (
-    <Card className="bg-slate-800/50 border-slate-700">
+    <Card className="bg-paper-2 border-rule">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-white">
-          <VolumeX className="text-red-400" size={20} />
+        <CardTitle className="flex items-center gap-2 text-ink">
+          <VolumeX className="text-bad" size={20} />
           Speaker Mute Configuration
         </CardTitle>
-        <CardDescription className="text-slate-300">
+        <CardDescription className="text-ink-2">
           Automatically mute main speakers when microphone channels are opened
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Info Panel */}
-        <Card className="bg-blue-900/20 border-blue-600/30">
+        <Card className="bg-info-soft border-info/30">
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
-              <Info size={20} className="text-blue-400 mt-1 shrink-0" />
+              <Info size={20} className="text-info mt-1 shrink-0" />
               <div className="space-y-2">
-                <h4 className="font-medium text-blue-400">Radio Speaker Mute</h4>
-                <p className="text-sm text-slate-300">
+                <h4 className="font-medium text-info">Radio Speaker Mute</h4>
+                <p className="text-sm text-ink-2">
                   This feature automatically mutes your main speakers when microphone channels are opened above the threshold.
                   This prevents audio feedback during live broadcasts when presenters are speaking.
                 </p>
-                <div className="text-xs text-slate-400 space-y-1">
+                <div className="text-xs text-muted space-y-1">
                   <div><strong>Bus Mute:</strong> Mutes a specific bus output (e.g., Bus 1 for main speakers)</div>
                   <div><strong>Mute Group:</strong> Activates a mute group that can control multiple channels</div>
                   <div><strong>None:</strong> Shows talking indicator only, no muting action taken</div>
@@ -124,7 +124,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
             checked={config.enabled}
             onCheckedChange={(checked) => handleConfigChange('enabled', checked)}
           />
-          <Label className="text-slate-200">Enable Speaker Mute</Label>
+          <Label className="text-ink">Enable Speaker Mute</Label>
         </div>
 
         {config.enabled && (
@@ -132,13 +132,13 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
             {/* Trigger Channels */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label className="text-slate-200">Trigger Channels (Microphones)</Label>
+                <Label className="text-ink">Trigger Channels (Microphones)</Label>
                 <div className="flex gap-2">
                   <Button
                     onClick={handleSelectAllMics}
                     size="sm"
                     variant="outline"
-                    className="border-green-500/50 text-green-400 hover:bg-green-500/10"
+                    className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
                   >
                     <Mic size={14} className="mr-1" />
                     Select Mics 1-4
@@ -148,7 +148,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
                       onClick={handleClearAll}
                       size="sm"
                       variant="outline"
-                      className="border-red-500/50 text-red-400 hover:bg-red-500/10"
+                      className="border-bad/50 text-bad hover:bg-bad-soft"
                     >
                       Clear All
                     </Button>
@@ -175,28 +175,28 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
                       }
                     }}
                   />
-                  <Label className="text-slate-200">Follow channel names instead of positions</Label>
+                  <Label className="text-ink">Follow channel names instead of positions</Label>
                 </div>
                 
                 {config.followChannelNames && (
-                  <div className="ml-6 p-3 bg-slate-700/50 rounded border border-slate-600">
+                  <div className="ml-6 p-3 bg-raise rounded border border-rule">
                     <div className="flex items-center gap-2 text-sm">
-                      <span className="text-slate-300">Following channel names:</span>
-                      <span className="font-medium text-white">
+                      <span className="text-ink-2">Following channel names:</span>
+                      <span className="font-medium text-ink">
                         {config.triggerChannelNames?.length ? 
                           config.triggerChannelNames.join(', ') : 
                           'No named channels selected'
                         }
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <p className="text-xs text-muted mt-1">
                       Speaker mute will automatically find channels with these names, even if they move between scenes.
                     </p>
                   </div>
                 )}
                 
                 {!config.followChannelNames && (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Trigger channels will use the selected channel positions (traditional behavior).
                   </p>
                 )}
@@ -213,8 +213,8 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
                       onClick={() => handleChannelToggle(channel)}
                       className={`p-3 text-sm rounded border transition-colors ${
                         isSelected
-                          ? 'bg-red-600 border-red-500 text-white'
-                          : 'bg-slate-700 border-slate-600 text-slate-300 hover:bg-slate-600'
+                          ? 'bg-bad border-bad text-on-fill'
+                          : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                       }`}
                     >
                       CH {channel}
@@ -229,7 +229,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
               </div>
               
               {config.triggerChannels.length > 0 && (
-                <div className="text-sm text-slate-400">
+                <div className="text-sm text-muted">
                   {config.followChannelNames ? (
                     <div className="space-y-1">
                       <div>Channel positions: {config.triggerChannels.join(', ')}</div>
@@ -244,38 +244,38 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
 
             {/* Threshold */}
             <div className="space-y-2">
-              <Label className="text-slate-200">Trigger Threshold (%)</Label>
+              <Label className="text-ink">Trigger Threshold (%)</Label>
               <Input
                 type="number"
                 min="1"
                 max="100"
                 value={config.threshold}
                 onChange={(e) => handleConfigChange('threshold', parseInt(e.target.value) || 10)}
-                className="bg-slate-700 border-slate-600 text-white"
+                className="bg-raise border-rule text-ink"
               />
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 Speakers will be muted when any selected channel goes above this threshold
               </p>
             </div>
 
             {/* Mute Type */}
             <div className="space-y-2">
-              <Label className="text-slate-200">Mute Method</Label>
+              <Label className="text-ink">Mute Method</Label>
               <Select
                 value={config.muteType}
                 onValueChange={(value: 'bus' | 'muteGroup' | 'none') => handleConfigChange('muteType', value)}
               >
-                <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                <SelectTrigger className="bg-raise border-rule text-ink">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-slate-700 border-slate-600">
-                  <SelectItem value="bus" className="text-white hover:bg-slate-600">
+                <SelectContent className="bg-raise border-rule">
+                  <SelectItem value="bus" className="text-ink hover:bg-raise-2">
                     Bus Mute (recommended)
                   </SelectItem>
-                  <SelectItem value="muteGroup" className="text-white hover:bg-slate-600">
+                  <SelectItem value="muteGroup" className="text-ink hover:bg-raise-2">
                     Mute Group
                   </SelectItem>
-                  <SelectItem value="none" className="text-white hover:bg-slate-600">
+                  <SelectItem value="none" className="text-ink hover:bg-raise-2">
                     None (Indicator Only)
                   </SelectItem>
                 </SelectContent>
@@ -285,7 +285,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
             {/* Bus/Mute Group Number */}
             {config.muteType !== 'none' && (
             <div className="space-y-2">
-              <Label className="text-slate-200">
+              <Label className="text-ink">
                 {config.muteType === 'bus' ? 'Bus Number' : 'Mute Group Number'}
               </Label>
               <Select
@@ -299,18 +299,18 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
                   }
                 }}
               >
-                <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                <SelectTrigger className="bg-raise border-rule text-ink">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="bg-slate-700 border-slate-600">
+                <SelectContent className="bg-raise border-rule">
                   {Array.from({ length: 6 }, (_, i) => i + 1).map(num => (
-                    <SelectItem key={num} value={num.toString()} className="text-white hover:bg-slate-600">
+                    <SelectItem key={num} value={num.toString()} className="text-ink hover:bg-raise-2">
                       {config.muteType === 'bus' ? `Bus ${num}` : `Mute Group ${num}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 {config.muteType === 'bus' 
                   ? 'Select which bus output to mute (typically Bus 1 for main speakers)'
                   : 'Select which mute group to activate (configure in X-Air Edit app)'
@@ -321,22 +321,22 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
 
             {/* Description */}
             <div className="space-y-2">
-              <Label className="text-slate-200">Description</Label>
+              <Label className="text-ink">Description</Label>
               <Textarea
                 value={config.description}
                 onChange={(e) => handleConfigChange('description', e.target.value)}
                 placeholder="e.g., Mute main speakers when mics are open"
                 rows={2}
-                className="bg-slate-700 border-slate-600 text-white"
+                className="bg-raise border-rule text-ink"
               />
             </div>
 
             {/* OSC Command Preview */}
-            <Card className="bg-slate-900/50 border-slate-600">
+            <Card className="bg-paper-3 border-rule">
               <CardContent className="p-4">
                 <div className="space-y-2">
-                  <Label className="text-slate-300 font-medium">OSC Command Preview</Label>
-                  <div className="text-xs font-mono text-slate-400 bg-slate-800 p-2 rounded">
+                  <Label className="text-ink-2 font-medium">OSC Command Preview</Label>
+                  <div className="text-xs font-mono text-muted bg-paper-2 p-2 rounded">
                     {config.muteType === 'none'
                       ? 'No OSC command - indicator only'
                       : config.muteType === 'bus' 
@@ -344,7 +344,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
                         : `/config/mute/${config.muteGroupNumber || 1} 1`
                     }
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     {config.muteType === 'none'
                       ? 'Talking indicator will still be shown when mics are active, but no mute command will be sent'
                       : 'This command will be sent to mute when trigger channels are above threshold'
@@ -354,7 +354,7 @@ export const SpeakerMuteConfig: React.FC<SpeakerMuteConfigProps> = ({
               </CardContent>
             </Card>
 
-            <Button onClick={handleSave} className="w-full bg-red-600 hover:bg-red-700">
+            <Button onClick={handleSave} className="w-full bg-bad hover:bg-bad/85">
               <Settings size={16} className="mr-2" />
               Save Speaker Mute Configuration
             </Button>

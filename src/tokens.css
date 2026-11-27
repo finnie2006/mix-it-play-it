@@ -1,0 +1,54 @@
+@theme static {
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem;
+  --text-display: 1.728rem;
+  --text-section: 1.2rem;
+  --text-title: 1rem;
+  --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Graphite: three ground steps, two control steps, pale ink */
+  --color-paper: oklch(17% 0.008 250);
+  --color-paper-2: oklch(21% 0.009 250);
+  --color-paper-3: oklch(13.5% 0.007 250);
+  --color-raise: oklch(25% 0.01 250);
+  --color-raise-2: oklch(29% 0.011 250);
+  --color-ink: oklch(95% 0.005 250);
+  --color-ink-2: oklch(83% 0.008 250);
+  --color-muted: oklch(71% 0.01 250);
+  --color-rule: oklch(31% 0.01 250);
+  --color-rule-2: oklch(42% 0.012 250);
+
+  /* The primary control is lit in ink, not in a hue */
+  --color-primary: oklch(95% 0.005 250);
+  --color-on-fill: oklch(17% 0.01 250);
+  --color-focus: oklch(88% 0.04 225);
+
+  /* Meaning only: ok = on air / connected, bad = mute / alarm, warn = attention, info = an instrument reading */
+  --color-ok: oklch(76% 0.15 150);
+  --color-ok-soft: oklch(24.5% 0.03 150);
+  --color-bad: oklch(70% 0.17 25);
+  --color-bad-soft: oklch(24.5% 0.035 25);
+  --color-warn: oklch(82% 0.15 80);
+  --color-warn-soft: oklch(27% 0.045 80);
+  --color-info: oklch(84% 0.03 225);
+  --color-info-soft: oklch(24% 0.012 225);
+  --color-error: var(--color-bad);
+  --color-success: var(--color-ok);
+
+  --font-display: "Host Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --radius-card: 6px;
+  --radius-pill: 4px;
+  --shadow-card: none;
+  --tracking-display: -0.02em;
+}

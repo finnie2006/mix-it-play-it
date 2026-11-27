@@ -220,7 +220,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       <Button 
         variant="outline" 
         size="sm" 
-        className="flex items-center gap-2 border-slate-600 bg-slate-800 hover:bg-slate-700 text-white"
+        className="flex items-center gap-2 border-rule bg-paper-2 hover:bg-raise text-ink"
         onClick={handleOpenModal}
       >
         <Settings size={16} />
@@ -239,9 +239,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
 
       {/* Settings modal - only show when unlocked */}
       <Dialog open={isOpen && isUnlocked} onOpenChange={setIsOpen}>
-        <DialogContent className="sm:max-w-md bg-slate-800 border-slate-600 text-white max-h-[90vh] overflow-hidden flex flex-col">
+        <DialogContent className="sm:max-w-md bg-paper-2 border-rule text-ink max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-white">
+            <DialogTitle className="flex items-center gap-2 text-ink">
               <Settings size={20} />
               Advanced Settings
             </DialogTitle>
@@ -252,34 +252,34 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
-                  <Label className="text-sm font-medium flex items-center gap-2 text-slate-200">
+                  <Label className="text-sm font-medium flex items-center gap-2 text-ink">
                     <Palette size={16} />
                     Color Scheme
                   </Label>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Choose a color theme for the application
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2 pl-6 border-l-2 border-slate-600">
+              <div className="space-y-2 pl-6 border-l-2 border-rule">
                 <Select value={selectedColorScheme} onValueChange={setSelectedColorScheme}>
-                  <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                  <SelectTrigger className="bg-raise border-rule text-ink">
                     <SelectValue placeholder="Select color scheme" />
                   </SelectTrigger>
-                  <SelectContent className="bg-slate-700 border-slate-600">
+                  <SelectContent className="bg-raise border-rule">
                     {colorSchemeService.getAllSchemes().map((scheme) => (
                       <SelectItem 
                         key={scheme.id} 
                         value={scheme.id}
-                        className="text-white hover:bg-slate-600 focus:bg-slate-600"
+                        className="text-ink hover:bg-raise-2 focus:bg-raise-2"
                       >
                         {scheme.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   Changes take effect immediately when saved
                 </p>
               </div>
@@ -289,11 +289,11 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
-                  <Label className="text-sm font-medium flex items-center gap-2 text-slate-200">
+                  <Label className="text-sm font-medium flex items-center gap-2 text-ink">
                     <AlertTriangle size={16} />
                     Silence Detection
                   </Label>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Alert when audio levels drop below threshold
                   </p>
                 </div>
@@ -304,40 +304,40 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               </div>
 
               {silenceDetectionEnabled && (
-                <div className="space-y-4 pl-6 border-l-2 border-slate-600">
+                <div className="space-y-4 pl-6 border-l-2 border-rule">
                   <div className="space-y-2">
-                    <Label className="text-sm text-slate-200">
+                    <Label className="text-sm text-ink">
                       Monitor Source
                     </Label>
                     <Select value={silenceMonitorSource} onValueChange={(value: 'main' | 'bus' | 'channels') => setSilenceMonitorSource(value)}>
-                      <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                      <SelectTrigger className="bg-raise border-rule text-ink">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="bg-slate-700 border-slate-600">
-                        <SelectItem value="main" className="text-white hover:bg-slate-600 focus:bg-slate-600">Main LR</SelectItem>
-                        <SelectItem value="bus" className="text-white hover:bg-slate-600 focus:bg-slate-600">Bus Output</SelectItem>
+                      <SelectContent className="bg-raise border-rule">
+                        <SelectItem value="main" className="text-ink hover:bg-raise-2 focus:bg-raise-2">Main LR</SelectItem>
+                        <SelectItem value="bus" className="text-ink hover:bg-raise-2 focus:bg-raise-2">Bus Output</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   {silenceMonitorSource === 'bus' && (
                     <div className="space-y-2">
-                      <Label className="text-sm text-slate-200">
+                      <Label className="text-sm text-ink">
                         Bus Number
                       </Label>
                       <Select 
                         value={silenceBusNumber.toString()} 
                         onValueChange={(value) => setSilenceBusNumber(parseInt(value))}
                       >
-                        <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                        <SelectTrigger className="bg-raise border-rule text-ink">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="bg-slate-700 border-slate-600">
+                        <SelectContent className="bg-raise border-rule">
                           {[1, 2, 3, 4, 5, 6].map(num => (
                             <SelectItem 
                               key={num} 
                               value={num.toString()}
-                              className="text-white hover:bg-slate-600 focus:bg-slate-600"
+                              className="text-ink hover:bg-raise-2 focus:bg-raise-2"
                             >
                               Bus {num}
                             </SelectItem>
@@ -348,7 +348,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   )}
 
                   <div className="space-y-2">
-                    <Label className="text-sm text-slate-200">
+                    <Label className="text-sm text-ink">
                       Silence Threshold: {silenceThreshold} dB
                     </Label>
                     <Slider
@@ -359,13 +359,13 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                       step={1}
                       className="w-full"
                     />
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-muted">
                       Audio levels below this are considered silence
                     </p>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="silenceDuration" className="text-sm text-slate-200">
+                    <Label htmlFor="silenceDuration" className="text-sm text-ink">
                       Alert After (seconds)
                     </Label>
                     <Input
@@ -375,9 +375,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                       max={60}
                       value={silenceDuration}
                       onChange={(e) => setSilenceDuration(parseInt(e.target.value) || 5)}
-                      className="bg-slate-700 border-slate-600 text-white"
+                      className="bg-raise border-rule text-ink"
                     />
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-muted">
                       Trigger alarm after this many seconds of silence
                     </p>
                   </div>
@@ -389,25 +389,25 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
-                  <Label className="text-sm font-medium flex items-center gap-2 text-slate-200">
+                  <Label className="text-sm font-medium flex items-center gap-2 text-ink">
                     <Clock size={16} />
                     Time Format
                   </Label>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Choose between 12-hour and 24-hour time display
                   </p>
                 </div>
               </div>
 
-              <div className="space-y-2 pl-6 border-l-2 border-slate-600">
+              <div className="space-y-2 pl-6 border-l-2 border-rule">
                 <div className="flex gap-2">
                   <Button
                     variant={timeSettings.use24Hour ? "default" : "outline"}
                     size="sm"
                     onClick={() => setTimeSettings({ use24Hour: true })}
                     className={timeSettings.use24Hour 
-                      ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-500" 
-                      : "border-slate-600 bg-slate-700 hover:bg-slate-600 text-slate-300"
+                      ? "bg-primary hover:bg-primary/85 text-on-fill border-info" 
+                      : "border-rule bg-raise hover:bg-raise-2 text-ink-2"
                     }
                   >
                     24-Hour (23:45:30)
@@ -417,8 +417,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                     size="sm"
                     onClick={() => setTimeSettings({ use24Hour: false })}
                     className={!timeSettings.use24Hour 
-                      ? "bg-blue-600 hover:bg-blue-700 text-white border-blue-500" 
-                      : "border-slate-600 bg-slate-700 hover:bg-slate-600 text-slate-300"
+                      ? "bg-primary hover:bg-primary/85 text-on-fill border-info" 
+                      : "border-rule bg-raise hover:bg-raise-2 text-ink-2"
                     }
                   >
                     12-Hour (11:45:30 PM)
@@ -431,11 +431,11 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
-                  <Label className="text-sm font-medium flex items-center gap-2 text-slate-200">
+                  <Label className="text-sm font-medium flex items-center gap-2 text-ink">
                     <Wifi size={16} />
                     Auto Connect
                   </Label>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Automatically connect to mixer on app startup
                   </p>
                 </div>
@@ -446,8 +446,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               </div>
 
               {autoConnectEnabled && (
-                <div className="space-y-2 pl-6 border-l-2 border-slate-600">
-                  <Label htmlFor="autoConnectIP" className="text-sm text-slate-200">
+                <div className="space-y-2 pl-6 border-l-2 border-rule">
+                  <Label htmlFor="autoConnectIP" className="text-sm text-ink">
                     Mixer IP Address
                   </Label>
                   <Input
@@ -456,9 +456,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                     value={autoConnectIP}
                     onChange={(e) => setAutoConnectIP(e.target.value)}
                     placeholder="192.168.1.10"
-                    className="bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-green-500"
+                    className="bg-raise border-rule text-ink placeholder:text-muted focus:border-ok"
                   />
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     IP address of the X-Air mixer to connect to automatically
                   </p>
                 </div>
@@ -469,11 +469,11 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
-                  <Label className="text-sm font-medium flex items-center gap-2 text-slate-200">
+                  <Label className="text-sm font-medium flex items-center gap-2 text-ink">
                     <Shield size={16} />
                     Password Protection
                   </Label>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted">
                     Lock VU Meters & Clock dashboard in fullscreen mode
                   </p>
                 </div>
@@ -484,9 +484,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               </div>
 
               {passwordProtectionEnabled && (
-                <div className="space-y-4 pl-6 border-l-2 border-slate-600">
+                <div className="space-y-4 pl-6 border-l-2 border-rule">
                   <div className="space-y-2">
-                    <Label htmlFor="password" className="text-sm text-slate-200">
+                    <Label htmlFor="password" className="text-sm text-ink">
                       Password
                     </Label>
                     <div className="relative">
@@ -496,13 +496,13 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={hasExistingPassword ? "Leave empty to keep the current password" : "Enter password"}
-                        className="pr-10 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-green-500"
+                        className="pr-10 bg-raise border-rule text-ink placeholder:text-muted focus:border-ok"
                       />
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-slate-400 hover:text-white"
+                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-muted hover:text-ink"
                         onClick={() => setShowPassword(!showPassword)}
                       >
                         {showPassword ? (
@@ -515,7 +515,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="confirmPassword" className="text-sm text-slate-200">
+                    <Label htmlFor="confirmPassword" className="text-sm text-ink">
                       Confirm Password
                     </Label>
                     <div className="relative">
@@ -525,13 +525,13 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Confirm password"
-                        className="pr-10 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-green-500"
+                        className="pr-10 bg-raise border-rule text-ink placeholder:text-muted focus:border-ok"
                       />
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-slate-400 hover:text-white"
+                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-muted hover:text-ink"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                       >
                         {showConfirmPassword ? (
@@ -543,8 +543,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-400 bg-slate-700/50 p-3 rounded border border-slate-600">
-                    <p className="font-medium mb-1 text-slate-300">Protected Features:</p>
+                  <div className="text-xs text-muted bg-raise p-3 rounded border border-rule">
+                    <p className="font-medium mb-1 text-ink-2">Protected Features:</p>
                     <ul className="list-disc list-inside space-y-0.5">
                       <li>VU Meters & Clock dashboard</li>
                       <li>Fullscreen mode exit</li>
@@ -555,17 +555,17 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-4 border-t border-slate-600">
+            <div className="flex justify-end gap-2 pt-4 border-t border-rule">
               <Button 
                 variant="outline" 
                 onClick={() => setIsOpen(false)}
-                className="border-slate-600 bg-slate-700 hover:bg-slate-600 text-white"
+                className="border-rule bg-raise hover:bg-raise-2 text-ink"
               >
                 Cancel
               </Button>
               <Button 
                 onClick={saveSettings} 
-                className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
+                className="flex items-center gap-2 bg-primary hover:bg-primary/85 text-on-fill"
               >
                 <Save size={16} />
                 Save Settings

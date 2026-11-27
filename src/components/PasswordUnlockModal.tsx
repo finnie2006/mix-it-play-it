@@ -94,28 +94,28 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
   return (
     <Dialog open={isOpen} onOpenChange={allowClose ? onClose : () => {}}>
       <DialogContent 
-        className="sm:max-w-md bg-slate-800 border-slate-600 text-white" 
+        className="sm:max-w-md bg-paper-2 border-rule text-ink" 
         onEscapeKeyDown={(e) => !allowClose && e.preventDefault()}
         onPointerDownOutside={(e) => !allowClose && e.preventDefault()}
         onInteractOutside={(e) => !allowClose && e.preventDefault()}
       >
         <DialogHeader className="relative">
-          <DialogTitle className="flex items-center gap-2 text-center justify-center text-white">
-            <Shield size={20} className="text-yellow-500" />
+          <DialogTitle className="flex items-center gap-2 text-center justify-center text-ink">
+            <Shield size={20} className="text-warn" />
             Interface Locked
           </DialogTitle>
           {/* Removed custom close button to avoid duplicate; using built-in one from DialogContent */}
         </DialogHeader>
         
         <div className="space-y-6 py-4">
-          <div className="text-center text-sm text-slate-300">
+          <div className="text-center text-sm text-ink-2">
             <p>This interface is password protected.</p>
             <p>Enter the password to continue.</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="unlock-password" className="text-sm text-slate-200">
+              <Label htmlFor="unlock-password" className="text-sm text-ink">
                 Password
               </Label>
               <div className="relative">
@@ -125,14 +125,14 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="pr-10 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-green-500"
+                  className="pr-10 bg-raise border-rule text-ink placeholder:text-muted focus:border-ok"
                   autoFocus
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-slate-400 hover:text-white"
+                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-muted hover:text-ink"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? (
@@ -145,19 +145,19 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
             </div>
 
             {attempts > 0 && (
-              <div className="text-xs text-red-400 bg-red-900/20 p-2 rounded border border-red-500/30">
+              <div className="text-xs text-bad bg-bad-soft p-2 rounded border border-bad/30">
                 Failed attempts: {attempts}/5
               </div>
             )}
 
-            <Button type="submit" className="w-full flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white">
+            <Button type="submit" className="w-full flex items-center gap-2 bg-primary hover:bg-primary/85 text-on-fill">
               <Unlock size={16} />
               Unlock Interface
             </Button>
           </form>
 
-          <div className="text-xs text-slate-400 text-center bg-slate-700/50 p-3 rounded border border-slate-600">
-            <p className="font-medium mb-1 text-slate-300">Security Notice:</p>
+          <div className="text-xs text-muted text-center bg-raise p-3 rounded border border-rule">
+            <p className="font-medium mb-1 text-ink-2">Security Notice:</p>
             <p>
               The VU Meters & Clock dashboard is protected to prevent accidental 
               changes during live broadcasts.

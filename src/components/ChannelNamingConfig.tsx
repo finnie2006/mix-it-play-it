@@ -260,8 +260,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Tag size={20} className="text-green-400" />
-          <h3 className="text-lg font-semibold text-white">Channel Labels</h3>
+          <Tag size={20} className="text-ok" />
+          <h3 className="text-lg font-semibold text-ink">Channel Labels</h3>
         </div>
 
         <div className="flex gap-2">
@@ -271,7 +271,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 size="sm"
                 onClick={() => setIsSwapDialogOpen(true)}
                 variant="outline"
-                className="border-purple-600 text-purple-400 hover:bg-purple-600/10"
+                className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <ArrowRightLeft size={14} className="mr-2" />
                 Swap/Copy Channels
@@ -281,7 +281,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 onClick={handleSyncFromMixer}
                 disabled={isSyncing}
                 variant="outline"
-                className="border-blue-600 text-blue-400 hover:bg-blue-600/10"
+                className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 {isSyncing ? (
                   <RefreshCw size={14} className="mr-2 animate-spin" />
@@ -297,7 +297,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             size="sm"
             onClick={handleExport}
             variant="outline"
-            className="border-slate-600 text-slate-300 hover:bg-slate-600"
+            className="border-rule text-ink-2 hover:bg-raise-2"
           >
             <Download size={14} className="mr-2" />
             Export
@@ -307,7 +307,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             <Button
               size="sm"
               variant="outline"
-              className="border-slate-600 text-slate-300 hover:bg-slate-600"
+              className="border-rule text-ink-2 hover:bg-raise-2"
               asChild
             >
               <span>
@@ -333,7 +333,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
           return (
             <Card
               key={channel}
-              className="p-3 bg-slate-800 border-slate-600"
+              className="p-3 bg-paper-2 border-rule"
               style={channelData?.color !== undefined ? {
                 borderLeftColor: COLOR_OPTIONS.find(c => c.value === channelData.color)?.hex || '#64748b',
                 borderLeftWidth: '4px'
@@ -341,12 +341,12 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             >
               {isEditing ? (
                 <div className="space-y-2">
-                  <Label className="text-xs text-slate-400">Channel {channel}</Label>
+                  <Label className="text-xs text-muted">Channel {channel}</Label>
                   <Input
                     value={tempName}
                     onChange={(e) => setTempName(e.target.value)}
                     placeholder={`Ch ${channel}`}
-                    className="bg-slate-700 border-slate-600 text-white text-sm"
+                    className="bg-raise border-rule text-ink text-sm"
                     autoFocus
                     onKeyPress={(e) => {
                       if (e.key === 'Enter') handleSaveChannel();
@@ -360,7 +360,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                         key={color.value}
                         onClick={() => setTempColor(color.value)}
                         className={`w-6 h-6 rounded-full border-2 ${
-                          tempColor === color.value ? 'border-white' : 'border-slate-600'
+                          tempColor === color.value ? 'border-ink' : 'border-rule'
                         }`}
                         style={{ backgroundColor: color.hex }}
                         title={color.label}
@@ -372,7 +372,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                     <Button
                       size="sm"
                       onClick={handleSaveChannel}
-                      className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                      className="flex-1 bg-primary hover:bg-primary/85 text-on-fill"
                     >
                       <Save size={12} className="mr-1" />
                       Save
@@ -381,7 +381,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                       size="sm"
                       onClick={handleCancelEdit}
                       variant="outline"
-                      className="flex-1 border-slate-600 text-slate-300"
+                      className="flex-1 border-rule text-ink-2"
                     >
                       Cancel
                     </Button>
@@ -390,13 +390,13 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <Badge variant="outline" className="text-xs border-slate-600 text-slate-400">
+                    <Badge variant="outline" className="text-xs border-rule text-muted">
                       Ch {channel}
                     </Badge>
                     {channelData && (
                       <button
                         onClick={() => handleClearChannel(channel)}
-                        className="text-red-400 hover:text-red-300"
+                        className="text-bad hover:text-bad"
                         title="Clear name"
                       >
                         <Trash2 size={12} />
@@ -406,9 +406,9 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
                   <button
                     onClick={() => handleEditChannel(channel)}
-                    className="w-full text-left p-2 bg-slate-700 hover:bg-slate-600 rounded border border-slate-600 transition-colors"
+                    className="w-full text-left p-2 bg-raise hover:bg-raise-2 rounded border border-rule transition-colors"
                   >
-                    <div className="text-sm text-white font-medium truncate">
+                    <div className="text-sm text-ink font-medium truncate">
                       {channelData?.name || `Ch ${channel}`}
                     </div>
                   </button>
@@ -419,8 +419,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
         })}
       </div>
 
-      <div className="text-xs text-slate-400 bg-slate-800/50 p-3 rounded border border-slate-600">
-        <p className="font-medium mb-1 text-slate-300">Channel Naming:</p>
+      <div className="text-xs text-muted bg-paper-2 p-3 rounded border border-rule">
+        <p className="font-medium mb-1 text-ink-2">Channel Naming:</p>
         <ul className="list-disc list-inside space-y-0.5">
           <li>Click any channel to set a custom label</li>
           <li>Names sync with the mixer in real-time when connected</li>
@@ -432,26 +432,26 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
       {/* Swap/Copy Channel Dialog */}
       <Dialog open={isSwapDialogOpen} onOpenChange={setIsSwapDialogOpen}>
-        <DialogContent className="bg-slate-800 border-slate-700 text-white max-w-md">
+        <DialogContent className="bg-paper-2 border-rule text-ink max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-white flex items-center gap-2">
-              <ArrowRightLeft className="text-purple-400" size={20} />
+            <DialogTitle className="text-ink flex items-center gap-2">
+              <ArrowRightLeft className="text-muted" size={20} />
               Swap or Copy Channels
             </DialogTitle>
-            <DialogDescription className="text-slate-300">
+            <DialogDescription className="text-ink-2">
               Move channels with all their properties: name, color, EQ, dynamics, routing, sends, and more.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             {/* Mode Selection */}
-            <div className="flex gap-2 p-1 bg-slate-700 rounded-lg">
+            <div className="flex gap-2 p-1 bg-raise rounded-lg">
               <button
                 onClick={() => setSwapMode('swap')}
                 className={`flex-1 py-2 px-3 rounded flex items-center justify-center gap-2 transition-colors ${
                   swapMode === 'swap'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-600'
+                    ? 'bg-primary text-on-fill'
+                    : 'text-ink-2 hover:bg-raise-2'
                 }`}
               >
                 <ArrowRightLeft size={16} />
@@ -461,8 +461,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 onClick={() => setSwapMode('copy')}
                 className={`flex-1 py-2 px-3 rounded flex items-center justify-center gap-2 transition-colors ${
                   swapMode === 'copy'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-600'
+                    ? 'bg-primary text-on-fill'
+                    : 'text-ink-2 hover:bg-raise-2'
                 }`}
               >
                 <Copy size={16} />
@@ -470,8 +470,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
               </button>
             </div>
 
-            <div className="bg-slate-700/50 p-3 rounded-lg border border-slate-600">
-              <p className="text-sm text-slate-300 mb-2">
+            <div className="bg-raise p-3 rounded-lg border border-rule">
+              <p className="text-sm text-ink-2 mb-2">
                 {swapMode === 'swap' 
                   ? '🔄 Swap exchanges all properties between two channels'
                   : '📋 Copy overwrites target channel with source channel properties'}
@@ -480,11 +480,11 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
             {/* Source Channel */}
             <div className="space-y-2">
-              <Label className="text-slate-200">Source Channel</Label>
+              <Label className="text-ink">Source Channel</Label>
               <select
                 value={swapSourceChannel || ''}
                 onChange={(e) => setSwapSourceChannel(Number(e.target.value) || null)}
-                className="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-white"
+                className="w-full bg-raise border border-rule rounded px-3 py-2 text-ink"
               >
                 <option value="">Select source channel...</option>
                 {Array.from({ length: maxChannels }, (_, i) => i + 1).map((ch) => {
@@ -500,18 +500,18 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
             {/* Arrow */}
             <div className="flex justify-center">
-              <div className="text-purple-400 text-2xl">
+              <div className="text-info text-2xl">
                 {swapMode === 'swap' ? '⇅' : '↓'}
               </div>
             </div>
 
             {/* Target Channel */}
             <div className="space-y-2">
-              <Label className="text-slate-200">Target Channel</Label>
+              <Label className="text-ink">Target Channel</Label>
               <select
                 value={swapTargetChannel || ''}
                 onChange={(e) => setSwapTargetChannel(Number(e.target.value) || null)}
-                className="w-full bg-slate-700 border border-slate-600 rounded px-3 py-2 text-white"
+                className="w-full bg-raise border border-rule rounded px-3 py-2 text-ink"
               >
                 <option value="">Select target channel...</option>
                 {Array.from({ length: maxChannels }, (_, i) => i + 1).map((ch) => {
@@ -525,8 +525,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
               </select>
             </div>
 
-            <div className="bg-amber-900/20 border border-amber-600/50 rounded-lg p-3">
-              <p className="text-xs text-amber-200">
+            <div className="bg-warn-soft border border-warn/50 rounded-lg p-3">
+              <p className="text-xs text-warn">
                 ⚠️ This operation will modify channel settings on your mixer. Make sure to save your mixer state before proceeding.
               </p>
             </div>
@@ -540,7 +540,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 setSwapTargetChannel(null);
               }}
               variant="outline"
-              className="border-slate-600 text-slate-300 hover:bg-slate-700"
+              className="border-rule text-ink-2 hover:bg-raise"
               disabled={isSwapping}
             >
               Cancel
@@ -548,7 +548,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             <Button
               onClick={handleSwapChannels}
               disabled={isSwapping || !swapSourceChannel || !swapTargetChannel}
-              className="bg-purple-600 hover:bg-purple-700 text-white"
+              className="bg-primary hover:bg-primary/85 text-on-fill"
             >
               {isSwapping ? (
                 <>

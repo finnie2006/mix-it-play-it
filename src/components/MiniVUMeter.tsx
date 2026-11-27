@@ -20,9 +20,9 @@ export const MiniVUMeter: React.FC<MiniVUMeterProps> = ({ level, className = '' 
 
   // Determine color based on level
   const getBarColor = (position: number) => {
-    if (position > 85) return 'bg-red-500';
-    if (position > 70) return 'bg-yellow-500';
-    return 'bg-green-500';
+    if (position > 85) return 'bg-bad';
+    if (position > 70) return 'bg-warn';
+    return 'bg-ok';
   };
 
   // Create mini meter segments (smaller version)
@@ -42,11 +42,11 @@ export const MiniVUMeter: React.FC<MiniVUMeterProps> = ({ level, className = '' 
     let colorClass;
     if (isPeakHold) {
       const baseColor = getBarColor(peakPercentage);
-      colorClass = `${baseColor} ring-1 ring-white/60 brightness-125`;
+      colorClass = `${baseColor} ring-1 ring-ink/60 brightness-125`;
     } else if (isActive) {
       colorClass = getBarColor(segmentPosition);
     } else {
-      colorClass = 'bg-slate-600';
+      colorClass = 'bg-raise-2';
     }
     
     return (
@@ -59,7 +59,7 @@ export const MiniVUMeter: React.FC<MiniVUMeterProps> = ({ level, className = '' 
 
   return (
     <div className={`flex flex-col items-center ${className}`}>
-      <div className="flex flex-col-reverse space-y-reverse space-y-0.5 h-10 w-2 bg-slate-800 rounded border border-slate-600 p-0.5">
+      <div className="flex flex-col-reverse space-y-reverse space-y-0.5 h-10 w-2 bg-paper-2 rounded border border-rule p-0.5">
         {segments}
       </div>
     </div>

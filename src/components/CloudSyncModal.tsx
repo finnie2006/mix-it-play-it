@@ -117,16 +117,16 @@ export const CloudSyncModal: React.FC = () => {
         <Button
           variant="outline"
           size="sm"
-          className="flex items-center gap-2 border-slate-600 bg-slate-800 hover:bg-slate-700 text-white"
+          className="flex items-center gap-2 border-rule bg-paper-2 hover:bg-raise text-ink"
         >
           <Cloud size={16} />
           Cloud Sync
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-2xl bg-slate-800 border-slate-600 text-white max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl bg-paper-2 border-rule text-ink max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-white">
+          <DialogTitle className="flex items-center gap-2 text-ink">
             <Cloud size={20} />
             Cloud Sync Configuration
           </DialogTitle>
@@ -135,7 +135,7 @@ export const CloudSyncModal: React.FC = () => {
         <div className="space-y-6 py-4">
           {/* Device Name */}
           <div className="space-y-2">
-            <Label htmlFor="deviceName" className="text-slate-200">
+            <Label htmlFor="deviceName" className="text-ink">
               Device Name
             </Label>
             <Input
@@ -143,9 +143,9 @@ export const CloudSyncModal: React.FC = () => {
               value={deviceName}
               onChange={(e) => setDeviceName(e.target.value)}
               placeholder="Studio Computer 1"
-              className="bg-slate-700 border-slate-600 text-white"
+              className="bg-raise border-rule text-ink"
             />
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-muted">
               Identify this computer in your studio setup
             </p>
           </div>
@@ -153,8 +153,8 @@ export const CloudSyncModal: React.FC = () => {
           {/* Enable Cloud Sync */}
           <div className="flex items-center justify-between">
             <div>
-              <Label className="text-slate-200">Enable Cloud Sync</Label>
-              <p className="text-xs text-slate-400">
+              <Label className="text-ink">Enable Cloud Sync</Label>
+              <p className="text-xs text-muted">
                 Share configurations between studio computers
               </p>
             </div>
@@ -168,22 +168,22 @@ export const CloudSyncModal: React.FC = () => {
             <>
               {/* Sync Mode Selection */}
               <div className="space-y-2">
-                <Label className="text-slate-200">Mode</Label>
+                <Label className="text-ink">Mode</Label>
                 <Select
                   value={settings.mode}
                   onValueChange={(value: 'server' | 'client') => setSettings({ ...settings, mode: value })}
                 >
-                  <SelectTrigger className="bg-slate-700 border-slate-600 text-white">
+                  <SelectTrigger className="bg-raise border-rule text-ink">
                     <SelectValue placeholder="Select mode" />
                   </SelectTrigger>
-                  <SelectContent className="bg-slate-700 border-slate-600">
-                    <SelectItem value="server" className="text-white hover:bg-slate-600">
+                  <SelectContent className="bg-raise border-rule">
+                    <SelectItem value="server" className="text-ink hover:bg-raise-2">
                       <div className="flex items-center gap-2">
                         <Server size={14} />
                         <span>Server - Host configs for other computers</span>
                       </div>
                     </SelectItem>
-                    <SelectItem value="client" className="text-white hover:bg-slate-600">
+                    <SelectItem value="client" className="text-ink hover:bg-raise-2">
                       <div className="flex items-center gap-2">
                         <Cloud size={14} />
                         <span>Client - Connect to another computer</span>
@@ -191,7 +191,7 @@ export const CloudSyncModal: React.FC = () => {
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   {settings.mode === 'server' 
                     ? 'Run a sync server on this computer that others can connect to'
                     : 'Connect to a sync server running on another studio computer'}
@@ -200,7 +200,7 @@ export const CloudSyncModal: React.FC = () => {
 
               {/* API key: required in both modes, must match on server and clients */}
               <div className="space-y-2">
-                <Label htmlFor="apiKey" className="text-slate-200">
+                <Label htmlFor="apiKey" className="text-ink">
                   API Key
                 </Label>
                 <div className="flex gap-2">
@@ -210,7 +210,7 @@ export const CloudSyncModal: React.FC = () => {
                     value={settings.apiKey}
                     onChange={(e) => setSettings({ ...settings, apiKey: e.target.value.trim() })}
                     placeholder={settings.mode === 'server' ? 'Generate a key, then enter it on every client' : 'Same key as on the server computer'}
-                    className="bg-slate-700 border-slate-600 text-white font-mono"
+                    className="bg-raise border-rule text-ink font-mono"
                     autoComplete="off"
                   />
                   {settings.mode === 'server' && (
@@ -218,13 +218,13 @@ export const CloudSyncModal: React.FC = () => {
                       type="button"
                       variant="outline"
                       onClick={() => setSettings({ ...settings, apiKey: generateApiKey() })}
-                      className="border-slate-600 bg-slate-700 hover:bg-slate-600 text-white shrink-0"
+                      className="border-rule bg-raise hover:bg-raise-2 text-ink shrink-0"
                     >
                       <KeyRound size={14} className="mr-1" /> Generate
                     </Button>
                   )}
                 </div>
-                <p className={`text-xs ${settings.apiKey.length >= MIN_API_KEY_LENGTH ? 'text-slate-400' : 'text-amber-300'}`}>
+                <p className={`text-xs ${settings.apiKey.length >= MIN_API_KEY_LENGTH ? 'text-muted' : 'text-warn'}`}>
                   {settings.apiKey.length >= MIN_API_KEY_LENGTH
                     ? 'Only computers with this key can read or change the shared configurations.'
                     : `Required: at least ${MIN_API_KEY_LENGTH} characters.`}
@@ -235,7 +235,7 @@ export const CloudSyncModal: React.FC = () => {
               {settings.mode === 'server' && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="serverPort" className="text-slate-200">
+                    <Label htmlFor="serverPort" className="text-ink">
                       Server Port
                     </Label>
                     <Input
@@ -244,9 +244,9 @@ export const CloudSyncModal: React.FC = () => {
                       value={settings.serverPort}
                       onChange={(e) => setSettings({ ...settings, serverPort: parseInt(e.target.value) || 8081 })}
                       placeholder="8081"
-                      className="bg-slate-700 border-slate-600 text-white"
+                      className="bg-raise border-rule text-ink"
                     />
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-muted">
                       Other computers will connect to http://&lt;this-ip&gt;:{settings.serverPort}
                     </p>
                   </div>
@@ -257,7 +257,7 @@ export const CloudSyncModal: React.FC = () => {
               {settings.mode === 'client' && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="syncUrl" className="text-slate-200">
+                    <Label htmlFor="syncUrl" className="text-ink">
                       Server Address
                     </Label>
                     <Input
@@ -265,9 +265,9 @@ export const CloudSyncModal: React.FC = () => {
                       value={settings.syncUrl}
                       onChange={(e) => setSettings({ ...settings, syncUrl: e.target.value })}
                       placeholder="http://192.168.1.100:8081"
-                      className="bg-slate-700 border-slate-600 text-white"
+                      className="bg-raise border-rule text-ink"
                     />
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-muted">
                       Enter the IP address and port of the server computer
                     </p>
                   </div>
@@ -280,8 +280,8 @@ export const CloudSyncModal: React.FC = () => {
                 <>
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label className="text-slate-200">Auto Sync</Label>
-                      <p className="text-xs text-slate-400">
+                      <Label className="text-ink">Auto Sync</Label>
+                      <p className="text-xs text-muted">
                         Automatically sync at regular intervals
                       </p>
                     </div>
@@ -293,7 +293,7 @@ export const CloudSyncModal: React.FC = () => {
 
                   {settings.autoSync && (
                     <div className="space-y-2">
-                      <Label htmlFor="syncInterval" className="text-slate-200">
+                      <Label htmlFor="syncInterval" className="text-ink">
                         Sync Interval (minutes)
                       </Label>
                       <Input
@@ -303,7 +303,7 @@ export const CloudSyncModal: React.FC = () => {
                         max={60}
                         value={settings.syncInterval}
                         onChange={(e) => setSettings({ ...settings, syncInterval: parseInt(e.target.value) || 5 })}
-                        className="bg-slate-700 border-slate-600 text-white"
+                        className="bg-raise border-rule text-ink"
                       />
                     </div>
                   )}
@@ -312,14 +312,14 @@ export const CloudSyncModal: React.FC = () => {
 
               {/* Sync Actions (Client mode only) */}
               {settings.mode === 'client' && (
-                <div className="space-y-3 pt-4 border-t border-slate-600">
-                  <Label className="text-slate-200">Sync Actions</Label>
+                <div className="space-y-3 pt-4 border-t border-rule">
+                  <Label className="text-ink">Sync Actions</Label>
                   
                   <div className="flex gap-2">
                     <Button
                       onClick={handleSyncToCloud}
                       disabled={isSyncing}
-                      className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                      className="flex-1 bg-primary hover:bg-primary/85 text-on-fill"
                     >
                     {isSyncing ? (
                       <RefreshCw size={16} className="mr-2 animate-spin" />
@@ -332,7 +332,7 @@ export const CloudSyncModal: React.FC = () => {
                   <Button
                     onClick={() => setPendingDownload('latest')}
                     disabled={isSyncing}
-                    className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                    className="flex-1 bg-primary hover:bg-primary/85 text-on-fill"
                   >
                     {isSyncing ? (
                       <RefreshCw size={16} className="mr-2 animate-spin" />
@@ -344,13 +344,13 @@ export const CloudSyncModal: React.FC = () => {
                 </div>
 
                   {backupInfo && (
-                    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-600 bg-slate-900/40 p-2 text-xs text-slate-300">
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-rule bg-paper-3 p-2 text-xs text-ink-2">
                       <span className="flex items-center gap-2">
-                        <History size={14} className="text-blue-400" />
+                        <History size={14} className="text-muted" />
                         Settings from before downloading "{backupInfo.sourceName}" ({formatDate(new Date(backupInfo.date).getTime())})
                       </span>
                       <Button size="sm" variant="outline" onClick={() => setConfirmRestore(true)}
-                        className="border-slate-600 bg-slate-700 hover:bg-slate-600 text-white h-7">
+                        className="border-rule bg-raise hover:bg-raise-2 text-ink h-7">
                         Restore
                       </Button>
                     </div>
@@ -358,34 +358,34 @@ export const CloudSyncModal: React.FC = () => {
 
                   {/* Available Configurations */}
                   {availableConfigs.length > 0 && (
-                  <div className="space-y-3 pt-4 border-t border-slate-600">
-                    <Label className="text-slate-200">Available Configurations</Label>
+                  <div className="space-y-3 pt-4 border-t border-rule">
+                    <Label className="text-ink">Available Configurations</Label>
                     
                     <div className="space-y-2 max-h-60 overflow-y-auto">
                       {availableConfigs.map((config) => (
                         <div
                           key={config.id}
-                          className="p-3 bg-slate-700 rounded-lg border border-slate-600"
+                          className="p-3 bg-raise rounded-lg border border-rule"
                         >
                           <div className="flex items-center justify-between mb-2">
                             <div className="flex items-center gap-2">
-                              <Server size={16} className="text-blue-400" />
+                              <Server size={16} className="text-muted" />
                               <span className="font-medium">{config.name}</span>
                             </div>
                             <Button
                               size="sm"
                               onClick={() => setPendingDownload(config.id)}
                               disabled={isSyncing}
-                              className="bg-blue-600 hover:bg-blue-700 text-white"
+                              className="bg-primary hover:bg-primary/85 text-on-fill"
                             >
                               <Download size={14} className="mr-1" />
                             Download
                           </Button>
                         </div>
-                        <div className="text-xs text-slate-400">
+                        <div className="text-xs text-muted">
                           Last modified: {formatDate(config.lastModified)}
                           </div>
-                          <div className="text-xs text-slate-500 mt-1">
+                          <div className="text-xs text-muted mt-1">
                             ID: {config.id.substring(0, 20)}...
                           </div>
                         </div>
@@ -399,17 +399,17 @@ export const CloudSyncModal: React.FC = () => {
           )}
 
           {/* Save Button */}
-          <div className="flex justify-end gap-2 pt-4 border-t border-slate-600">
+          <div className="flex justify-end gap-2 pt-4 border-t border-rule">
             <Button
               variant="outline"
               onClick={() => setIsOpen(false)}
-              className="border-slate-600 bg-slate-700 hover:bg-slate-600 text-white"
+              className="border-rule bg-raise hover:bg-raise-2 text-ink"
             >
               Cancel
             </Button>
             <Button
               onClick={handleSaveSettings}
-              className="bg-green-600 hover:bg-green-700 text-white"
+              className="bg-primary hover:bg-primary/85 text-on-fill"
             >
               <Check size={16} className="mr-2" />
               Save Settings
@@ -425,7 +425,7 @@ export const CloudSyncModal: React.FC = () => {
           <>
             <p>
               Your fader mappings, speaker mute, monitoring, channel names, silence detection and color scheme will be replaced by
-              {' '}<strong className="text-white">
+              {' '}<strong className="text-ink">
                 {pendingDownload === 'latest' ? 'the most recent configuration on the server' : `"${availableConfigs.find(c => c.id === pendingDownload)?.name ?? pendingDownload}"`}
               </strong>.
             </p>

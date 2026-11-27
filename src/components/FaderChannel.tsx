@@ -52,19 +52,19 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
   const commandStatus = getCommandStatus();
   
   return (
-    <Card className={`p-4 transition-all duration-300 ${
-      showAsActive 
-        ? 'bg-slate-700/80 border-green-500/50 shadow-lg shadow-green-500/20' 
-        : 'bg-slate-800/50 border-slate-700'
+    <Card className={`p-4 transition-colors duration-300 ${
+      showAsActive
+        ? 'bg-raise border-ok/50 shadow-lg '
+        : 'bg-paper-2 border-rule'
     }`}>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           {isMuted ? (
-            <VolumeX size={16} className="text-red-400" />
+            <VolumeX size={16} className="text-bad" />
           ) : (
-            <Volume2 size={16} className={showAsActive ? 'text-green-400' : 'text-slate-400'} />
+            <Volume2 size={16} className={showAsActive ? 'text-ok' : 'text-muted'} />
           )}
-          <span className="font-semibold text-white">
+          <span className="font-semibold text-ink">
             Ch {channel}
             {mapping?.isStereo && channel === mapping.channel && " (L)"}
             {mapping?.isStereo && channel === mapping.channel + 1 && " (R)"}
@@ -77,7 +77,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
           <div className="flex gap-2">
             {commandStatus && (
               <Badge variant={showAsActive ? 'default' : 'secondary'} className={
-                showAsActive ? 'bg-green-600 text-white' : 'bg-slate-600 text-slate-300'
+                showAsActive ? 'bg-ok text-on-fill' : 'bg-raise-2 text-ink-2'
               }>
                 {commandStatus === 'PLAYING' && <Play size={12} className="mr-1" />}
                 {commandStatus === 'PAUSED' && <Pause size={12} className="mr-1" />}
@@ -85,7 +85,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
               </Badge>
             )}
             {isMuted && (
-              <Badge variant="destructive" className="bg-red-600 text-white">
+              <Badge variant="destructive" className="bg-bad text-on-fill">
                 MUTED
               </Badge>
             )}
@@ -96,17 +96,17 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
       <div className="space-y-3">
         <div>
           <div className="flex justify-between text-sm mb-1">
-            <span className="text-slate-400">Fader Position</span>
-            <span className="text-white font-mono">{Math.round(value)}%</span>
+            <span className="text-muted">Fader Position</span>
+            <span className="text-ink font-mono">{Math.round(value)}%</span>
           </div>
           <Progress 
             value={value} 
             className="h-2"
           />
           {hasMapping && (
-            <div className="flex justify-between text-xs text-slate-500 mt-1">
+            <div className="flex justify-between text-xs text-muted mt-1">
               <span>Threshold: {mapping.threshold}%</span>
-              <span className={value >= mapping.threshold ? 'text-green-400' : 'text-slate-500'}>
+              <span className={value >= mapping.threshold ? 'text-ok' : 'text-muted'}>
                 {value >= mapping.threshold ? '✓ Above' : '✗ Below'}
               </span>
             </div>
@@ -115,21 +115,21 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
 
         {hasMapping ? (
           <div className="space-y-3 text-sm">
-            <div className="text-slate-300 font-medium">{mapping.description}</div>
+            <div className="text-ink-2 font-medium">{mapping.description}</div>
             
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <Volume2 size={14} className="text-blue-400" />
-                <span className="text-slate-300">
+                <Volume2 size={14} className="text-muted" />
+                <span className="text-ink-2">
                   Trigger at {mapping.threshold}%
                   {mapping.isStereo && " (Stereo)"}
                 </span>
               </div>
-              <div className="text-xs font-mono text-slate-600 bg-slate-900/50 p-2 rounded">
+              <div className="text-xs font-mono text-muted bg-paper-3 p-2 rounded">
                 {mapping.command}
               </div>
               {faderState?.lastTriggered && (
-                <div className="text-xs text-green-400">
+                <div className="text-xs text-ok">
                   Last triggered: {new Date(faderState.lastTriggered).toLocaleTimeString()}
                 </div>
               )}
@@ -137,18 +137,18 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
           </div>
         ) : (
           <div className="space-y-3 text-sm">
-            <div className="flex items-center justify-center p-4 border-2 border-dashed border-slate-600 rounded-lg bg-slate-800/30">
+            <div className="flex items-center justify-center p-4 border-2 border-dashed border-rule rounded-lg bg-paper-2">
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => onConfigureClick?.(channel)}
-                className="flex items-center gap-2 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+                className="flex items-center gap-2 text-muted hover:text-ink hover:bg-raise transition-colors"
               >
                 <Plus size={16} />
                 Configure Fader
               </Button>
             </div>
-            <div className="text-xs text-slate-500 text-center">
+            <div className="text-xs text-muted text-center">
               Click to map this fader to a radio command
             </div>
           </div>
