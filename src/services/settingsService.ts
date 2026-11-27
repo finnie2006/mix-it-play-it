@@ -13,13 +13,32 @@ export interface FaderMapping {
   listenToMute?: boolean; // NEW: listen to mute/unmute events
 }
 
+export type RadioSoftwareType = 'mairlist' | 'radiodj' | 'http';
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
 export interface RadioSoftwareConfig {
-  type: 'mairlist' | 'radiodj';
+  type: RadioSoftwareType;
   host: string;
   port: number;
   username?: string;
   password?: string;
   enabled: boolean;
+  // Custom HTTP only. `{command}` is replaced by the fader mapping's command;
+  // a command that is a full http(s) URL is requested as-is.
+  urlTemplate?: string;
+  httpMethod?: HttpMethod;
+  bodyTemplate?: string;
+  contentType?: string;
+  headers?: string; // one "Name: value" per line
+}
+
+/** Pushes app state into Bitfocus Companion custom variables (Companion 3+ HTTP API). */
+export interface CompanionConfig {
+  enabled: boolean;
+  host: string;
+  port: number;
+  prefix: string;
 }
 
 export interface SpeakerMuteConfig {
@@ -56,6 +75,7 @@ export interface AppSettings {
   channelNames: ChannelNameMap; // NEW: store channel names from mixer
   busMeter?: BusMeterConfig; // Bus meter configuration
   mainLR?: MainLRConfig; // Main LR label configuration
+  companion?: CompanionConfig;
   lastUpdated: string;
 }
 
@@ -88,6 +108,12 @@ const DEFAULT_SETTINGS: AppSettings = {
   mainLR: {
     label: 'PGM'
   },
+  companion: {
+    enabled: false,
+    host: '127.0.0.1',
+    port: 8000,
+    prefix: 'xair_'
+  },
   lastUpdated: new Date().toISOString()
 };
 
@@ -99,12 +125,13 @@ export class SettingsService {
       const stored = localStorage.getItem(SETTINGS_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        return { ...DEFAULT_SETTINGS, ...parsed };
+        return { ...structuredClone(DEFAULT_SETTINGS), ...parsed };
       }
     } catch (error) {
       console.error('Failed to load settings:', error);
     }
-    return DEFAULT_SETTINGS;
+    // A copy: callers mutate the result before saving it
+    return structuredClone(DEFAULT_SETTINGS);
   }
 
   static saveSettings(settings: AppSettings): void {
@@ -169,6 +196,12 @@ export class SettingsService {
   static updateMainLR(config: MainLRConfig): void {
     const settings = this.loadSettings();
     settings.mainLR = config;
+    this.saveSettings(settings);
+  }
+
+  static updateCompanion(config: CompanionConfig): void {
+    const settings = this.loadSettings();
+    settings.companion = config;
     this.saveSettings(settings);
   }
 

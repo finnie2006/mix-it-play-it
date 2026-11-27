@@ -5,7 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { RadioSoftwareConfig as RadioConfig, SettingsService } from '@/services/settingsService';
+import { Textarea } from '@/components/ui/textarea';
+import { HttpMethod, RadioSoftwareConfig as RadioConfig, RadioSoftwareType, SettingsService } from '@/services/settingsService';
+import { bridgeClient } from '@/services/bridgeClient';
 import { Radio, Settings, Wifi, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -18,6 +20,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
     SettingsService.loadSettings().radioSoftware
   );
   const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [testCommand, setTestCommand] = useState('');
   const { toast } = useToast();
 
   const handleSave = () => {
@@ -30,11 +33,43 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
 
     toast({
       title: "Settings Saved",
-      description: `Radio software configuration for ${config.type} has been saved successfully.`,
+      description: `Radio software configuration for ${softwareLabel} has been saved successfully.`,
     });
   };
 
+  const softwareLabel = config.type === 'radiodj' ? 'RadioDJ' : config.type === 'http' ? 'Custom HTTP' : 'mAirList';
+
+  // Browsers block most cross-origin requests, so custom HTTP is tested through the bridge
+  // (which also sends the real commands). This fires the test command for real.
+  const testHttp = async () => {
+    setIsTestingConnection(true);
+    try {
+      const reply = await bridgeClient.request(
+        { type: 'radio_test', config, command: testCommand },
+        message => message.type === 'radio_test_result',
+        8000,
+      );
+      if (reply.success) {
+        toast({
+          title: "Request Gelukt! ✅",
+          description: `HTTP ${reply.statusCode}${reply.response ? `: ${String(reply.response).slice(0, 120)}` : ''}`,
+        });
+      } else {
+        throw new Error(reply.error || `HTTP ${reply.statusCode}`);
+      }
+    } catch (error: unknown) {
+      toast({
+        title: "Request Mislukt ❌",
+        description: error instanceof Error ? error.message : String(error),
+        variant: "destructive",
+      });
+    } finally {
+      setIsTestingConnection(false);
+    }
+  };
+
   const testConnection = async () => {
+    if (config.type === 'http') return testHttp();
     setIsTestingConnection(true);
     
     try {
@@ -59,7 +94,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
         await response.text();
         toast({
           title: "Verbinding Gelukt! ✅",
-          description: `Succesvol verbonden met ${config.type === 'radiodj' ? 'RadioDJ' : 'mAirList'} op ${config.host}:${config.port}`,
+          description: `Succesvol verbonden met ${softwareLabel} op ${config.host}:${config.port}`,
         });
       } else {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -134,7 +169,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
               <Label className="text-ink">Software Type</Label>
               <Select
                 value={config.type}
-                onValueChange={(value: 'mairlist' | 'radiodj') => handleConfigChange('type', value)}
+                onValueChange={(value: RadioSoftwareType) => handleConfigChange('type', value)}
               >
                 <SelectTrigger className="bg-raise border-rule text-ink">
                   <SelectValue />
@@ -142,10 +177,96 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 <SelectContent className="bg-raise border-rule">
                   <SelectItem value="mairlist" className="text-ink hover:bg-raise-2">mAirList</SelectItem>
                   <SelectItem value="radiodj" className="text-ink hover:bg-raise-2">RadioDJ</SelectItem>
+                  <SelectItem value="http" className="text-ink hover:bg-raise-2">Custom HTTP (webhook)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
+            {config.type === 'http' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-[8rem_1fr] gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-ink">Method</Label>
+                    <Select
+                      value={config.httpMethod || 'GET'}
+                      onValueChange={(value: HttpMethod) => handleConfigChange('httpMethod', value)}
+                    >
+                      <SelectTrigger className="bg-raise border-rule text-ink">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-raise border-rule">
+                        {(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as HttpMethod[]).map(method => (
+                          <SelectItem key={method} value={method} className="text-ink hover:bg-raise-2">{method}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-ink">URL template</Label>
+                    <Input
+                      value={config.urlTemplate || ''}
+                      onChange={(e) => handleConfigChange('urlTemplate', e.target.value)}
+                      placeholder="http://192.168.1.20:8000/api/{command}"
+                      className="bg-raise border-rule text-ink font-mono"
+                    />
+                  </div>
+                </div>
+                <p className="text-xs text-muted">
+                  <code>{'{command}'}</code> wordt vervangen door het commando van de fader mapping.
+                  Een commando dat zelf een volledige URL is (<code>http://…</code>) wordt direct aangeroepen.
+                </p>
+
+                {(config.httpMethod || 'GET') !== 'GET' && (
+                  <div className="grid grid-cols-[1fr_12rem] gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-ink">Body template (optional)</Label>
+                      <Textarea
+                        value={config.bodyTemplate || ''}
+                        onChange={(e) => handleConfigChange('bodyTemplate', e.target.value)}
+                        placeholder={'{"action": "{command}"}'}
+                        rows={3}
+                        className="bg-raise border-rule text-ink font-mono"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-ink">Content-Type</Label>
+                      <Input
+                        value={config.contentType || ''}
+                        onChange={(e) => handleConfigChange('contentType', e.target.value)}
+                        placeholder="application/json"
+                        className="bg-raise border-rule text-ink font-mono"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <Label className="text-ink">Headers (optional, one per line)</Label>
+                  <Textarea
+                    value={config.headers || ''}
+                    onChange={(e) => handleConfigChange('headers', e.target.value)}
+                    placeholder={'Authorization: Bearer <token>'}
+                    rows={2}
+                    className="bg-raise border-rule text-ink font-mono"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-ink">Test command</Label>
+                  <Input
+                    value={testCommand}
+                    onChange={(e) => setTestCommand(e.target.value)}
+                    placeholder="bijv. PLAYER 1-1 START"
+                    className="bg-raise border-rule text-ink font-mono"
+                  />
+                  <p className="text-xs text-muted">
+                    De test stuurt dit commando echt via de bridge, dus kies iets onschuldigs.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {config.type !== 'http' && (
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-ink">Host</Label>
@@ -167,6 +288,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 />
               </div>
             </div>
+            )}
 
             {config.type === 'radiodj' && (
               <div className="space-y-2">
@@ -211,7 +333,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
             <div className="flex gap-2">
               <Button 
                 onClick={testConnection} 
-                disabled={isTestingConnection || !config.host || !config.port}
+                disabled={isTestingConnection || (config.type === 'http' ? !config.urlTemplate && !/^https?:\/\//i.test(testCommand) : !config.host || !config.port)}
                 variant="outline"
                 className="flex-1 bg-raise border-rule text-ink hover:bg-raise-2"
               >
@@ -223,7 +345,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 ) : (
                   <>
                     <Wifi size={16} className="mr-2" />
-                    Test Connection
+                    {config.type === 'http' ? 'Send Test Request' : 'Test Connection'}
                   </>
                 )}
               </Button>

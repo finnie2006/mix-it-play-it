@@ -52,6 +52,20 @@ describe('validateWizard', () => {
 });
 
 describe('applyWizard', () => {
+  it('keeps the Custom HTTP settings when the wizard runs with Custom HTTP', () => {
+    const http = { type: 'http' as const, host: '', port: 0, enabled: true, urlTemplate: 'http://ha/{command}', httpMethod: 'POST' as const, headers: 'X-Key: 1' };
+    SettingsService.updateRadioSoftware(http);
+    const state = loadInitialWizardState();
+    expect(state.software).toBe('http');
+    applyWizard({ ...state, players: baseState().players });
+    expect(SettingsService.loadSettings().radioSoftware).toEqual(http);
+  });
+
+  it('refuses Custom HTTP before a URL template is set', () => {
+    expect(validateWizard({ ...baseState(), software: 'http' })).toContain(
+      'Custom HTTP has no URL template yet. Set it up in the Radio Software tab first.');
+  });
+
   it('keeps mappings on other channels in merge mode', () => {
     SettingsService.updateFaderMappings([handMadeMapping]);
     applyWizard(baseState());

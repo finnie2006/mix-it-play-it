@@ -66,6 +66,7 @@ const MAX_PLAYERS = 8;
 const SOFTWARE_OPTIONS: { value: WizardSoftware; label: string; hint: string }[] = [
   { value: 'mairlist', label: 'mAirList', hint: 'Players start/stop via the mAirList remote API' },
   { value: 'radiodj', label: 'RadioDJ', hint: 'Commands via the RadioDJ REST plugin' },
+  { value: 'http', label: 'Custom HTTP', hint: 'Webhook set up in the Radio Software tab' },
   { value: 'none', label: 'None / other', hint: 'Only mic & monitoring setup, no player commands' },
 ];
 
@@ -143,7 +144,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
   const setSoftware = (software: WizardSoftware) => {
     setState(prev => {
-      const port = software === 'none' ? prev.port : DEFAULT_PORTS[software];
+      const port = software === 'none' || software === 'http' ? prev.port : DEFAULT_PORTS[software];
       // Refresh commands that still hold the previous software's defaults; keep custom ones.
       const players = prev.players.map((p, i) => {
         const oldDefaults = defaultPlayerCommands(prev.software, i + 1);
@@ -301,7 +302,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
             {step === 1 && (
               <div className="space-y-4">
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {SOFTWARE_OPTIONS.map(opt => (
                     <button
                       key={opt.value}
@@ -319,7 +320,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                     </button>
                   ))}
                 </div>
-                {state.software !== 'none' && (
+                {state.software === 'http' && (
+                  <p className="text-sm text-ink-2">
+                    The URL, method and headers come from Settings → Radio Software. The player commands below fill in <code>{'{command}'}</code>.
+                  </p>
+                )}
+                {(state.software === 'mairlist' || state.software === 'radiodj') && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label htmlFor="wiz-host" className="text-ink">Host</Label>
@@ -464,7 +470,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                     <div className="text-muted">Software</div>
                     <div className="text-ink">
                       {SOFTWARE_OPTIONS.find(o => o.value === state.software)?.label}
-                      {state.software !== 'none' && ` @ ${state.host}:${state.port}`}
+                      {(state.software === 'mairlist' || state.software === 'radiodj') && ` @ ${state.host}:${state.port}`}
                     </div>
                   </div>
                   <div className="rounded-md bg-raise p-3">

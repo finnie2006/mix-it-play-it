@@ -7,6 +7,7 @@ const path = require('path');
 // Add HTTP client for radio software requests
 const https = require('https');
 const { URL } = require('url');
+const integrations = require('./integrations');
 
 // Settings file path
 const SETTINGS_FILE = path.join(__dirname, '..', 'bridge-settings.json');
@@ -97,6 +98,33 @@ let lastDynamicsData = {
 
 // Store firmware version
 let firmwareVersion = null;
+
+// State the app reports (fader/mute logic runs in the app), used by the HTTP API and Companion
+let appState = { onAir: false, speakerMuted: false, silenceAlarm: false };
+const companion = new integrations.CompanionPusher();
+
+function currentStatus() {
+    const scene = currentSceneId !== null ? sceneList[currentSceneId] : null;
+    return {
+        mixerConnected,
+        mixerIP: MIXER_IP,
+        onAir: !!appState.onAir,
+        speakerMuted: !!appState.speakerMuted,
+        silenceAlarm: !!appState.silenceAlarm,
+        sceneNumber: currentSceneId !== null ? currentSceneId + 1 : null,
+        sceneName: scene ? scene.name || '' : '',
+        radioSoftware: radioConfig ? radioConfig.type : null
+    };
+}
+
+function pushCompanionState() {
+    companion.push(currentStatus()).then(results => {
+        const failed = results.filter(r => !r.ok);
+        if (failed.length > 0) {
+            console.warn(`🎛️ Companion: could not set ${failed.map(f => f.name).join(', ')} (${failed[0].error}). Create these custom variables in Companion.`);
+        }
+    });
+}
 
 // Scene state
 let sceneList = []; // Will be populated when mixer connects
@@ -518,7 +546,7 @@ function isValidSceneId(id) {
 function loadScene(sceneId) {
     if (!oscPort || !oscPort.socket) {
         console.error('🎬 Cannot load scene - OSC port not ready');
-        return;
+        return false;
     }
 
     console.log(`🎬 Loading scene ${sceneId}`);
@@ -530,6 +558,7 @@ function loadScene(sceneId) {
     });
 
     currentSceneId = sceneId;
+    pushCompanionState();
 
     // Broadcast to all clients
     const message = JSON.stringify({
@@ -547,6 +576,7 @@ function loadScene(sceneId) {
             }
         }
     });
+    return true;
 }
 
 function saveScene(sceneId, name) {
@@ -666,6 +696,7 @@ function requestSceneList() {
 }
 
 function broadcastSceneList() {
+    pushCompanionState();
     const message = JSON.stringify({
         type: 'scene_list',
         scenes: sceneList,
@@ -887,6 +918,11 @@ async function swapChannels(channel1Index, channel2Index) {
 
 // Function to send HTTP request to radio software
 async function sendRadioCommand(command, config) {
+    if (config.type === 'http') {
+        const request = integrations.buildHttpCommandRequest(command, config);
+        console.log(`📻 Sending HTTP command: ${request.method} ${request.url}`);
+        return integrations.sendHttpRequest(request);
+    }
     return new Promise((resolve, reject) => {
         let url, options, postData = null;
 
@@ -1029,10 +1065,47 @@ function verifyClient({ origin, req }) {
     return false;
 }
 
+/** Same rules as WebSocket connections: no foreign web origins; remote callers need the token. */
+function isApiRequestAuthorized(req, url) {
+    const origin = req.headers.origin;
+    if (!isAllowedOrigin(origin)) {
+        console.warn(`🛡️ Rejected API request from web origin ${origin}`);
+        return false;
+    }
+    if (LOOPBACK_ADDRESSES.has(req.socket.remoteAddress)) return true;
+    const header = req.headers['x-bridge-token'];
+    if (tokenMatches(typeof header === 'string' ? header : url.searchParams.get('token'))) return true;
+    console.warn(`🛡️ Rejected API request from ${req.socket.remoteAddress}: ${BRIDGE_TOKEN ? 'invalid token' : 'no BRIDGE_TOKEN configured'}`);
+    return false;
+}
+
+// HTTP API (Companion / Stream Deck, scripts) shares the port with the WebSocket server
+const httpServer = http.createServer(async (req, res) => {
+    const handled = await integrations.handleApiRequest(req, res, {
+        isAuthorized: isApiRequestAuthorized,
+        getStatus: currentStatus,
+        getScenes: () => sceneList.filter(scene => scene.name).map(scene => ({ number: scene.id + 1, name: scene.name })),
+        loadScene: index => loadScene(index) === true,
+        runCommand: async command => {
+            if (!radioConfig) return { success: false, error: 'No radio software configured' };
+            try {
+                return await sendRadioCommand(command, radioConfig);
+            } catch (error) {
+                return { success: false, error: error.error || error.message || 'Unknown error' };
+            }
+        }
+    });
+    if (!handled) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('X-Air bridge. HTTP API lives under /api/.');
+    }
+});
+httpServer.on('error', error => console.error('❌ Bridge HTTP server error:', error.message));
+httpServer.listen(BRIDGE_PORT, BRIDGE_HOST);
+
 // Create WebSocket server
 const wss = new WebSocket.Server({
-    host: BRIDGE_HOST,
-    port: BRIDGE_PORT,
+    server: httpServer,
     perMessageDeflate: false,
     maxPayload: 1024 * 1024,
     verifyClient
@@ -1091,6 +1164,7 @@ function updateMixerIP(newIP) {
 
 // Broadcast status to all clients
 function broadcastMixerStatus(connected, message = '') {
+    pushCompanionState();
     const statusMessage = JSON.stringify({
         type: 'mixer_status',
         connected: connected,
@@ -1452,6 +1526,7 @@ function setupOSCHandlers() {
             if (oscMessage.args && oscMessage.args.length > 0) {
                 // Mixer sends 1-64, convert to 0-63 for internal use
                 currentSceneId = oscMessage.args[0].value - 1;
+                pushCompanionState();
                 
                 // Broadcast current scene to clients
                 const message = JSON.stringify({
@@ -1612,6 +1687,24 @@ wss.on('connection', (ws) => {
           success: true,
           timestamp: Date.now()
         }));
+      } else if (message.type === 'radio_test' && message.config && message.command) {
+        // Try a command with an unsaved config (the settings screen's test button)
+        try {
+          const result = await sendRadioCommand(String(message.command), message.config);
+          ws.send(JSON.stringify({ type: 'radio_test_result', success: true, statusCode: result.statusCode, response: String(result.response || '').slice(0, 500) }));
+        } catch (error) {
+          ws.send(JSON.stringify({ type: 'radio_test_result', success: false, statusCode: error.statusCode, error: error.error || error.message || 'Unknown error' }));
+        }
+      } else if (message.type === 'app_state' && message.state && typeof message.state === 'object') {
+        // The app runs the fader/mute logic and reports the result for the API and Companion
+        for (const key of ['onAir', 'speakerMuted', 'silenceAlarm']) {
+          if (typeof message.state[key] === 'boolean') appState[key] = message.state[key];
+        }
+        pushCompanionState();
+      } else if (message.type === 'companion_config') {
+        companion.configure(message.config);
+        console.log(`🎛️ Companion ${message.config && message.config.enabled ? `push to ${message.config.host}:${message.config.port}` : 'disabled'}`);
+        pushCompanionState();
       } else if (message.type === 'radio_command' && message.command) {
         // Execute radio software command
         if (!radioConfig) {

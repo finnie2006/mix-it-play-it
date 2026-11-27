@@ -104,6 +104,7 @@
       "dist/**/*",
       "electron/**/*",
       "bridge-server/**/*",
+      "assets/icon.png",
       "package.json"
     ],
     "extraResources": [
@@ -145,11 +146,11 @@
       "artifactName": "${productName}-${version}-setup.exe"
     },
     "mac": {
-      "icon": "assets/logo.png",
+      "icon": "assets/icon.png",
       "target": "dmg"
     },
     "linux": {
-      "icon": "assets/logo.png",
+      "icon": "assets/icon.png",
       "target": "AppImage",
       "category": "AudioVideo",
       "syncDesktopName": true

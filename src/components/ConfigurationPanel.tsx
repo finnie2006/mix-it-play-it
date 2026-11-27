@@ -10,7 +10,8 @@ import { SceneManager } from '@/components/SceneManager';
 import { ChannelNamingConfig } from '@/components/ChannelNamingConfig';
 import { ChannelProcessingConfig } from '@/components/ChannelProcessingConfig';
 import { MonitorConfig } from '@/components/MonitorConfig';
-import { Settings, Radio, Volume2, VolumeX, Film, Tag, Sliders, Headphones } from 'lucide-react';
+import { CompanionConfig } from '@/components/CompanionConfig';
+import { Settings, Radio, Volume2, VolumeX, Film, Tag, Sliders, Headphones, Gamepad2 } from 'lucide-react';
 
 interface ConfigurationPanelProps {
   mixerModel: 'X-Air 16' | 'X-Air 18';
@@ -161,7 +162,7 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
       </div>
 
       <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-7 bg-paper-2 border-rule">
+        <TabsList className="grid w-full grid-cols-8 bg-paper-2 border-rule">
           <TabsTrigger value="radio" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Radio size={16} />
             Radio Software
@@ -190,7 +191,15 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
             <Film size={16} />
             Scenes
           </TabsTrigger>
+          <TabsTrigger value="companion" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
+            <Gamepad2 size={16} />
+            Companion
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="companion" className="mt-6">
+          <CompanionConfig />
+        </TabsContent>
 
         <TabsContent value="radio" className="mt-6">
           <RadioSoftwareConfig onSettingsUpdate={onSettingsUpdate} />

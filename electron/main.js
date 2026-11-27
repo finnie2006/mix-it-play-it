@@ -22,6 +22,8 @@ function createWindow() {
     height: 800,
     minWidth: 800,
     minHeight: 600,
+    // Window/taskbar icon on Linux and Windows (macOS takes it from the app bundle)
+    icon: join(__dirname, '../assets/icon.png'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

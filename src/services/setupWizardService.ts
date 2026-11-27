@@ -2,7 +2,8 @@ import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsServ
 import { channelNamingService, type ChannelName } from './channelNamingService';
 import { bridgeClient } from './bridgeClient';
 
-export type WizardSoftware = 'mairlist' | 'radiodj' | 'none';
+// 'http' keeps the Custom HTTP settings from the Radio Software tab (the wizard does not edit them)
+export type WizardSoftware = 'mairlist' | 'radiodj' | 'http' | 'none';
 export type MappingMode = 'merge' | 'replace';
 
 export interface WizardMic {
@@ -52,7 +53,7 @@ const BACKUP_KEY = 'setup-wizard-backup';
 const DONE_KEY = 'setup-wizard-done';
 const BACKED_UP_KEYS = [SETTINGS_KEY, CHANNEL_NAMES_KEY, ADVANCED_KEY];
 
-export const DEFAULT_PORTS: Record<Exclude<WizardSoftware, 'none'>, number> = {
+export const DEFAULT_PORTS: Record<Exclude<WizardSoftware, 'none' | 'http'>, number> = {
   mairlist: 9300,
   radiodj: 8090,
 };
@@ -101,7 +102,7 @@ export const loadInitialWizardState = (): WizardState => {
   return {
     software,
     host: settings.radioSoftware.host || 'localhost',
-    port: settings.radioSoftware.port || DEFAULT_PORTS[settings.radioSoftware.type],
+    port: settings.radioSoftware.port || (settings.radioSoftware.type === 'http' ? 0 : DEFAULT_PORTS[settings.radioSoftware.type]),
     username: settings.radioSoftware.username ?? '',
     password: settings.radioSoftware.password ?? '',
     mics,
@@ -138,9 +139,14 @@ export const validateWizard = (state: WizardState): string[] => {
   state.mics.forEach((mic, i) => claim(mic.channel, mic.name || `Mic ${i + 1}`));
   state.players.forEach((p, i) => channelsOf(p.channel, p.isStereo).forEach(ch => claim(ch, p.name || `Player ${i + 1}`)));
 
-  if (state.software !== 'none') {
+  if (state.software === 'http' && !SettingsService.loadSettings().radioSoftware.urlTemplate?.trim()) {
+    errors.push('Custom HTTP has no URL template yet. Set it up in the Radio Software tab first.');
+  }
+  if (state.software === 'mairlist' || state.software === 'radiodj') {
     if (!state.host.trim()) errors.push('Radio software host is empty.');
     if (!Number.isInteger(state.port) || state.port < 1 || state.port > 65535) errors.push('Radio software port is invalid.');
+  }
+  if (state.software !== 'none') {
     state.players.forEach((p, i) => {
       if (!p.startCommand.trim()) errors.push(`${p.name || `Player ${i + 1}`}: start command is empty.`);
     });
@@ -224,6 +230,8 @@ export const applyWizard = (state: WizardState) => {
 
   settings.radioSoftware = state.software === 'none'
     ? { ...settings.radioSoftware, enabled: false }
+    : state.software === 'http'
+    ? { ...settings.radioSoftware, type: 'http', enabled: true }
     : {
         type: state.software,
         host: state.host.trim(),

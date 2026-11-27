@@ -1,6 +1,7 @@
 import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsService';
 import { RadioSoftwareConfig } from './settingsService';
 import { BridgeClient, bridgeClient } from './bridgeClient';
+import { IntegrationStateService, integrationStateService } from './integrationStateService';
 
 export interface FaderState {
   channel: number;
@@ -19,7 +20,10 @@ export class FaderMappingService {
   private isSpeakerMuted: boolean = false;
   private statusUpdateCallback?: (channel: number, isActive: boolean, commandExecuted: boolean) => void;
 
-  constructor(private readonly bridge: BridgeClient = bridgeClient) {
+  constructor(
+    private readonly bridge: BridgeClient = bridgeClient,
+    private readonly integrationState: IntegrationStateService = integrationStateService,
+  ) {
     this.loadSettings();
     this.bridge.subscribe(message => {
       if (message.type === 'radio_command_result') {
@@ -54,6 +58,10 @@ export class FaderMappingService {
 
     // Send updated config to bridge if connected
     this.sendRadioConfigToBridge();
+    this.integrationState.sendCompanionConfig(settings.companion);
+    if (!this.speakerMuteConfig) {
+      this.integrationState.update({ onAir: false, speakerMuted: false });
+    }
   }
 
   public reloadSettings() {
@@ -204,6 +212,7 @@ export class FaderMappingService {
       // Only trigger if channel is above threshold AND not muted
       return state && state.value >= this.speakerMuteConfig!.threshold && !state.muted;
     });
+    this.integrationState.update({ onAir: shouldMute });
 
     // Only send command if mute state has changed. The state is only updated when the
     // command actually went out, so a dropped command is retried on the next fader update.
@@ -215,6 +224,7 @@ export class FaderMappingService {
       }
       if (this.sendSpeakerMuteCommand(shouldMute)) {
         this.isSpeakerMuted = shouldMute;
+        this.integrationState.update({ speakerMuted: shouldMute });
       }
     }
   }
