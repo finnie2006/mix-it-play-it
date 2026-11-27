@@ -68,8 +68,8 @@ export const CompanionConfig: React.FC = () => {
           </ul>
           <p className="text-xs text-muted">
             <code>/api/radio/command</code> stuurt het commando naar de playout-software uit het tabblad Radio Software.
-            Draait Companion op een andere computer? Start de bridge dan met <code>BRIDGE_HOST=0.0.0.0</code> en <code>BRIDGE_TOKEN</code>,
-            en stuur de header <code>X-Bridge-Token</code> mee.
+            Draait Companion op een andere computer? Zet dan <strong>Advanced → Network Access</strong> aan, gebruik het IP-adres
+            van deze computer in plaats van 127.0.0.1, en stuur het token mee in de header <code>X-Bridge-Token</code>.
           </p>
         </section>
 

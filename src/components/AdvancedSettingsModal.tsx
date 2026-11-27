@@ -13,6 +13,8 @@ import { useToast } from '@/hooks/use-toast';
 import { getTimeSettings, saveTimeSettings, TimeSettings } from '@/lib/utils';
 import { silenceDetectionService, SilenceDetectionConfig } from '@/services/silenceDetectionService';
 import { colorSchemeService } from '@/services/colorSchemeService';
+import { bridgeAccessService, validateBridgeAccess } from '@/services/bridgeAccessService';
+import { BridgeNetworkAccess } from '@/components/BridgeNetworkAccess';
 
 interface AdvancedSettingsModalProps {
   onPasswordProtectionChange?: (enabled: boolean, password: string) => void;
@@ -56,6 +58,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const [autoConnectEnabled, setAutoConnectEnabled] = useState(stored.autoConnectEnabled ?? false);
   const [autoConnectIP, setAutoConnectIP] = useState(stored.autoConnectIP || '192.168.1.10');
   const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
+  const [bridgeAccess, setBridgeAccess] = useState(() => bridgeAccessService.load());
 
   // Silence detection settings
   const [silenceDetectionEnabled, setSilenceDetectionEnabled] = useState(initialSilenceConfig.enabled);
@@ -77,6 +80,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     setPassword('');
     setConfirmPassword('');
     setHasExistingPassword(hasStoredPassword());
+    setBridgeAccess(bridgeAccessService.load());
     if (checkPasswordRequired()) {
       setIsUnlocked(false);
     } else {
@@ -147,6 +151,16 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       }
     }
 
+    const bridgeAccessError = validateBridgeAccess(bridgeAccess);
+    if (bridgeAccessError) {
+      toast({
+        title: "Invalid Access Token",
+        description: bridgeAccessError,
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Save the lock (hashed), then merge the other settings so no other keys are lost
     try {
       await setPasswordProtection(passwordProtectionEnabled, passwordProtectionEnabled && changingPassword ? password : undefined);
@@ -184,6 +198,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
     
     // Apply color scheme
     colorSchemeService.setScheme(selectedColorScheme);
+
+    // Open or close the bridge to other computers (applied immediately)
+    bridgeAccessService.save(bridgeAccess);
 
     // Notify parent components
     if (onPasswordProtectionChange) {
@@ -464,6 +481,9 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Network Access Section */}
+            <BridgeNetworkAccess value={bridgeAccess} onChange={setBridgeAccess} />
 
             {/* Password Protection Section */}
             <div className="space-y-4">

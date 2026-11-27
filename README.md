@@ -143,9 +143,12 @@ npm run check          # lint, typecheck, tests and production build
 
 ### Bridge server
 
-The OSC bridge runs inside the app and listens on `127.0.0.1:8080` only. To reach it from
-another computer (a second studio PC, or Companion on another machine), set `BRIDGE_HOST` and
-`BRIDGE_TOKEN`. See [bridge-server/README.md](bridge-server/README.md).
+The OSC bridge runs inside the app and by default only accepts connections from this computer
+(`127.0.0.1:8080`). To let other computers in (a second studio PC, or Companion on another
+machine), turn on **Advanced → Network Access**. The app generates an access token that the other
+computers must send. The change takes effect immediately, and turning it off or changing the
+token disconnects remote clients at once. For headless use, `BRIDGE_HOST` / `BRIDGE_TOKEN` still
+work and take precedence over the app setting. See [bridge-server/README.md](bridge-server/README.md).
 
 ## 🏗️ Building from Source
 

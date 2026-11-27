@@ -65,7 +65,7 @@ The bridge accepts WebSocket connections and converts messages between WebSocket
 ## HTTP API (Companion / Stream Deck)
 
 The bridge also answers plain HTTP on the same port, under `/api/`. Same access rules as the
-WebSocket: callers on this computer are allowed, other computers need `BRIDGE_TOKEN`
+WebSocket: callers on this computer are allowed, other computers need the access token
 (header `X-Bridge-Token` or `?token=`), and requests from foreign web origins are refused.
 Actions are POST-only.
 
@@ -87,3 +87,13 @@ custom variables (create them in Companion first): `xair_onair`, `xair_speakers_
 With radio software type **Custom HTTP**, each fader command becomes an HTTP request:
 `{command}` in the URL template is replaced (URL-encoded), `{command}` in the body template is
 replaced (JSON-escaped for JSON bodies), and a command that is a full `http(s)://` URL is called as-is.
+
+## Network access
+
+By default the bridge listens on `127.0.0.1` only. The app can open it to other computers at
+runtime (**Advanced → Network Access**): it then listens on `0.0.0.0` and requires the token
+(at least 16 characters). Only a connection from this computer can change this setting. When access
+is turned off or the token changes, remote connections are dropped immediately.
+
+If `BRIDGE_HOST`, `BRIDGE_TOKEN` or a `bridge` section in `bridge-settings.json` is set, that
+configuration is used and the app setting is ignored. The app shows this as "set by the environment".

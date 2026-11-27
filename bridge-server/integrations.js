@@ -268,7 +268,23 @@ function methodNotAllowed(res) {
     sendJson(res, 405, { ok: false, error: 'Method not allowed' });
 }
 
+// ---- Network access -------------------------------------------------------------
+
+const MIN_TOKEN_LENGTH = 16;
+
+/** Checks an access request from the app: remote access always needs a strong token. */
+function validateNetworkAccess(config) {
+    if (!config || typeof config !== 'object') return { error: 'Missing configuration' };
+    if (!config.allowRemote) return { allowRemote: false, token: '' };
+    const token = typeof config.token === 'string' ? config.token.trim() : '';
+    if (token.length < MIN_TOKEN_LENGTH) return { error: `Token must be at least ${MIN_TOKEN_LENGTH} characters` };
+    if (!/^[\x21-\x7e]+$/.test(token)) return { error: 'Token may only contain visible ASCII characters' };
+    return { allowRemote: true, token };
+}
+
 module.exports = {
+    MIN_TOKEN_LENGTH,
+    validateNetworkAccess,
     parseHeaderLines,
     buildHttpCommandRequest,
     sendHttpRequest,

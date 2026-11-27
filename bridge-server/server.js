@@ -7,6 +7,7 @@ const path = require('path');
 // Add HTTP client for radio software requests
 const https = require('https');
 const { URL } = require('url');
+const os = require('os');
 const integrations = require('./integrations');
 
 // Settings file path
@@ -64,8 +65,20 @@ const config = loadSettings();
 let MIXER_IP = config.mixer.ip;
 const MIXER_PORT = config.mixer.port;
 const BRIDGE_PORT = parseInt(process.env.BRIDGE_PORT) || 8080;
-const BRIDGE_HOST = config.bridge.host;
-const BRIDGE_TOKEN = config.bridge.token;
+// Network access can be changed at runtime from the app (Advanced Settings), unless the
+// environment or bridge-settings.json pins it: then those win and the app only sees the state.
+const NETWORK_ACCESS_PINNED = !!(process.env.BRIDGE_HOST || process.env.BRIDGE_TOKEN ||
+    loadSettingsFileBridge().host || loadSettingsFileBridge().token);
+let BRIDGE_HOST = config.bridge.host;
+let BRIDGE_TOKEN = config.bridge.token;
+
+function loadSettingsFileBridge() {
+    try {
+        return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')).bridge || {};
+    } catch {
+        return {};
+    }
+}
 const LOCAL_OSC_PORT = 10023;
 
 console.log(`🎛️ X-Air Bridge starting on ${BRIDGE_HOST}:${BRIDGE_PORT}...`);
@@ -1103,6 +1116,72 @@ const httpServer = http.createServer(async (req, res) => {
 httpServer.on('error', error => console.error('❌ Bridge HTTP server error:', error.message));
 httpServer.listen(BRIDGE_PORT, BRIDGE_HOST);
 
+const isRemoteHost = host => !LOOPBACK_ADDRESSES.has(host) && host !== 'localhost';
+
+function lanAddresses() {
+    return Object.values(os.networkInterfaces()).flat()
+        .filter(a => a && a.family === 'IPv4' && !a.internal)
+        .map(a => a.address);
+}
+
+function networkAccessStatus() {
+    return {
+        type: 'bridge_access_status',
+        allowRemote: isRemoteHost(BRIDGE_HOST),
+        hasToken: !!BRIDGE_TOKEN,
+        host: BRIDGE_HOST,
+        port: BRIDGE_PORT,
+        pinned: NETWORK_ACCESS_PINNED,
+        addresses: isRemoteHost(BRIDGE_HOST) ? lanAddresses() : [],
+        timestamp: Date.now()
+    };
+}
+
+/**
+ * Opens or closes the bridge to other computers without restarting it. Existing
+ * connections from other computers are dropped whenever access shrinks or the token
+ * changes, so an old token stops working immediately.
+ */
+function applyNetworkAccess(allowRemote, token) {
+    const nextHost = allowRemote ? '0.0.0.0' : '127.0.0.1';
+    const nextToken = allowRemote ? token : '';
+    const tokenChanged = nextToken !== BRIDGE_TOKEN;
+    const hostChanged = nextHost !== BRIDGE_HOST;
+    if (!tokenChanged && !hostChanged) return;
+
+    BRIDGE_TOKEN = nextToken;
+    if (hostChanged) {
+        BRIDGE_HOST = nextHost;
+        // close() stops accepting; open connections (this app's own) stay up
+        httpServer.close();
+        httpServer.listen(BRIDGE_PORT, BRIDGE_HOST);
+    }
+    let dropped = 0;
+    clients.forEach(client => {
+        if (!client.isLocal) {
+            client.terminate();
+            clients.delete(client);
+            dropped++;
+        }
+    });
+    console.log(`🛡️ Bridge network access: ${allowRemote ? `open on ${BRIDGE_HOST}:${BRIDGE_PORT} (token required)` : 'this computer only'}` +
+        (dropped ? `, dropped ${dropped} remote connection(s)` : ''));
+    broadcastToClients(networkAccessStatus());
+}
+
+function broadcastToClients(payload) {
+    const text = JSON.stringify(payload);
+    clients.forEach(client => {
+        if (client.readyState === WebSocket.OPEN) {
+            try {
+                client.send(text);
+            } catch (error) {
+                console.error('Error sending to client:', error);
+            }
+        }
+    });
+}
+
 // Create WebSocket server
 const wss = new WebSocket.Server({
     server: httpServer,
@@ -1111,7 +1190,7 @@ const wss = new WebSocket.Server({
     verifyClient
 });
 
-if (!LOOPBACK_ADDRESSES.has(BRIDGE_HOST) && BRIDGE_HOST !== 'localhost') {
+if (isRemoteHost(BRIDGE_HOST)) {
     console.warn(`⚠️ Bridge is listening on ${BRIDGE_HOST}: reachable from the network.` +
         (BRIDGE_TOKEN ? ' Remote clients must pass ?token=.' : ' No BRIDGE_TOKEN set, so remote clients will be rejected.'));
 }
@@ -1576,8 +1655,11 @@ if (MIXER_IP) {
 }
 
 // Handle WebSocket connections
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  // Only this computer may change security settings (network access)
+  ws.isLocal = LOOPBACK_ADDRESSES.has(req.socket.remoteAddress);
   clients.add(ws);
+  ws.send(JSON.stringify(networkAccessStatus()));
 
   // Send connection status
   ws.send(JSON.stringify({
@@ -1701,6 +1783,18 @@ wss.on('connection', (ws) => {
           if (typeof message.state[key] === 'boolean') appState[key] = message.state[key];
         }
         pushCompanionState();
+      } else if (message.type === 'bridge_access') {
+        const result = integrations.validateNetworkAccess(message.config);
+        if (!ws.isLocal) {
+          console.warn('🛡️ Ignored network access change from another computer');
+        } else if (NETWORK_ACCESS_PINNED) {
+          console.log('🛡️ Network access is set by BRIDGE_HOST/BRIDGE_TOKEN or bridge-settings.json; app setting ignored');
+        } else if (result.error) {
+          console.warn(`🛡️ Network access not changed: ${result.error}`);
+        } else {
+          applyNetworkAccess(result.allowRemote, result.token);
+        }
+        ws.send(JSON.stringify({ ...networkAccessStatus(), error: ws.isLocal ? result.error : 'Only this computer can change network access' }));
       } else if (message.type === 'companion_config') {
         companion.configure(message.config);
         console.log(`🎛️ Companion ${message.config && message.config.enabled ? `push to ${message.config.host}:${message.config.port}` : 'disabled'}`);
