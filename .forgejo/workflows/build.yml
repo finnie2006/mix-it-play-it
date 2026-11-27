@@ -5,7 +5,9 @@
 # Differences from the GitHub workflow:
 # - Artifacts are uploaded with Forgejo's fork of upload-artifact. The upstream
 #   actions/upload-artifact@v4 refuses to run on Forgejo ("not supported on GHES").
-# - Linux only: the runner provides ubuntu-latest, there is no windows-latest runner.
+# - Forgejo has no official Windows runner, so Windows is cross-built on the Linux runner:
+#   electron-builder makes the NSIS installer and portable exe natively on Linux and only
+#   needs Wine (64-bit) to stamp the exe resources (icon, version info).
 # - No GitHub release job (softprops/action-gh-release only works against github.com).
 
 name: Build X-Air radio App
@@ -55,4 +57,48 @@ jobs:
         with:
           name: linux-build
           path: dist-electron/*.AppImage
+          retention-days: 30
+
+  build-windows:
+    # Only after lint, typecheck, tests and audits passed in the Linux job
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      # A fresh 64-bit prefix; a 32-bit prefix cannot run the 64-bit tools electron-builder uses
+      WINEPREFIX: /tmp/wine64
+      WINEARCH: win64
+      WINEDEBUG: -all
+
+    steps:
+      - name: Install Wine
+        run: |
+          SUDO=$(command -v sudo || true)
+          $SUDO apt-get update
+          DEBIAN_FRONTEND=noninteractive $SUDO apt-get install -y --no-install-recommends wine wine64
+          wine --version
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install bridge server dependencies
+        working-directory: bridge-server
+        run: npm ci
+
+      - name: Build Windows installer and portable
+        run: npm run electron:build:win
+
+      - name: Upload artifacts
+        uses: https://data.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: windows-build
+          path: dist-electron/*.exe
           retention-days: 30

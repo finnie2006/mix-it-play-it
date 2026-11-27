@@ -1,6 +1,18 @@
 
 import React, { useState, useEffect } from 'react';
 import { formatTime, getTimeSettings, TimeSettings } from '@/lib/utils';
+import { formatDuration, secondsToNextHour } from '@/lib/broadcastStatus';
+
+/** Last stretch before the top of the hour that is marked on the face and in the countdown. */
+const FINAL_MINUTE = 60;
+
+/** SVG arc on the clock face from minute `fromMinute` to the top of the hour. */
+function hourEndArc(fromMinute: number, radius: number) {
+  const start = (fromMinute * 6 - 90) * (Math.PI / 180);
+  const x1 = 100 + Math.cos(start) * radius;
+  const y1 = 100 + Math.sin(start) * radius;
+  return `M ${x1} ${y1} A ${radius} ${radius} 0 0 1 100 ${100 - radius}`;
+}
 
 export const AnalogClock: React.FC = () => {
   const [time, setTime] = useState(new Date());
@@ -41,12 +53,25 @@ export const AnalogClock: React.FC = () => {
   const secondAngle = (time.getSeconds() * 6) - 90; // 6 degrees per second
   const minuteAngle = (time.getMinutes() * 6 + time.getSeconds() * 0.1) - 90; // 6 degrees per minute
   const hourAngle = ((time.getHours() % 12) * 30 + time.getMinutes() * 0.5) - 90; // 30 degrees per hour
+  const untilHour = secondsToNextHour(time);
+  const finalMinute = untilHour <= FINAL_MINUTE;
 
   return (
-    <div className="flex flex-col items-center space-y-4">
-      <div className="relative w-64 h-64 bg-paper-3 rounded-full border-4 border-rule shadow-2xl">
+    <div className="flex w-full flex-col items-center space-y-4">
+      <div className="relative aspect-square w-full max-w-64 bg-paper-3 rounded-full border-4 border-rule shadow-2xl">
         {/* Clock face with hour markers */}
         <svg className="absolute inset-0 w-full h-full" viewBox="0 0 200 200">
+          {/* The last five minutes before the top of the hour (news, idents), brighter in the final minute */}
+          <path d={hourEndArc(55, 88)} fill="none" stroke="var(--color-warn)" strokeWidth="3" strokeLinecap="round" opacity="0.35" />
+          <path
+            d={hourEndArc(59, 88)}
+            fill="none"
+            stroke="var(--color-bad)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            opacity={finalMinute ? 1 : 0.5}
+          />
+
           {/* Hour markers */}
           {Array.from({ length: 12 }, (_, i) => {
             const angle = (i * 30) * (Math.PI / 180);
@@ -144,8 +169,14 @@ export const AnalogClock: React.FC = () => {
         <div className="text-sm text-muted mt-1">
           {formatDate(time)}
         </div>
-        <div className="text-xs text-muted mt-1">
-          System Time
+        <div
+          className={`mt-2 inline-flex items-center gap-2 rounded px-2 py-1 text-sm font-mono tabular-nums ${
+            finalMinute ? 'bg-bad text-on-fill' : untilHour <= 5 * 60 ? 'bg-warn-soft text-warn' : 'text-ink-2'
+          }`}
+          title="Time left until the top of the hour"
+        >
+          <span className="font-sans text-xs uppercase tracking-wide opacity-80">Top of hour</span>
+          {formatDuration(untilHour)}
         </div>
       </div>
     </div>

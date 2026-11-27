@@ -51,7 +51,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       );
       if (reply.success) {
         toast({
-          title: "Request Gelukt! ✅",
+          title: "Request Succeeded ✅",
           description: `HTTP ${reply.statusCode}${reply.response ? `: ${String(reply.response).slice(0, 120)}` : ''}`,
         });
       } else {
@@ -59,7 +59,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       }
     } catch (error: unknown) {
       toast({
-        title: "Request Mislukt ❌",
+        title: "Request Failed ❌",
         description: error instanceof Error ? error.message : String(error),
         variant: "destructive",
       });
@@ -93,31 +93,31 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       if (response.ok) {
         await response.text();
         toast({
-          title: "Verbinding Gelukt! ✅",
-          description: `Succesvol verbonden met ${softwareLabel} op ${config.host}:${config.port}`,
+          title: "Connection Succeeded ✅",
+          description: `Connected to ${softwareLabel} at ${config.host}:${config.port}`,
         });
       } else {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
     } catch (error: unknown) {
-      let errorMessage = "Onbekende fout";
+      let errorMessage = "Unknown error";
       
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
-          errorMessage = "Verbinding time-out (5 seconden)";
+          errorMessage = "Connection timed out (5 seconds)";
         } else if (error.message.includes('NetworkError') || error.message.includes('Failed to fetch')) {
-          errorMessage = "Kan de server niet bereiken. Controleer host en port.";
+          errorMessage = "Cannot reach the server. Check the host and port.";
         } else if (error.message.includes('401')) {
-          errorMessage = "Authenticatie gefaald. Controleer gebruikersnaam/wachtwoord.";
+          errorMessage = "Authentication failed. Check the username and password.";
         } else if (error.message.includes('404')) {
-          errorMessage = "Endpoint niet gevonden. Controleer de server configuratie.";
+          errorMessage = "Endpoint not found. Check the server configuration.";
         } else {
           errorMessage = error.message;
         }
       }
 
       toast({
-        title: "Verbinding Mislukt ❌",
+        title: "Connection Failed ❌",
         description: errorMessage,
         variant: "destructive",
       });
@@ -212,8 +212,8 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                   </div>
                 </div>
                 <p className="text-xs text-muted">
-                  <code>{'{command}'}</code> wordt vervangen door het commando van de fader mapping.
-                  Een commando dat zelf een volledige URL is (<code>http://…</code>) wordt direct aangeroepen.
+                  <code>{'{command}'}</code> is replaced by the fader mapping's command.
+                  A command that is itself a full URL (<code>http://…</code>) is called as-is.
                 </p>
 
                 {(config.httpMethod || 'GET') !== 'GET' && (
@@ -256,11 +256,11 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                   <Input
                     value={testCommand}
                     onChange={(e) => setTestCommand(e.target.value)}
-                    placeholder="bijv. PLAYER 1-1 START"
+                    placeholder="e.g. PLAYER 1-1 START"
                     className="bg-raise border-rule text-ink font-mono"
                   />
                   <p className="text-xs text-muted">
-                    De test stuurt dit commando echt via de bridge, dus kies iets onschuldigs.
+                    The test really sends this command through the bridge, so pick something harmless.
                   </p>
                 </div>
               </div>

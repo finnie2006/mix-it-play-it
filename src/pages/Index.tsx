@@ -127,7 +127,8 @@ const Index = () => {
       {/* Silence Alarm - Global overlay */}
       <SilenceAlarm />
       
-      <div className="container mx-auto p-6">
+      {/* The broadcasting dashboard needs room for five meter columns; other tabs keep the reading width */}
+      <div className={`container mx-auto p-6 ${currentTab === 'meters' ? 'max-w-[120rem]!' : ''}`}>
         <div className="mb-8 app-header-window p-px md:p-0">
           {/* Classic Window Titlebar (Only visible in WinClassic via CSS) */}
           <div className="classic-titlebar hidden">
