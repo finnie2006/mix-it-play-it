@@ -109,6 +109,10 @@
       {
         "from": "bridge-server",
         "to": "bridge-server"
+      },
+      {
+        "from": "bridge-server/node_modules",
+        "to": "bridge-server/node_modules"
       }
     ],
     "win": {
