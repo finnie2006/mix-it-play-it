@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { eqAddresses, planMixerEq } from '@/lib/rta/mixerEq';
+import { decodeFrequency, eqAddresses, planMixerEq } from '@/lib/rta/mixerEq';
 
 /** A mixer that stores what it is sent and answers queries, like an XR18 over the bridge. */
 const mixer = vi.hoisted(() => ({
@@ -30,7 +30,7 @@ const ORIGINAL = [1, 0, 0.225, 0.5, 0.2394, 2, 0.32, 0.45, 0.3944, 2, 0.49, 0.45
 const suggestion = planMixerEq([
   { type: 'peak', frequency: 40, gainDb: -12, q: 1 },
   { type: 'peak', frequency: 200, gainDb: -3.5, q: 4.3 },
-]);
+]).state;
 
 beforeEach(() => {
   mixer.values.clear();
@@ -51,7 +51,7 @@ describe('applying EQ to the mixer', () => {
 
   it('keeps the original backup when applying twice', async () => {
     await applyMixerEq('lr', suggestion);
-    await applyMixerEq('lr', planMixerEq([{ type: 'peak', frequency: 100, gainDb: -2, q: 2 }]));
+    await applyMixerEq('lr', planMixerEq([{ type: 'peak', frequency: 100, gainDb: -2, q: 2 }]).state);
     await restoreMixerEq('lr');
     expect(eqAddresses('lr').map(a => mixer.values.get(a))).toEqual(ORIGINAL);
   });
@@ -67,6 +67,28 @@ describe('applying EQ to the mixer', () => {
     mixer.tamper = (address, value) => (address.endsWith('/g') ? 0.5 : value);
     await expect(applyMixerEq('lr', suggestion)).rejects.toThrow('different EQ values');
     expect(getEqBackup('lr')).not.toBeNull(); // the original can still be restored
+  });
+
+  it('keeps the low cut on the tops and skips suggestions below it', async () => {
+    const current = await readMixerEq('lr');
+    const plan = planMixerEq([
+      { type: 'peak', frequency: 31.5, gainDb: -2.5, q: 4.3 },
+      { type: 'peak', frequency: 40, gainDb: -12, q: 1 },
+      { type: 'peak', frequency: 63, gainDb: -3, q: 4.3 },
+      { type: 'peak', frequency: 200, gainDb: -3.5, q: 4.3 },
+      { type: 'peak', frequency: 4000, gainDb: -2, q: 2.1 },
+    ], current);
+    expect(Math.round(plan.lowCutHz!)).toBe(95);
+    expect(plan.skipped.map(f => f.frequency)).toEqual([31.5, 40, 63]);
+
+    await applyMixerEq('lr', plan.state);
+    // Band 1 is still exactly the user's low cut
+    expect(['/lr/eq/1/type', '/lr/eq/1/f', '/lr/eq/1/g', '/lr/eq/1/q'].map(a => mixer.values.get(a))).toEqual([0, 0.225, 0.5, 0.2394]);
+    // Only the suggestions above the low cut get a band; the rest stays at 0 dB
+    const corrected = plan.state.bands.filter(b => b.g !== 0.5).map(b => decodeFrequency(b.f));
+    expect(corrected).toHaveLength(2);
+    expect(corrected[0] / 200).toBeCloseTo(1, 1); // within one mixer step (~3.5 %)
+    expect(corrected[1] / 4000).toBeCloseTo(1, 1);
   });
 
   it('only touches the selected bus', async () => {

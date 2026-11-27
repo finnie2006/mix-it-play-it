@@ -246,7 +246,7 @@ describe('X Air EQ scaling', () => {
   });
 
   it('fills unused bands with 0 dB so old settings do not linger', () => {
-    const state = planMixerEq([{ type: 'peak', frequency: 40, gainDb: -12, q: 1 }]);
+    const { state } = planMixerEq([{ type: 'peak', frequency: 40, gainDb: -12, q: 1 }]);
     expect(state.on).toBe(1);
     expect(state.bands).toHaveLength(6);
     expect(state.bands.slice(1).every(b => b.type === 2 && b.g === 0.5)).toBe(true);

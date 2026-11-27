@@ -6,7 +6,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/hooks/use-toast';
 import { EqFilter } from '@/lib/rta/eq';
-import { MIXER_EQ_TARGETS, MixerEqState, MixerEqTarget, describeBand, planMixerEq } from '@/lib/rta/mixerEq';
+import { MIXER_EQ_TARGETS, MixerEqPlan, MixerEqState, MixerEqTarget, describeBand, planMixerEq } from '@/lib/rta/mixerEq';
+import { formatFrequency } from '@/lib/rta/bands';
 import { EqBackup, applyMixerEq, getEqBackup, readMixerEq, restoreMixerEq } from '@/services/mixerEqService';
 
 const TARGET_KEY = 'rta-eq-target';
@@ -35,7 +36,7 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
   const { toast } = useToast();
   const [target, setTarget] = useState<MixerEqTarget>(loadTarget);
   const [backup, setBackup] = useState<EqBackup | null>(() => getEqBackup(loadTarget()));
-  const [pending, setPending] = useState<{ current: MixerEqState; next: MixerEqState } | null>(null);
+  const [pending, setPending] = useState<{ current: MixerEqState; plan: MixerEqPlan } | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -51,7 +52,8 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
   const prepare = async () => {
     setBusy(true);
     try {
-      setPending({ current: await readMixerEq(target), next: planMixerEq(filters) });
+      const current = await readMixerEq(target);
+      setPending({ current, plan: planMixerEq(filters, current) });
     } catch (error) {
       fail('Could not read the mixer EQ', error);
     } finally {
@@ -63,7 +65,7 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
     if (!pending) return;
     setBusy(true);
     try {
-      setBackup(await applyMixerEq(target, pending.next));
+      setBackup(await applyMixerEq(target, pending.plan.state));
       setPending(null);
       toast({ title: `EQ applied to ${labelOf(target)}`, description: 'Re-measure to check the result. The previous EQ can be restored.' });
     } catch (error) {
@@ -115,7 +117,7 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
         )}
       </div>
       <p className="text-xs text-muted">
-        Replaces all 6 EQ bands of the selected output. The EQ that was there first is saved and can be restored.
+        Replaces the EQ bands of the selected output; low and high cuts are kept. The EQ that was there first is saved and can be restored.
         {target === 'lr' && ' Main LR also feeds recordings/streams taken from the Main mix.'}
       </p>
 
@@ -128,13 +130,21 @@ export const MixerEqApply: React.FC<{ filters: EqFilter[] }> = ({ filters }) => 
         onConfirm={apply}
         description={pending && (
           <>
-            <p>All 6 bands will be overwritten. {backup
+            <p>The EQ bands will be overwritten; low and high cuts stay as they are. {backup
               ? 'The original EQ from before the first change stays saved.'
               : 'The current EQ is saved first so you can restore it.'}</p>
             <p className="font-medium text-ink">Now on the mixer</p>
             <BandList state={pending.current} />
             <p className="font-medium text-ink">New</p>
-            <BandList state={pending.next} />
+            <BandList state={pending.plan.state} />
+            {pending.plan.skipped.length > 0 && (
+              <p className="text-warn">
+                Not applied: {pending.plan.skipped.map(f => `${formatFrequency(f.frequency)} ${f.gainDb > 0 ? '+' : ''}${f.gainDb.toFixed(1)} dB`).join(', ')}.{' '}
+                {pending.plan.lowCutHz !== null && pending.plan.skipped.some(f => f.frequency <= pending.plan.lowCutHz!)
+                  ? `These are below the low cut at ${Math.round(pending.plan.lowCutHz)} Hz, so this output does not play them: correct them on the output that feeds the subs (or with the sub level).`
+                  : 'There is no free EQ band left for these, or they are above the high cut.'}
+              </p>
+            )}
           </>
         )}
       />
