@@ -4,12 +4,13 @@ export interface ChannelName {
   color?: number; // Optional color coding (0-15 OSC values)
 }
 
+import { bridgeClient } from './bridgeClient';
+
 const STORAGE_KEY = 'channel-names';
 
 export class ChannelNamingService {
   private channelNames: Map<number, ChannelName> = new Map();
   private listeners: Array<(names: Map<number, ChannelName>) => void> = [];
-  private websocket: WebSocket | null = null;
 
   constructor() {
     this.loadChannelNames();
@@ -81,12 +82,13 @@ export class ChannelNamingService {
     console.log('🏷️ Cleared all channel names');
   }
 
-  public connectToMixer(websocket: WebSocket): void {
-    this.websocket = websocket;
-    console.log('🏷️ Connected channel naming to mixer WebSocket');
+  /** Starts listening for name replies from the mixer on the shared bridge connection. */
+  public connectToMixer(): () => void {
+    bridgeClient.start();
     // Deliberately no push here: connecting must never silently overwrite the names
     // on the mixer. Names are pulled from the mixer instead (syncFromMixer), and only
     // written when the user edits, clears or imports them.
+    return bridgeClient.subscribe(message => this.handleMixerResponse(message));
   }
 
   /** Re-reads names from storage after another part of the app (e.g. the setup wizard) changed them. */
@@ -96,17 +98,7 @@ export class ChannelNamingService {
     this.notifyListeners();
   }
 
-  public disconnect(): void {
-    this.websocket = null;
-    console.log('🏷️ Disconnected channel naming from mixer');
-  }
-
   private sendToMixer(channel: number, name: string): void {
-    if (!this.websocket || this.websocket.readyState !== WebSocket.OPEN) {
-      console.warn('🏷️ Cannot send to mixer: WebSocket not connected');
-      return;
-    }
-
     // X-Air OSC command to set channel name
     // Format: /ch/XX/config/name "name"
     const paddedChannel = String(channel).padStart(2, '0');
@@ -118,20 +110,14 @@ export class ChannelNamingService {
       value: name,
     };
 
-    try {
-      this.websocket.send(JSON.stringify(command));
+    if (bridgeClient.send(command)) {
       console.log(`🏷️ Sent channel ${channel} name to mixer: "${name}"`);
-    } catch (error) {
-      console.error('🏷️ Failed to send channel name to mixer:', error);
+    } else {
+      console.warn('🏷️ Cannot reach the mixer: bridge not connected');
     }
   }
 
   private sendColorToMixer(channel: number, color: number): void {
-    if (!this.websocket || this.websocket.readyState !== WebSocket.OPEN) {
-      console.warn('🎨 Cannot send color to mixer: WebSocket not connected');
-      return;
-    }
-
     // X-Air OSC command to set channel color
     // Format: /ch/XX/config/color with integer value 0-15
     const paddedChannel = String(channel).padStart(2, '0');
@@ -141,19 +127,14 @@ export class ChannelNamingService {
       args: [{ type: 'i', value: color }],
     };
 
-    try {
-      this.websocket.send(JSON.stringify(command));
+    if (bridgeClient.send(command)) {
       console.log(`🎨 Sent channel ${channel} color to mixer: ${color}`);
-    } catch (error) {
-      console.error('🎨 Failed to send channel color to mixer:', error);
+    } else {
+      console.warn('🏷️ Cannot reach the mixer: bridge not connected');
     }
   }
 
   private syncAllToMixer(): void {
-    if (!this.websocket || this.websocket.readyState !== WebSocket.OPEN) {
-      return;
-    }
-
     this.channelNames.forEach((channelName) => {
       this.sendToMixer(channelName.channel, channelName.name);
     });
@@ -162,22 +143,16 @@ export class ChannelNamingService {
   }
 
   public async syncFromMixer(): Promise<void> {
-    if (!this.websocket || this.websocket.readyState !== WebSocket.OPEN) {
-      console.warn('🏷️ Cannot sync from mixer: WebSocket not connected');
-      return;
-    }
-
     // Request channel names from mixer
     const command = {
       type: 'get-channel-names',
       oscCommand: 'get-all-channel-names',
     };
 
-    try {
-      this.websocket.send(JSON.stringify(command));
+    if (bridgeClient.send(command)) {
       console.log('🏷️ Requested channel names from mixer');
-    } catch (error) {
-      console.error('🏷️ Failed to request channel names from mixer:', error);
+    } else {
+      console.warn('🏷️ Cannot reach the mixer: bridge not connected');
     }
   }
 

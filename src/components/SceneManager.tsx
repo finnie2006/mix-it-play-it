@@ -160,7 +160,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
             </span>
           </div>
           <Button
-            onClick={() => sceneService['requestSceneList']?.()}
+            onClick={() => sceneService.requestSceneList()}
             size="sm"
             variant="outline"
             className="border-slate-600 text-slate-300 hover:bg-slate-700"

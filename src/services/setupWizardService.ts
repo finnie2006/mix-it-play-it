@@ -1,5 +1,6 @@
 import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsService';
 import { channelNamingService, type ChannelName } from './channelNamingService';
+import { bridgeClient } from './bridgeClient';
 
 export type WizardSoftware = 'mairlist' | 'radiodj' | 'none';
 export type MappingMode = 'merge' | 'replace';
@@ -276,32 +277,17 @@ export const applyWizard = (state: WizardState) => {
 };
 
 /** Sends the wizard's channel names to the mixer. Only called when the user explicitly opted in. */
-export const writeNamesToMixer = (state: WizardState, bridgeUrl = 'ws://localhost:8080'): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const entries = [...state.mics, ...state.players].filter(e => e.name.trim());
-    if (entries.length === 0) {
-      resolve(0);
-      return;
+export const writeNamesToMixer = async (state: WizardState): Promise<number> => {
+  const entries = [...state.mics, ...state.players].filter(e => e.name.trim());
+  if (entries.length === 0) return 0;
+  await bridgeClient.waitForOpen();
+  for (const { channel, name } of entries) {
+    if (!bridgeClient.send({ type: 'set-channel-name', channel, name: clampName(name.trim()) })) {
+      throw new Error('Bridge connection lost');
     }
-    const ws = new WebSocket(bridgeUrl);
-    const timeout = setTimeout(() => {
-      ws.close();
-      reject(new Error('Bridge did not respond'));
-    }, 5000);
-    ws.onopen = () => {
-      for (const { channel, name } of entries) {
-        ws.send(JSON.stringify({ type: 'set-channel-name', channel, name: clampName(name.trim()) }));
-      }
-      clearTimeout(timeout);
-      // Give the socket a moment to flush before closing.
-      setTimeout(() => ws.close(), 500);
-      resolve(entries.length);
-    };
-    ws.onerror = () => {
-      clearTimeout(timeout);
-      reject(new Error('Could not reach the bridge'));
-    };
-  });
+  }
+  return entries.length;
+};
 
 /** Puts back exactly what was stored before the last wizard run. */
 export const restoreBackup = () => {

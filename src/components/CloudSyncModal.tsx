@@ -5,9 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Cloud, Upload, Download, RefreshCw, Server, Check } from 'lucide-react';
+import { Cloud, Upload, Download, RefreshCw, Server, Check, KeyRound, History } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/hooks/use-toast';
-import { cloudSyncService, CloudSyncSettings, SyncConfig } from '@/services/cloudSyncService';
+import { cloudSyncService, CloudSyncSettings, SyncConfig, MIN_API_KEY_LENGTH, generateApiKey } from '@/services/cloudSyncService';
 
 export const CloudSyncModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -15,6 +16,10 @@ export const CloudSyncModal: React.FC = () => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [availableConfigs, setAvailableConfigs] = useState<SyncConfig[]>([]);
   const [deviceName, setDeviceName] = useState('');
+  // Download target awaiting confirmation: a config id, or 'latest'
+  const [pendingDownload, setPendingDownload] = useState<string | null>(null);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [backupInfo, setBackupInfo] = useState(() => cloudSyncService.getBackupInfo());
   const { toast } = useToast();
 
   const loadAvailableConfigs = async () => {
@@ -26,12 +31,23 @@ export const CloudSyncModal: React.FC = () => {
     setIsOpen(open);
     if (open) {
       setDeviceName(localStorage.getItem('device-name') || '');
+      setSettings(cloudSyncService.getSettings());
+      setBackupInfo(cloudSyncService.getBackupInfo());
       loadAvailableConfigs();
     }
   };
 
-  const handleSaveSettings = () => {
-    cloudSyncService.saveSettings(settings);
+  const handleSaveSettings = async () => {
+    try {
+      await cloudSyncService.saveSettings(settings);
+    } catch (error) {
+      toast({
+        title: 'Settings not saved',
+        description: error instanceof Error ? error.message : 'Unknown error',
+        variant: 'destructive',
+      });
+      return;
+    }
     
     if (deviceName) {
       cloudSyncService.setDeviceName(deviceName);
@@ -65,10 +81,13 @@ export const CloudSyncModal: React.FC = () => {
     }
   };
 
-  const handleSyncFromCloud = async (configId?: string) => {
+  const handleSyncFromCloud = async () => {
+    const target = pendingDownload;
+    if (!target) return;
     setIsSyncing(true);
-    const success = await cloudSyncService.syncFromCloud(configId);
+    const success = await cloudSyncService.syncFromCloud(target === 'latest' ? undefined : target);
     setIsSyncing(false);
+    setPendingDownload(null);
 
     if (success) {
       toast({
@@ -179,6 +198,39 @@ export const CloudSyncModal: React.FC = () => {
                 </p>
               </div>
 
+              {/* API key: required in both modes, must match on server and clients */}
+              <div className="space-y-2">
+                <Label htmlFor="apiKey" className="text-slate-200">
+                  API Key
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="apiKey"
+                    type={settings.mode === 'server' ? 'text' : 'password'}
+                    value={settings.apiKey}
+                    onChange={(e) => setSettings({ ...settings, apiKey: e.target.value.trim() })}
+                    placeholder={settings.mode === 'server' ? 'Generate a key, then enter it on every client' : 'Same key as on the server computer'}
+                    className="bg-slate-700 border-slate-600 text-white font-mono"
+                    autoComplete="off"
+                  />
+                  {settings.mode === 'server' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setSettings({ ...settings, apiKey: generateApiKey() })}
+                      className="border-slate-600 bg-slate-700 hover:bg-slate-600 text-white shrink-0"
+                    >
+                      <KeyRound size={14} className="mr-1" /> Generate
+                    </Button>
+                  )}
+                </div>
+                <p className={`text-xs ${settings.apiKey.length >= MIN_API_KEY_LENGTH ? 'text-slate-400' : 'text-amber-300'}`}>
+                  {settings.apiKey.length >= MIN_API_KEY_LENGTH
+                    ? 'Only computers with this key can read or change the shared configurations.'
+                    : `Required: at least ${MIN_API_KEY_LENGTH} characters.`}
+                </p>
+              </div>
+
               {/* Server Mode Settings */}
               {settings.mode === 'server' && (
                 <>
@@ -220,19 +272,6 @@ export const CloudSyncModal: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="apiKey" className="text-slate-200">
-                      API Key (Optional)
-                    </Label>
-                    <Input
-                      id="apiKey"
-                      type="password"
-                      value={settings.apiKey}
-                      onChange={(e) => setSettings({ ...settings, apiKey: e.target.value })}
-                      placeholder="Leave empty if server has no auth"
-                      className="bg-slate-700 border-slate-600 text-white"
-                    />
-                  </div>
                 </>
               )}
 
@@ -291,7 +330,7 @@ export const CloudSyncModal: React.FC = () => {
                   </Button>
 
                   <Button
-                    onClick={() => handleSyncFromCloud()}
+                    onClick={() => setPendingDownload('latest')}
                     disabled={isSyncing}
                     className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
                   >
@@ -303,6 +342,19 @@ export const CloudSyncModal: React.FC = () => {
                     Download Latest
                   </Button>
                 </div>
+
+                  {backupInfo && (
+                    <div className="flex items-center justify-between gap-2 rounded-md border border-slate-600 bg-slate-900/40 p-2 text-xs text-slate-300">
+                      <span className="flex items-center gap-2">
+                        <History size={14} className="text-blue-400" />
+                        Settings from before downloading "{backupInfo.sourceName}" ({formatDate(new Date(backupInfo.date).getTime())})
+                      </span>
+                      <Button size="sm" variant="outline" onClick={() => setConfirmRestore(true)}
+                        className="border-slate-600 bg-slate-700 hover:bg-slate-600 text-white h-7">
+                        Restore
+                      </Button>
+                    </div>
+                  )}
 
                   {/* Available Configurations */}
                   {availableConfigs.length > 0 && (
@@ -322,7 +374,7 @@ export const CloudSyncModal: React.FC = () => {
                             </div>
                             <Button
                               size="sm"
-                              onClick={() => handleSyncFromCloud(config.id)}
+                              onClick={() => setPendingDownload(config.id)}
                               disabled={isSyncing}
                               className="bg-blue-600 hover:bg-blue-700 text-white"
                             >
@@ -365,6 +417,43 @@ export const CloudSyncModal: React.FC = () => {
           </div>
         </div>
       </DialogContent>
+
+      <ConfirmDialog
+        open={pendingDownload !== null}
+        title="Replace settings with downloaded configuration?"
+        description={
+          <>
+            <p>
+              Your fader mappings, speaker mute, monitoring, channel names, silence detection and color scheme will be replaced by
+              {' '}<strong className="text-white">
+                {pendingDownload === 'latest' ? 'the most recent configuration on the server' : `"${availableConfigs.find(c => c.id === pendingDownload)?.name ?? pendingDownload}"`}
+              </strong>.
+            </p>
+            <p>Your end-user password stays as it is. A backup is kept, so you can restore the current settings afterwards.</p>
+          </>
+        }
+        confirmLabel="Download and replace"
+        onConfirm={handleSyncFromCloud}
+        onCancel={() => setPendingDownload(null)}
+        busy={isSyncing}
+      />
+
+      <ConfirmDialog
+        open={confirmRestore}
+        title="Restore previous settings?"
+        description={<p>The settings from before the last download come back. The app reloads to apply them.</p>}
+        confirmLabel="Restore"
+        onConfirm={() => {
+          try {
+            cloudSyncService.restoreBackup();
+            window.location.reload();
+          } catch (error) {
+            setConfirmRestore(false);
+            toast({ title: 'Restore failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
+          }
+        }}
+        onCancel={() => setConfirmRestore(false)}
+      />
     </Dialog>
   );
 };

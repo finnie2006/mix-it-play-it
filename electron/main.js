@@ -10,6 +10,10 @@ const __dirname = dirname(__filename);
 let mainWindow;
 let cloudSyncServer = null;
 
+// Multichannel RTA capture via PipeWire (see nativeAudioCapture.cjs)
+const nativeAudio = createRequire(import.meta.url)(join(__dirname, 'nativeAudioCapture.cjs'));
+const nativeCapture = new nativeAudio.NativeCapture();
+
 const isDev = !app.isPackaged;
 
 function createWindow() {
@@ -105,16 +109,44 @@ ipcMain.handle('set-password-protection-state', async (event, enabled) => {
   return { success: true };
 });
 
+// Native (PipeWire) audio capture for the RTA
+ipcMain.handle('rta-native-list', async () => nativeAudio.listSources());
+
+ipcMain.handle('rta-native-start', async (event, options) => {
+  const sender = event.sender;
+  try {
+    const info = await nativeCapture.start(
+      options || {},
+      samples => { if (!sender.isDestroyed()) sender.send('rta-native-data', samples); },
+      reason => { if (!sender.isDestroyed()) sender.send('rta-native-ended', reason); },
+    );
+    // Never keep capturing for a window that is gone
+    sender.once('destroyed', () => nativeCapture.stop());
+    sender.once('did-start-navigation', () => nativeCapture.stop());
+    return { success: true, ...info };
+  } catch (error) {
+    return { success: false, message: error.message };
+  }
+});
+
+ipcMain.handle('rta-native-set-channel', async (event, channel) => {
+  nativeCapture.setChannel(channel);
+});
+
+ipcMain.handle('rta-native-stop', async () => {
+  nativeCapture.stop();
+});
+
 // Cloud Sync Server IPC handlers
-ipcMain.handle('cloud-sync-start-server', async (event, port = 8081) => {
+ipcMain.handle('cloud-sync-start-server', async (event, port = 8081, apiKey = '') => {
   try {
     if (cloudSyncServer) {
       return { success: false, message: 'Server already running' };
     }
 
     const require = createRequire(import.meta.url);
-    const CloudSyncServer = require(join(__dirname, 'cloudSyncServer.js'));
-    cloudSyncServer = new CloudSyncServer(port);
+    const CloudSyncServer = require(join(__dirname, 'cloudSyncServer.cjs'));
+    cloudSyncServer = new CloudSyncServer(port, apiKey);
     cloudSyncServer.start();
 
     return { success: true, message: `Cloud sync server started on port ${port}` };
@@ -197,6 +229,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+  nativeCapture.stop();
   // Stop cloud sync server
   if (cloudSyncServer) {
     cloudSyncServer.stop();

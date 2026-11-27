@@ -31,6 +31,7 @@
  * - 20:1+: Brick-wall limiting (peak control, prevents clipping)
  */
 
+import { bridgeClient } from '@/services/bridgeClient';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -313,7 +314,6 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 }) => {
   const maxChannels = 16;
   const [selectedChannel, setSelectedChannel] = useState(1);
-  const [websocket, setWebsocket] = useState<WebSocket | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const { toast } = useToast();
 
@@ -540,72 +540,27 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
     }
   }, [updateHPFFrequency, updateHPFEnabled, updateGateSettings, updateCompressorSettings]);
 
-  // Connect to bridge WebSocket
+  // Listen on the shared bridge connection
   useEffect(() => {
-    let ws: WebSocket | null = null;
-
-    const connectWebSocket = () => {
-      try {
-        ws = new WebSocket('ws://localhost:8080');
-
-        ws.onopen = () => {
-          console.log('🎛️ Channel processing WebSocket connected');
-          setWsConnected(true);
-          setWebsocket(ws);
-        };
-
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            handleMixerResponse(data);
-          } catch (_error) {
-            // Ignore non-JSON messages
-          }
-        };
-
-        ws.onerror = (error) => {
-          console.error('🎛️ WebSocket error:', error);
-          setWsConnected(false);
-        };
-
-        ws.onclose = () => {
-          console.log('🎛️ Channel processing WebSocket disconnected');
-          setWsConnected(false);
-          setWebsocket(null);
-        };
-      } catch (error) {
-        console.error('🎛️ Failed to connect WebSocket:', error);
-      }
-    };
-
-    connectWebSocket();
-
+    const stopMessages = bridgeClient.subscribe(handleMixerResponse);
+    const stopStatus = bridgeClient.onStatus(setWsConnected);
+    bridgeClient.start();
     return () => {
-      if (ws) {
-        ws.close();
-      }
+      stopMessages();
+      stopStatus();
     };
   }, [handleMixerResponse]);
 
   // Send OSC command to mixer
   const sendOSC = useCallback((address: string, args: { type: string; value: number | string }[]) => {
-    if (!websocket || websocket.readyState !== WebSocket.OPEN) {
-      console.warn('Cannot send to mixer: WebSocket not connected');
-      return;
+    if (!bridgeClient.send({ type: 'osc', address, args })) {
+      console.warn('Cannot send to mixer: bridge not connected');
     }
-
-    websocket.send(
-      JSON.stringify({
-        type: 'osc',
-        address,
-        args,
-      })
-    );
-  }, [websocket]);
+  }, []);
 
   // Request current values from mixer for a channel
   const requestChannelValues = useCallback((channel: number) => {
-    if (!websocket || websocket.readyState !== WebSocket.OPEN) return;
+    if (!bridgeClient.isOpen) return;
 
     const paddedChannel = String(channel).padStart(2, '0');
 
@@ -634,7 +589,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
     sendOSC(`/ch/${paddedChannel}/dyn/mgain`, []);
 
     console.log(`🎛️ Requested current values for Channel ${channel}`);
-  }, [websocket, sendOSC]);
+  }, [sendOSC]);
 
   // Request current values when channel changes or becomes connected
   useEffect(() => {

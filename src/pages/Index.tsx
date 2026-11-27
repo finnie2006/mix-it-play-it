@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { MixerDashboard } from '@/components/MixerDashboard';
 import { ConnectionStatus } from '@/components/ConnectionStatus';
-import { ConfigurationPanel } from '@/components/ConfigurationPanel';
 import { VUMeterDashboard } from '@/components/VUMeterDashboard';
-import { RTAAnalyzer } from '@/components/rta/RTAAnalyzer';
 import { HelpModal } from '@/components/HelpModal';
 import { AdvancedSettingsModal } from '@/components/AdvancedSettingsModal';
 import { SceneQuickSwitcher } from '@/components/SceneQuickSwitcher';
 import { SilenceAlarm } from '@/components/SilenceAlarm';
 import { CloudSyncModal } from '@/components/CloudSyncModal';
-import { SetupWizard } from '@/components/SetupWizard';
 import { shouldAutoOpenWizard } from '@/services/setupWizardService';
 import type { WizardState } from '@/services/setupWizardService';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,6 +15,13 @@ import { AudioLines, Gauge, Radio, Settings, Shield, ShieldOff, SlidersHorizonta
 import { useMixer } from '@/hooks/useMixer';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
+
+// Loaded on first use: keeps the startup bundle small
+const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').then(m => ({ default: m.ConfigurationPanel })));
+const RTAAnalyzer = lazy(() => import('@/components/rta/RTAAnalyzer').then(m => ({ default: m.RTAAnalyzer })));
+const SetupWizard = lazy(() => import('@/components/SetupWizard').then(m => ({ default: m.SetupWizard })));
+
+const TabFallback = () => <div className="py-12 text-center text-sm text-slate-400">Loading…</div>;
 
 const HEADER_BUTTON_CLASS = 'gap-2 border-slate-600 bg-slate-800 text-white hover:bg-slate-700 hover:text-white';
 
@@ -241,29 +245,37 @@ const Index = () => {
             </TabsContent>
             
             <TabsContent value="rta">
-              <RTAAnalyzer />
+              <Suspense fallback={<TabFallback />}>
+                <RTAAnalyzer />
+              </Suspense>
             </TabsContent>
             
             <TabsContent value="config">
-              <ConfigurationPanel 
-                key={settingsVersion}
-                mixerModel={mixerModel} 
-                channelNames={channelNames}
-                onSettingsUpdate={reloadMappings}
-                isConnected={isConnected && mixerValidated}
-                initialTab={configPanelTab}
-              />
+              <Suspense fallback={<TabFallback />}>
+                <ConfigurationPanel 
+                  key={settingsVersion}
+                  mixerModel={mixerModel} 
+                  channelNames={channelNames}
+                  onSettingsUpdate={reloadMappings}
+                  isConnected={isConnected && mixerValidated}
+                  initialTab={configPanelTab}
+                />
+              </Suspense>
             </TabsContent>
           </Tabs>
         </div>
       </div>
 
-      <SetupWizard
-        open={isWizardOpen}
-        onOpenChange={setIsWizardOpen}
-        onApplied={handleWizardApplied}
-        isConnected={isConnected && mixerValidated}
-      />
+      {isWizardOpen && (
+        <Suspense fallback={null}>
+          <SetupWizard
+            open={isWizardOpen}
+            onOpenChange={setIsWizardOpen}
+            onApplied={handleWizardApplied}
+            isConnected={isConnected && mixerValidated}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

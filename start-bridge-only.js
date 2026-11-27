@@ -13,7 +13,7 @@ const SETTINGS_FILE = path.join(__dirname, 'bridge-settings.json');
 // Default settings structure
 const DEFAULT_SETTINGS = {
   mixer: {
-    ip: '192.168.1.67',
+    ip: '', // No guessed default: asked on first start
     port: 10024
   },
   radioSoftware: {
@@ -86,13 +86,18 @@ async function configureMixer(settings) {
   console.log('\n🎛️ MIXER CONFIGURATION');
   console.log('=====================');
 
-  const currentIP = await askQuestion(`Enter mixer IP address [${settings.mixer.ip}]: `);
-  if (currentIP.trim()) {
-    if (isValidIP(currentIP.trim())) {
-      settings.mixer.ip = currentIP.trim();
-    } else {
-      console.log('❌ Invalid IP address format. Using previous value.');
+  // Keep asking until there is a valid IP (there is no default to fall back on)
+  for (;;) {
+    const currentIP = await askQuestion(`Enter mixer IP address [${settings.mixer.ip || 'not set'}]: `);
+    if (currentIP.trim()) {
+      if (isValidIP(currentIP.trim())) {
+        settings.mixer.ip = currentIP.trim();
+      } else {
+        console.log('❌ Invalid IP address format.');
+      }
     }
+    if (settings.mixer.ip) break;
+    console.log('⚠️ A mixer IP address is required.');
   }
 
   const currentPort = await askQuestion(`Enter mixer OSC port [${settings.mixer.port}]: `);
@@ -255,13 +260,15 @@ async function runConfiguration() {
 
   // Show current configuration
   console.log('📋 Current Configuration:');
-  console.log(`   Mixer: ${settings.mixer.ip}:${settings.mixer.port}`);
+  console.log(`   Mixer: ${settings.mixer.ip ? `${settings.mixer.ip}:${settings.mixer.port}` : 'not configured'}`);
   console.log(`   Radio Software: ${settings.radioSoftware.enabled ? `${settings.radioSoftware.type} at ${settings.radioSoftware.host}:${settings.radioSoftware.port}` : 'Disabled'}`);
   console.log(`   Fader Mappings: ${settings.faderMappings.length} configured`);
   console.log(`   Speaker Mute: ${settings.speakerMute.enabled ? `${settings.speakerMute.muteType} ${settings.speakerMute.muteType === 'bus' ? settings.speakerMute.busNumber : settings.speakerMute.muteGroupNumber} (${settings.speakerMute.triggerChannels.length} channels)` : 'Disabled'}`);
   console.log('');
 
-  const needsConfig = await askQuestion('Do you want to configure settings? (y/n) [n]: ');
+  const needsConfig = settings.mixer.ip
+    ? await askQuestion('Do you want to configure settings? (y/n) [n]: ')
+    : 'y'; // First start: nothing is configured yet
 
   if (needsConfig.toLowerCase().startsWith('y')) {
     settings = await configureMixer(settings);

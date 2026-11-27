@@ -2,10 +2,37 @@
 // Provides HTTP API for other studio computers to sync configurations
 
 const http = require('http');
-const url = require('url');
+const crypto = require('crypto');
+
+const MIN_API_KEY_LENGTH = 16;
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+// Settings that must never leave the computer they were set on
+const PRIVATE_ADVANCED_KEYS = ['password', 'passwordHash', 'passwordSalt', 'passwordProtectionEnabled'];
+
+/** Browsers may only call the API from the app itself (file:// in Electron, localhost in dev). */
+function isAllowedOrigin(origin) {
+  if (!origin || origin === 'null' || origin.startsWith('file://')) return true;
+  try {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function stripPrivateSettings(config) {
+  const advanced = config?.data?.advancedSettings;
+  if (advanced && typeof advanced === 'object') {
+    for (const key of PRIVATE_ADVANCED_KEYS) delete advanced[key];
+  }
+  return config;
+}
 
 class CloudSyncServer {
-  constructor(port = 8081) {
+  constructor(port = 8081, apiKey = '') {
+    if (typeof apiKey !== 'string' || apiKey.length < MIN_API_KEY_LENGTH) {
+      throw new Error(`An API key of at least ${MIN_API_KEY_LENGTH} characters is required to run the sync server`);
+    }
+    this.apiKey = apiKey;
     this.port = port;
     this.server = null;
     this.configs = new Map(); // Store configs in memory
@@ -19,20 +46,41 @@ class CloudSyncServer {
     }
 
     this.server = http.createServer((req, res) => {
-      // Enable CORS for all origins
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      const origin = req.headers.origin;
+      if (!isAllowedOrigin(origin)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Origin not allowed' }));
+        return;
+      }
+      if (origin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      }
 
       // Handle preflight requests
       if (req.method === 'OPTIONS') {
-        res.writeHead(200);
+        res.writeHead(204);
         res.end();
         return;
       }
 
-      const parsedUrl = url.parse(req.url, true);
-      const pathname = parsedUrl.pathname;
+      if (!this.isAuthorized(req)) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Invalid or missing API key' }));
+        console.warn(`☁️ Rejected unauthorized request from ${req.socket.remoteAddress}`);
+        return;
+      }
+
+      let pathname;
+      try {
+        pathname = new URL(req.url, 'http://sync').pathname;
+      } catch {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Bad request' }));
+        return;
+      }
 
       // Route: GET /api/configs - List all configs
       if (pathname === '/api/configs' && req.method === 'GET') {
@@ -42,18 +90,18 @@ class CloudSyncServer {
       else if (pathname === '/api/configs' && req.method === 'POST') {
         this.handleUploadConfig(req, res);
       }
-      // Route: GET /api/configs/:id - Get specific config
-      else if (pathname.match(/^\/api\/configs\/[^/]+$/) && req.method === 'GET') {
-        const configId = pathname.split('/').pop();
-        this.handleGetConfig(req, res, configId);
-      }
-      // Route: GET /api/configs/latest - Get most recent config
+      // Route: GET /api/configs/latest - Get most recent config (must come before /:id)
       else if (pathname === '/api/configs/latest' && req.method === 'GET') {
         this.handleGetLatest(req, res);
       }
+      // Route: GET /api/configs/:id - Get specific config
+      else if (pathname.match(/^\/api\/configs\/[^/]+$/) && req.method === 'GET') {
+        const configId = decodeURIComponent(pathname.split('/').pop());
+        this.handleGetConfig(req, res, configId);
+      }
       // Route: DELETE /api/configs/:id - Delete config
       else if (pathname.match(/^\/api\/configs\/[^/]+$/) && req.method === 'DELETE') {
-        const configId = pathname.split('/').pop();
+        const configId = decodeURIComponent(pathname.split('/').pop());
         this.handleDeleteConfig(req, res, configId);
       }
       // Route: GET /api/status - Server status
@@ -78,6 +126,13 @@ class CloudSyncServer {
     });
   }
 
+  isAuthorized(req) {
+    const header = req.headers.authorization || '';
+    const provided = Buffer.from(header.startsWith('Bearer ') ? header.slice(7) : '');
+    const expected = Buffer.from(this.apiKey);
+    return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+  }
+
   stop() {
     if (this.server && this.isRunning) {
       this.server.close(() => {
@@ -96,16 +151,25 @@ class CloudSyncServer {
 
   handleUploadConfig(req, res) {
     let body = '';
+    let tooLarge = false;
     req.on('data', chunk => {
+      if (tooLarge) return;
       body += chunk.toString();
+      if (body.length > MAX_BODY_BYTES) {
+        tooLarge = true;
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Config too large' }));
+        req.destroy();
+      }
     });
 
     req.on('end', () => {
+      if (tooLarge) return;
       try {
-        const config = JSON.parse(body);
+        const config = stripPrivateSettings(JSON.parse(body));
         
         // Validate required fields
-        if (!config.id || !config.name || !config.data) {
+        if (typeof config.id !== 'string' || typeof config.name !== 'string' || !config.data || typeof config.data !== 'object') {
           res.writeHead(400, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ error: 'Missing required fields: id, name, data' }));
           return;

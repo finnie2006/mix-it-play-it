@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { isPasswordProtectionEnabled, verifyPassword } from '@/services/passwordService';
 import { Card } from '@/components/ui/card';
 import { VUMeter } from '@/components/VUMeter';
 import { AnalogClock } from '@/components/AnalogClock';
@@ -52,7 +53,6 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const [_isLocked, setIsLocked] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [passwordProtectionEnabled, setPasswordProtectionEnabled] = useState(false);
-  const [savedPassword, setSavedPassword] = useState('');
   const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
   const isElectron = typeof window !== 'undefined' && window.electronAPI;
   const [speakerMuteConfig, setSpeakerMuteConfig] = useState<{ enabled: boolean; isMuted: boolean; triggerChannels: number[] }>({
@@ -77,21 +77,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   // Load password protection settings
   useEffect(() => {
     const loadPasswordSettings = () => {
-      const savedSettings = localStorage.getItem('advancedSettings');
-      
-      if (savedSettings) {
-        try {
-          const settings = JSON.parse(savedSettings);
-          
-          const hasPassword = settings.password && settings.password.trim() !== '';
-          const isEnabled = settings.passwordProtectionEnabled && hasPassword;
-          
-          setPasswordProtectionEnabled(isEnabled);
-          setSavedPassword(settings.password || '');
-        } catch (error) {
-          console.error('Failed to parse settings:', error);
-        }
-      }
+      setPasswordProtectionEnabled(isPasswordProtectionEnabled());
     };
 
     loadPasswordSettings();
@@ -211,7 +197,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   // Handle password verification
   const handlePasswordSubmit = async (enteredPassword: string): Promise<boolean> => {
-    if (enteredPassword === savedPassword) {
+    if (await verifyPassword(enteredPassword)) {
       setIsPasswordModalOpen(false);
       setIsLocked(false);
       setIsFullscreen(false);

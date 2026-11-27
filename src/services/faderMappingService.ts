@@ -1,5 +1,6 @@
 import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsService';
 import { RadioSoftwareConfig } from './settingsService';
+import { BridgeClient, bridgeClient } from './bridgeClient';
 
 export interface FaderState {
   channel: number;
@@ -17,67 +18,25 @@ export class FaderMappingService {
   private speakerMuteConfig: SpeakerMuteConfig | null = null;
   private isSpeakerMuted: boolean = false;
   private statusUpdateCallback?: (channel: number, isActive: boolean, commandExecuted: boolean) => void;
-  private bridgeConnection: WebSocket | null = null;
-  private radioConfigSent = false;
 
-  constructor() {
+  constructor(private readonly bridge: BridgeClient = bridgeClient) {
     this.loadSettings();
-    this.connectToBridge();
-  }
-
-  private connectToBridge() {
-    try {
-      this.bridgeConnection = new WebSocket('ws://localhost:8080');
-
-      this.bridgeConnection.onopen = () => {
-        console.log('📻 Connected to bridge for radio commands');
-        this.sendRadioConfigToBridge();
-      };
-
-      this.bridgeConnection.onmessage = (event) => {
-        try {
-          const message = JSON.parse(event.data);
-
-          if (message.type === 'radio_command_result') {
-            if (message.success) {
-              console.log(`✅ Radio command executed successfully: ${message.command}`);
-              console.log(`📋 Response (${message.statusCode}): ${message.response}`);
-            } else {
-              console.error(`❌ Radio command failed: ${message.command} - ${message.error}`);
-            }
-          } else if (message.type === 'radio_config_updated') {
-            console.log('📻 Radio configuration updated on bridge server');
-            this.radioConfigSent = true;
-          }
-        } catch (error) {
-          console.error('❌ Error parsing bridge message:', error);
+    this.bridge.subscribe(message => {
+      if (message.type === 'radio_command_result') {
+        if (message.success) {
+          console.log(`✅ Radio command executed successfully: ${message.command}`);
+        } else {
+          console.error(`❌ Radio command failed: ${message.command} - ${message.error}`);
         }
-      };
-
-      this.bridgeConnection.onclose = () => {
-        console.log('❌ Bridge connection closed, attempting to reconnect...');
-        this.radioConfigSent = false;
-        setTimeout(() => this.connectToBridge(), 3000);
-      };
-
-      this.bridgeConnection.onerror = (error) => {
-        console.error('❌ Bridge connection error:', error);
-      };
-
-    } catch (error) {
-      console.error('❌ Failed to connect to bridge:', error);
-      setTimeout(() => this.connectToBridge(), 3000);
-    }
+      }
+    });
+    // The bridge forgets the radio config when it restarts, so send it on every (re)connect
+    this.bridge.onOpen(() => this.sendRadioConfigToBridge());
+    this.bridge.start();
   }
 
   private sendRadioConfigToBridge() {
-    if (this.bridgeConnection?.readyState === WebSocket.OPEN && this.radioConfig && !this.radioConfigSent) {
-      const message = {
-        type: 'radio_config',
-        config: this.radioConfig
-      };
-
-      this.bridgeConnection.send(JSON.stringify(message));
+    if (this.radioConfig && this.bridge.send({ type: 'radio_config', config: this.radioConfig })) {
       console.log('📻 Sent radio config to bridge server');
     }
   }
@@ -94,7 +53,6 @@ export class FaderMappingService {
     }
 
     // Send updated config to bridge if connected
-    this.radioConfigSent = false;
     this.sendRadioConfigToBridge();
   }
 
@@ -118,6 +76,9 @@ export class FaderMappingService {
 
     const previousValue = currentState.value;
     currentState.value = value;
+    // Store before the speaker-mute check: it reads faderStates, and must see a
+    // channel's very first update (e.g. a mic that is already open at startup).
+    this.faderStates.set(channel, currentState);
 
     // Process speaker mute logic
     this.processSpeakerMute();
@@ -213,11 +174,6 @@ export class FaderMappingService {
       return;
     }
 
-    if (!this.bridgeConnection || this.bridgeConnection.readyState !== WebSocket.OPEN) {
-      console.error('❌ Bridge connection not available for radio command');
-      return;
-    }
-
     try {
       console.log(`📻 Executing ${this.radioConfig.type} command: ${command}`);
       console.log(`📻 Target: ${this.radioConfig.host}:${this.radioConfig.port}`);
@@ -230,16 +186,9 @@ export class FaderMappingService {
   }
 
   private async sendRadioCommandThroughBridge(command: string): Promise<void> {
-    if (!this.bridgeConnection || this.bridgeConnection.readyState !== WebSocket.OPEN) {
+    if (!this.bridge.send({ type: 'radio_command', command })) {
       throw new Error('Bridge connection not available');
     }
-
-    const message = {
-      type: 'radio_command',
-      command: command
-    };
-
-    this.bridgeConnection.send(JSON.stringify(message));
     console.log(`🌐 Sent command to bridge: ${command}`);
   }
 
@@ -256,29 +205,28 @@ export class FaderMappingService {
       return state && state.value >= this.speakerMuteConfig!.threshold && !state.muted;
     });
 
-    // Only send command if mute state has changed
+    // Only send command if mute state has changed. The state is only updated when the
+    // command actually went out, so a dropped command is retried on the next fader update.
     if (shouldMute !== this.isSpeakerMuted) {
-      this.isSpeakerMuted = shouldMute;
-      
       if (shouldMute) {
         console.log(`🔇 Muting speakers - mic channels active (channels: ${effectiveTriggerChannels.join(', ')})`);
-        this.sendSpeakerMuteCommand(true);
       } else {
         console.log(`🔊 Unmuting speakers - no mic channels active`);
-        this.sendSpeakerMuteCommand(false);
+      }
+      if (this.sendSpeakerMuteCommand(shouldMute)) {
+        this.isSpeakerMuted = shouldMute;
       }
     }
   }
 
-  private sendSpeakerMuteCommand(mute: boolean) {
-    if (!this.speakerMuteConfig || !this.bridgeConnection || this.bridgeConnection.readyState !== WebSocket.OPEN) {
-      return;
-    }
+  /** Returns true when the new state took effect (sent, or indicator-only mode). */
+  private sendSpeakerMuteCommand(mute: boolean): boolean {
+    if (!this.speakerMuteConfig) return false;
 
     // If mute type is 'none', don't send any OSC command (indicator only)
     if (this.speakerMuteConfig.muteType === 'none') {
       console.log(`🔇 Speaker mute in indicator-only mode - no command sent (state: ${mute ? 'muted' : 'unmuted'})`);
-      return;
+      return true;
     }
 
     let oscCommand: { address: string; args: { type: string; value: number | string }[] };
@@ -303,8 +251,9 @@ export class FaderMappingService {
       args: oscCommand.args
     };
 
-    this.bridgeConnection.send(JSON.stringify(message));
+    if (!this.bridge.send(message)) return false;
     console.log(`🔇 Sent speaker ${mute ? 'mute' : 'unmute'} command: ${oscCommand.address}`);
+    return true;
   }
 
   public getFaderState(channel: number): FaderState | undefined {

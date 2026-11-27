@@ -19,9 +19,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onFullscreenChanged: (callback) => subscribe('fullscreen-changed', callback)
   },
   
+  // Multichannel RTA input via PipeWire (Linux); listSources() is empty elsewhere
+  nativeAudio: {
+    listSources: () => ipcRenderer.invoke('rta-native-list'),
+    start: (options) => ipcRenderer.invoke('rta-native-start', options),
+    setChannel: (channel) => ipcRenderer.invoke('rta-native-set-channel', channel),
+    stop: () => ipcRenderer.invoke('rta-native-stop'),
+    onData: (callback) => subscribe('rta-native-data', (_event, samples) => callback(samples)),
+    onEnded: (callback) => subscribe('rta-native-ended', (_event, reason) => callback(reason)),
+  },
+
   // Cloud Sync Server
   cloudSync: {
-    startServer: (port) => ipcRenderer.invoke('cloud-sync-start-server', port),
+    startServer: (port, apiKey) => ipcRenderer.invoke('cloud-sync-start-server', port, apiKey),
     stopServer: () => ipcRenderer.invoke('cloud-sync-stop-server'),
     getStatus: () => ipcRenderer.invoke('cloud-sync-server-status')
   }

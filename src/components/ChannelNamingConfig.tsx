@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Tag, Save, RefreshCw, Trash2, Download, Upload, ArrowRightLeft, Copy } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { bridgeClient } from '@/services/bridgeClient';
 import { channelNamingService, ChannelName } from '@/services/channelNamingService';
 import {
   Dialog,
@@ -57,50 +58,13 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
   const [isSwapping, setIsSwapping] = useState(false);
   const { toast } = useToast();
 
-  // Connect to bridge WebSocket and setup channel naming service
+  // Listen on the shared bridge connection
   useEffect(() => {
-    let ws: WebSocket | null = null;
-
-    const connectWebSocket = () => {
-      try {
-        ws = new WebSocket('ws://localhost:8080');
-
-        ws.onopen = () => {
-          console.log('🏷️ Channel naming WebSocket connected');
-          setWsConnected(true);
-          channelNamingService.connectToMixer(ws!);
-        };
-
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            channelNamingService.handleMixerResponse(data);
-          } catch (_error) {
-            // Ignore non-JSON messages
-          }
-        };
-
-        ws.onerror = (error) => {
-          console.error('🏷️ WebSocket error:', error);
-          setWsConnected(false);
-        };
-
-        ws.onclose = () => {
-          console.log('🏷️ Channel naming WebSocket disconnected');
-          setWsConnected(false);
-          channelNamingService.disconnect();
-        };
-      } catch (error) {
-        console.error('🏷️ Failed to connect WebSocket:', error);
-      }
-    };
-
-    connectWebSocket();
-
+    const stopListening = channelNamingService.connectToMixer();
+    const stopStatus = bridgeClient.onStatus(setWsConnected);
     return () => {
-      if (ws) {
-        ws.close();
-      }
+      stopListening();
+      stopStatus();
     };
   }, []);
 
@@ -255,44 +219,18 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
     try {
       // Send swap/copy request to bridge server
-      const ws = new WebSocket('ws://localhost:8080');
-      
-      await new Promise((resolve, reject) => {
-        ws.onopen = () => {
-          ws.send(JSON.stringify({
-            type: swapMode === 'swap' ? 'swap_channels' : 'copy_channel',
-            sourceChannel: swapSourceChannel - 1, // Convert to 0-based
-            targetChannel: swapTargetChannel - 1, // Convert to 0-based
-          }));
-
-          const timeout = setTimeout(() => {
-            ws.close();
-            reject(new Error('Operation timeout'));
-          }, 15000);
-
-          ws.onmessage = (event) => {
-            try {
-              const message = JSON.parse(event.data);
-              if (message.type === 'channel_operation_complete') {
-                clearTimeout(timeout);
-                ws.close();
-                resolve(message);
-              } else if (message.type === 'channel_operation_error') {
-                clearTimeout(timeout);
-                ws.close();
-                reject(new Error(message.error || 'Operation failed'));
-              }
-            } catch (_error) {
-              // Ignore parse errors
-            }
-          };
-
-          ws.onerror = () => {
-            clearTimeout(timeout);
-            reject(new Error('WebSocket connection error'));
-          };
-        };
-      });
+      await bridgeClient.request(
+        {
+          type: swapMode === 'swap' ? 'swap_channels' : 'copy_channel',
+          sourceChannel: swapSourceChannel - 1, // Convert to 0-based
+          targetChannel: swapTargetChannel - 1, // Convert to 0-based
+        },
+        (message) => {
+          if (message.type === 'channel_operation_error') throw new Error(message.error || 'Operation failed');
+          return message.type === 'channel_operation_complete';
+        },
+        15000,
+      );
 
       toast({
         title: swapMode === 'swap' ? 'Channels Swapped' : 'Channel Copied',

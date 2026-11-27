@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { bridgeClient } from '@/services/bridgeClient';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -48,7 +49,6 @@ const MONITOR_SOURCES = [
 ];
 
 export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => {
-  const [websocket, setWebsocket] = useState<WebSocket | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [settings, setSettings] = useState<MonitorSettings>({
     source: 1, // Default to Main LR
@@ -64,8 +64,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
 
 
   // Request current settings from mixer
-  const requestCurrentSettings = (ws: WebSocket) => {
-    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const requestCurrentSettings = () => {
+    if (!bridgeClient.isOpen) return;
 
     // Request all monitor settings
     const commands = [
@@ -80,13 +80,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
     ];
 
     commands.forEach((cmd) => {
-      ws.send(
-        JSON.stringify({
-          type: 'osc',
-          address: cmd,
-          args: [],
-        })
-      );
+      bridgeClient.send({ type: 'osc', address: cmd, args: [] });
     });
   };
 
@@ -142,71 +136,24 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
     }
   };
 
-  // Connect to bridge WebSocket
+  // Listen on the shared bridge connection; re-request settings after every (re)connect
   useEffect(() => {
-    let ws: WebSocket | null = null;
-
-    const connectWebSocket = () => {
-      try {
-        const socket = new WebSocket('ws://localhost:8080');
-        ws = socket;
-
-        socket.onopen = () => {
-          console.log('🎧 Monitor config WebSocket connected');
-          setWsConnected(true);
-          setWebsocket(socket);
-
-          // Request current settings
-          requestCurrentSettings(socket);
-        };
-
-        socket.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            handleMixerResponse(data);
-          } catch (_error) {
-            // Ignore non-JSON messages
-          }
-        };
-
-        socket.onerror = (error) => {
-          console.error('🎧 WebSocket error:', error);
-          setWsConnected(false);
-        };
-
-        socket.onclose = () => {
-          console.log('🎧 Monitor config WebSocket disconnected');
-          setWsConnected(false);
-          setWebsocket(null);
-        };
-      } catch (error) {
-        console.error('🎧 Failed to connect WebSocket:', error);
-      }
-    };
-
-    connectWebSocket();
-
+    const stopMessages = bridgeClient.subscribe(handleMixerResponse);
+    const stopStatus = bridgeClient.onStatus(setWsConnected);
+    const stopOpen = bridgeClient.onOpen(requestCurrentSettings);
+    bridgeClient.start();
     return () => {
-      if (ws) {
-        ws.close();
-      }
+      stopMessages();
+      stopStatus();
+      stopOpen();
     };
   }, []);
 
   // Send OSC command to mixer
   const sendOSC = (address: string, args: { type: string; value: number }[]) => {
-    if (!websocket || websocket.readyState !== WebSocket.OPEN) {
-      console.warn('Cannot send to mixer: WebSocket not connected');
-      return;
+    if (!bridgeClient.send({ type: 'osc', address, args })) {
+      console.warn('Cannot send to mixer: bridge not connected');
     }
-
-    websocket.send(
-      JSON.stringify({
-        type: 'osc',
-        address,
-        args,
-      })
-    );
   };
 
   // Update monitor source

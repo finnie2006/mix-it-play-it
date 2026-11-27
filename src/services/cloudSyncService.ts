@@ -3,6 +3,9 @@ export interface SyncConfig {
   name: string;
   lastModified: number;
   data: {
+    /** Fader mappings, radio software, speaker mute and monitoring (the app's main settings) */
+    appSettings?: Record<string, unknown>;
+    // Legacy fields from older versions; these keys were never written by the app
     faderMappings?: Record<string, unknown>;
     speakerMuteConfig?: Record<string, unknown>;
     busMeterConfig?: Record<string, unknown>;
@@ -26,6 +29,32 @@ export interface CloudSyncSettings {
 
 const STORAGE_KEY = 'cloud-sync-settings';
 const SYNC_DATA_KEY = 'cloud-sync-data';
+const BACKUP_KEY = 'cloud-sync-backup';
+export const MIN_API_KEY_LENGTH = 16;
+
+// Settings that stay on this computer: the end-user lock must not be copied to (or overwritten by) other studios.
+const PRIVATE_ADVANCED_KEYS = ['password', 'passwordHash', 'passwordSalt', 'passwordProtectionEnabled'] as const;
+
+// Every localStorage key a download can overwrite; backed up before applying.
+const APP_SETTINGS_KEY = 'xair-controller-settings';
+const SYNCED_STORAGE_KEYS = [
+  APP_SETTINGS_KEY, 'fader-mappings', 'speaker-mute-config', 'bus-meter-config', 'main-lr-config',
+  'silence-detection-config', 'color-scheme', 'channel-names', 'advancedSettings',
+];
+
+/** A random key for the sync server (hex, 32 characters). */
+export const generateApiKey = (): string => {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+};
+
+const withoutPrivateSettings = (advanced: Record<string, unknown> | undefined) => {
+  if (!advanced) return undefined;
+  const copy = { ...advanced };
+  for (const key of PRIVATE_ADVANCED_KEYS) delete copy[key];
+  return copy;
+};
 const DEFAULT_SETTINGS: CloudSyncSettings = {
   enabled: false,
   mode: 'client',
@@ -61,6 +90,9 @@ export class CloudSyncService {
   }
 
   public async saveSettings(settings: CloudSyncSettings): Promise<void> {
+    if (settings.enabled && settings.apiKey.length < MIN_API_KEY_LENGTH) {
+      throw new Error(`The API key must be at least ${MIN_API_KEY_LENGTH} characters`);
+    }
     this.settings = settings;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
 
@@ -82,14 +114,14 @@ export class CloudSyncService {
   }
 
   private async startServer(port: number): Promise<void> {
-    const electronAPI = (window as Window & { electronAPI?: { cloudSync?: { startServer: (port: number) => Promise<{ success: boolean; message: string }> } } }).electronAPI;
+    const electronAPI = (window as Window & { electronAPI?: { cloudSync?: { startServer: (port: number, apiKey: string) => Promise<{ success: boolean; message: string }> } } }).electronAPI;
     if (!electronAPI?.cloudSync) {
       console.warn('☁️ Electron API not available - server mode requires desktop app');
       return;
     }
 
     try {
-      const result = await electronAPI.cloudSync.startServer(port);
+      const result = await electronAPI.cloudSync.startServer(port, this.settings.apiKey);
       if (result.success) {
         console.log(`☁️ ${result.message}`);
       } else {
@@ -238,8 +270,12 @@ export class CloudSyncService {
       }
 
       const syncData = await response.json() as SyncConfig;
+      if (!syncData?.data || typeof syncData.data !== 'object') {
+        throw new Error('Server returned an invalid configuration');
+      }
 
-      // Apply synced data
+      // Keep a copy of what is about to be replaced, then apply
+      this.writeBackup(syncData.name);
       this.applyConfigData(syncData.data);
       
       console.log('☁️ Synced from cloud successfully');
@@ -287,10 +323,12 @@ export class CloudSyncService {
   }
 
   private gatherConfigData(): SyncConfig['data'] {
-    const colorScheme = this.loadFromLocalStorage('color-scheme');
+    // Stored as a plain string (not JSON) by colorSchemeService
+    const colorScheme = localStorage.getItem('color-scheme');
     const channelNames = this.loadFromLocalStorage('channel-names');
     
     return {
+      appSettings: this.loadFromLocalStorage(APP_SETTINGS_KEY),
       faderMappings: this.loadFromLocalStorage('fader-mappings'),
       speakerMuteConfig: this.loadFromLocalStorage('speaker-mute-config'),
       busMeterConfig: this.loadFromLocalStorage('bus-meter-config'),
@@ -298,11 +336,14 @@ export class CloudSyncService {
       silenceDetectionConfig: this.loadFromLocalStorage('silence-detection-config'),
       colorScheme: typeof colorScheme === 'string' ? colorScheme : undefined,
       channelNames: channelNames as Record<number, string> | undefined,
-      advancedSettings: this.loadFromLocalStorage('advancedSettings'),
+      advancedSettings: withoutPrivateSettings(this.loadFromLocalStorage('advancedSettings')),
     };
   }
 
   private applyConfigData(data: SyncConfig['data']): void {
+    if (data.appSettings && typeof data.appSettings === 'object') {
+      localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(data.appSettings));
+    }
     if (data.faderMappings) {
       localStorage.setItem('fader-mappings', JSON.stringify(data.faderMappings));
     }
@@ -325,11 +366,43 @@ export class CloudSyncService {
       localStorage.setItem('channel-names', JSON.stringify(data.channelNames));
     }
     if (data.advancedSettings) {
-      localStorage.setItem('advancedSettings', JSON.stringify(data.advancedSettings));
+      // Keep this computer's own end-user lock, whatever the other computer had
+      const local = this.loadFromLocalStorage('advancedSettings') ?? {};
+      const merged: Record<string, unknown> = { ...withoutPrivateSettings(data.advancedSettings) };
+      for (const key of PRIVATE_ADVANCED_KEYS) {
+        if (key in local) merged[key] = local[key];
+      }
+      localStorage.setItem('advancedSettings', JSON.stringify(merged));
     }
 
     // Trigger page reload to apply changes
     console.log('☁️ Applied synced configuration');
+  }
+
+  private writeBackup(sourceName: string) {
+    const values = Object.fromEntries(SYNCED_STORAGE_KEYS.map(key => [key, localStorage.getItem(key)]));
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ date: new Date().toISOString(), sourceName, values }));
+  }
+
+  /** Date and source of the configuration that the last download replaced, if any. */
+  public getBackupInfo(): { date: string; sourceName: string } | null {
+    try {
+      const backup = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
+      return backup ? { date: backup.date, sourceName: backup.sourceName } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Puts back the settings from before the last download. */
+  public restoreBackup(): void {
+    const backup = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null') as { values: Record<string, string | null> } | null;
+    if (!backup) throw new Error('No backup available');
+    for (const key of SYNCED_STORAGE_KEYS) {
+      const value = backup.values[key];
+      if (value === null || value === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
   }
 
   private loadFromLocalStorage(key?: string): Record<string, unknown> | undefined {

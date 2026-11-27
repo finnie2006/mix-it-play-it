@@ -40,6 +40,58 @@ const BAND_POWER_CORRECTION = 2 / BLACKMAN_MEAN_SQUARE;
 
 type AudioContextWithSink = AudioContext & { setSinkId?: (sinkId: string) => Promise<void> };
 
+/**
+ * Plays mono samples pushed from the main process (PipeWire capture) into the graph.
+ * A small jitter buffer smooths out IPC timing; it only feeds the analyser, never the speakers.
+ */
+const NATIVE_FEED_WORKLET = `
+class NativeFeed extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.buffer = new Float32Array(sampleRate * 2);
+    this.read = 0; this.write = 0; this.count = 0; this.primed = false;
+    this.port.onmessage = (event) => {
+      const data = event.data;
+      for (let i = 0; i < data.length; i++) {
+        this.buffer[this.write] = data[i];
+        this.write = (this.write + 1) % this.buffer.length;
+        if (this.count < this.buffer.length) this.count++;
+        else this.read = (this.read + 1) % this.buffer.length; // overrun: drop oldest
+      }
+      if (this.count > sampleRate * 0.06) this.primed = true;
+    };
+  }
+  process(inputs, outputs) {
+    const out = outputs[0][0];
+    if (!this.primed) { out.fill(0); return true; }
+    for (let i = 0; i < out.length; i++) {
+      if (this.count > 0) {
+        out[i] = this.buffer[this.read];
+        this.read = (this.read + 1) % this.buffer.length;
+        this.count--;
+      } else {
+        out[i] = 0;
+        this.primed = false; // underrun: wait for the buffer to refill
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('native-feed', NativeFeed);
+`;
+
+/** PipeWire multichannel capture, available in the desktop app on Linux. */
+export const nativeAudioApi = (): ElectronNativeAudioAPI | undefined =>
+  typeof window !== 'undefined' ? window.electronAPI?.nativeAudio : undefined;
+
+export async function listNativeSources(): Promise<NativeAudioSource[]> {
+  try {
+    return (await nativeAudioApi()?.listSources()) ?? [];
+  } catch {
+    return [];
+  }
+}
+
 /** Paul Kellet's refined pink noise filter. Returns the buffer and its RMS level in dBFS. */
 function createPinkNoise(context: AudioContext): { buffer: AudioBuffer; rmsDbfs: number } {
   const length = context.sampleRate * NOISE_SECONDS;
@@ -81,6 +133,17 @@ export class RTAEngine {
   private inputGain: GainNode | null = null;
   private inputChannelCount = 0;
   private inputChannel: InputChannel = 0;
+
+  private nativeNode: AudioWorkletNode | null = null;
+  private nativeCleanup: Array<() => void> = [];
+  private workletLoaded: BaseAudioContext | null = null;
+  private nativeEndedListeners = new Set<(reason: string) => void>();
+
+  /** Notified when a native capture stops on its own (device unplugged, PipeWire restarted, ...). */
+  onNativeEnded(listener: (reason: string) => void): () => void {
+    this.nativeEndedListeners.add(listener);
+    return () => this.nativeEndedListeners.delete(listener);
+  }
 
   private noise: { buffer: AudioBuffer; rmsDbfs: number } | null = null;
   private noiseSource: AudioBufferSourceNode | null = null;
@@ -141,7 +204,62 @@ export class RTAEngine {
     return { label: track?.label ?? 'Unknown input', channelCount: this.inputChannelCount };
   }
 
+  /**
+   * Opens every channel of a PipeWire source (e.g. all 18 XR18 USB inputs).
+   * The browser path (startInput) only ever gets 2 channels on Linux.
+   */
+  async startNativeInput(source: string): Promise<InputInfo> {
+    const api = nativeAudioApi();
+    if (!api) throw new Error('Multichannel capture is only available in the desktop app on Linux');
+    const context = await this.ensureContext();
+    this.stopInput();
+
+    if (this.workletLoaded !== context) {
+      const url = URL.createObjectURL(new Blob([NATIVE_FEED_WORKLET], { type: 'application/javascript' }));
+      try {
+        await context.audioWorklet.addModule(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      this.workletLoaded = context;
+    }
+
+    const channel: number | 'mix' = this.inputChannel;
+    const result = await api.start({ source, rate: context.sampleRate, channel });
+    if (!result.success) throw new Error(result.message);
+
+    const node = new AudioWorkletNode(context, 'native-feed', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+    this.nativeNode = node;
+    this.inputGain = context.createGain();
+    this.inputGain.gain.value = 1; // channel selection / averaging happens in the main process
+    node.connect(this.inputGain);
+    this.inputGain.connect(this.analyser!);
+
+    this.nativeCleanup = [
+      api.onData(samples => node.port.postMessage(samples)),
+      api.onEnded(reason => {
+        if (this.nativeNode !== node) return;
+        this.stopInput();
+        this.nativeEndedListeners.forEach(listener => listener(reason));
+      }),
+    ];
+
+    this.inputChannelCount = result.channelCount;
+    if (typeof this.inputChannel === 'number' && this.inputChannel >= this.inputChannelCount) {
+      this.setInputChannel(0);
+    }
+    this.resetAveraging();
+    return { label: result.label, channelCount: result.channelCount };
+  }
+
   stopInput(): void {
+    if (this.nativeNode) {
+      this.nativeCleanup.forEach(fn => fn());
+      this.nativeCleanup = [];
+      this.nativeNode.disconnect();
+      this.nativeNode = null;
+      void nativeAudioApi()?.stop();
+    }
     this.inputGain?.disconnect();
     this.splitter?.disconnect();
     this.source?.disconnect();
@@ -154,12 +272,16 @@ export class RTAEngine {
   }
 
   get isInputActive(): boolean {
-    return this.stream !== null;
+    return this.stream !== null || this.nativeNode !== null;
   }
 
   setInputChannel(channel: InputChannel): void {
     this.inputChannel = channel;
-    this.routeInputChannel();
+    if (this.nativeNode) {
+      void nativeAudioApi()?.setChannel(channel);
+    } else {
+      this.routeInputChannel();
+    }
     this.resetAveraging();
   }
 
@@ -270,7 +392,7 @@ export class RTAEngine {
 
   /** Reads the current spectrum. Call once per animation frame while the input is active. */
   readFrame(): RTAFrame | null {
-    if (!this.context || !this.analyser || !this.stream) return null;
+    if (!this.context || !this.analyser || !this.isInputActive) return null;
 
     this.analyser.getFloatFrequencyData(this.spectrum);
     spectrumToBandPowers(this.spectrum, this.context.sampleRate, FFT_SIZE, this.bandPowers);
@@ -303,6 +425,7 @@ export class RTAEngine {
 
   async dispose(): Promise<void> {
     this.stopInput();
+    this.workletLoaded = null;
     this.noiseSource?.stop();
     this.noiseSource = null;
     this.noiseGain = null;

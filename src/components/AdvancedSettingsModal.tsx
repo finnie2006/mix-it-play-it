@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { hasStoredPassword, isPasswordProtectionEnabled, setPasswordProtection, verifyPassword } from '@/services/passwordService';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +22,6 @@ interface AdvancedSettingsModalProps {
 
 interface StoredAdvancedSettings {
   passwordProtectionEnabled?: boolean;
-  password?: string;
   autoConnectEnabled?: boolean;
   autoConnectIP?: string;
 }
@@ -47,8 +47,10 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [passwordProtectionEnabled, setPasswordProtectionEnabled] = useState(stored.passwordProtectionEnabled ?? false);
-  const [password, setPassword] = useState(stored.password ?? '');
-  const [confirmPassword, setConfirmPassword] = useState(stored.password ?? '');
+  // Never pre-filled: only a hash is stored. Empty means "keep the current password".
+  const [password, setPassword] = useState('');
+  const [hasExistingPassword, setHasExistingPassword] = useState(hasStoredPassword);
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [autoConnectEnabled, setAutoConnectEnabled] = useState(stored.autoConnectEnabled ?? false);
@@ -68,21 +70,13 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   const { toast } = useToast();
 
   // Check if password protection is enabled for this modal
-  const checkPasswordRequired = () => {
-    const savedSettings = localStorage.getItem('advancedSettings');
-    if (savedSettings) {
-      try {
-        const settings = JSON.parse(savedSettings);
-        return settings.passwordProtectionEnabled && settings.password;
-      } catch (_error) {
-        return false;
-      }
-    }
-    return false;
-  };
+  const checkPasswordRequired = () => isPasswordProtectionEnabled();
 
   // Handle opening the modal
   const handleOpenModal = () => {
+    setPassword('');
+    setConfirmPassword('');
+    setHasExistingPassword(hasStoredPassword());
     if (checkPasswordRequired()) {
       setIsUnlocked(false);
     } else {
@@ -92,25 +86,17 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   };
 
   // Handle password unlock for settings access
-  const handleSettingsUnlock = (enteredPassword: string): boolean => {
-    const savedSettings = localStorage.getItem('advancedSettings');
-    if (savedSettings) {
-      try {
-        const settings = JSON.parse(savedSettings);
-        if (enteredPassword === settings.password) {
-          setIsUnlocked(true);
-          return true;
-        }
-      } catch (_error) {
-        // Handle error
-      }
-    }
-    return false;
+  const handleSettingsUnlock = async (enteredPassword: string): Promise<boolean> => {
+    const ok = await verifyPassword(enteredPassword);
+    if (ok) setIsUnlocked(true);
+    return ok;
   };
 
 
-  const saveSettings = () => {
-    if (passwordProtectionEnabled) {
+  const saveSettings = async () => {
+    // A new password is needed when there is none yet; otherwise empty keeps the current one
+    const changingPassword = password !== '' || confirmPassword !== '' || !hasExistingPassword;
+    if (passwordProtectionEnabled && changingPassword) {
       if (!password.trim()) {
         toast({
           title: "Password Required",
@@ -161,15 +147,27 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
       }
     }
 
-    // Save to localStorage
+    // Save the lock (hashed), then merge the other settings so no other keys are lost
+    try {
+      await setPasswordProtection(passwordProtectionEnabled, passwordProtectionEnabled && changingPassword ? password : undefined);
+    } catch (error) {
+      toast({
+        title: "Password not saved",
+        description: error instanceof Error ? error.message : "Could not store the password.",
+        variant: "destructive",
+      });
+      return;
+    }
     const settings = {
-      passwordProtectionEnabled,
-      password: passwordProtectionEnabled ? password : '',
+      ...loadStoredAdvancedSettings(),
       autoConnectEnabled,
       autoConnectIP: autoConnectEnabled ? autoConnectIP.trim() : '',
     };
 
     localStorage.setItem('advancedSettings', JSON.stringify(settings));
+    setPassword('');
+    setConfirmPassword('');
+    setHasExistingPassword(passwordProtectionEnabled);
 
     // Save time settings separately
     saveTimeSettings(timeSettings);
@@ -189,7 +187,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
 
     // Notify parent components
     if (onPasswordProtectionChange) {
-      onPasswordProtectionChange(passwordProtectionEnabled, passwordProtectionEnabled ? password : '');
+      // The plain password is never handed around; listeners only learn whether the lock is on
+      onPasswordProtectionChange(passwordProtectionEnabled, '');
     }
     
     if (onAutoConnectChange) {
@@ -496,7 +495,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Enter password"
+                        placeholder={hasExistingPassword ? "Leave empty to keep the current password" : "Enter password"}
                         className="pr-10 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400 focus:border-green-500"
                       />
                       <Button

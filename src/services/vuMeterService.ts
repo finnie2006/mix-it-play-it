@@ -1,3 +1,5 @@
+import { BridgeClient, BridgeMessage, bridgeClient } from './bridgeClient';
+
 export interface VUMeterData {
   channels: number[];
   buses: number[]; // 6 bus meters from /meters/1
@@ -21,98 +23,43 @@ export interface FaderMapping {
 export class VUMeterService {
   private subscribers: Set<(data: VUMeterData) => void> = new Set();
   private mappingSubscribers: Set<(mappings: FaderMapping[]) => void> = new Set();
-  private ws: WebSocket | null = null;
-  private connected: boolean = false;
-  private reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private firmwareVersion: string | null = null;
   private firmwareSubscribers: Set<(fw: FirmwareVersionData) => void> = new Set();
+  private cleanup: Array<() => void> = [];
 
-  constructor(private bridgeHost: string = 'localhost', private bridgePort: number = 8080) {}
+  constructor(private readonly bridge: BridgeClient = bridgeClient) {}
 
+  /** Subscribes to meters on the shared bridge connection (re-subscribes after reconnects). */
   async connect(): Promise<boolean> {
+    if (this.cleanup.length === 0) {
+      this.cleanup.push(
+        this.bridge.subscribe(message => this.handleMessage(message)),
+        this.bridge.onOpen(() => {
+          this.bridge.send({ type: 'subscribe_meters' });
+          this.bridge.send({ type: 'get_fader_mappings' });
+        }),
+      );
+    }
     try {
-      const wsUrl = `ws://${this.bridgeHost}:${this.bridgePort}`;
-      console.log('📊 Connecting to VU meter service:', wsUrl);
-      
-      this.ws = new WebSocket(wsUrl);
-
-      return new Promise((resolve) => {
-        if (!this.ws) {
-          resolve(false);
-          return;
-        }
-
-        this.ws.onopen = () => {
-          console.log('📊 VU meter service connected');
-          this.connected = true;
-          
-          // Subscribe to meters
-          this.ws?.send(JSON.stringify({
-            type: 'subscribe_meters'
-          }));
-
-          // Request fader mappings
-          this.ws?.send(JSON.stringify({
-            type: 'get_fader_mappings'
-          }));
-          
-          resolve(true);
-        };
-
-        this.ws.onmessage = (event) => {
-          try {
-            const message = JSON.parse(event.data);
-
-            if (message.type === 'vu_meters' && message.data) {
-              this.notifySubscribers(message.data);
-            } else if (message.type === 'fader_mappings' && message.mappings) {
-              this.notifyMappingSubscribers(message.mappings);
-            } else if (message.type === 'firmware_version' && message.version) {
-              this.firmwareVersion = message.version;
-              this.notifyFirmwareSubscribers({
-                version: message.version,
-                timestamp: message.timestamp || Date.now()
-              });
-            }
-          } catch (error) {
-            console.error('📊 Error parsing VU meter message:', error);
-          }
-        };
-
-        this.ws.onclose = () => {
-          console.log('📊 VU meter service disconnected');
-          this.connected = false;
-          this.attemptReconnect();
-        };
-
-        this.ws.onerror = (error) => {
-          console.error('📊 VU meter service error:', error);
-          this.connected = false;
-          resolve(false);
-        };
-
-        // Timeout after 5 seconds
-        setTimeout(() => {
-          if (!this.connected) {
-            resolve(false);
-          }
-        }, 5000);
-      });
-    } catch (error) {
-      console.error('📊 Failed to connect to VU meter service:', error);
+      await this.bridge.waitForOpen();
+      return true;
+    } catch {
       return false;
     }
   }
 
-  private attemptReconnect() {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
+  private handleMessage(message: BridgeMessage) {
+    if (message.type === 'vu_meters' && message.data) {
+      this.notifySubscribers(message.data);
+    } else if (message.type === 'fader_mappings' && message.mappings) {
+      this.notifyMappingSubscribers(message.mappings);
+    } else if (message.type === 'firmware_version' && message.version) {
+      this.firmwareVersion = message.version;
+      this.notifyFirmwareSubscribers({
+        version: message.version,
+        timestamp: message.timestamp || Date.now()
+      });
     }
-
-    this.reconnectTimeout = setTimeout(() => {
-      console.log('📊 Attempting to reconnect VU meter service...');
-      this.connect();
-    }, 3000);
   }
 
   onMeterUpdate(callback: (data: VUMeterData) => void) {
@@ -149,23 +96,15 @@ export class VUMeterService {
   }
 
   disconnect() {
-    if (this.reconnectTimeout) {
-      clearTimeout(this.reconnectTimeout);
-      this.reconnectTimeout = null;
-    }
-    
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
-    
-    this.connected = false;
+    this.cleanup.forEach(fn => fn());
+    this.cleanup = [];
     this.subscribers.clear();
     this.mappingSubscribers.clear();
   }
 
+
   isConnected(): boolean {
-    return this.connected;
+    return this.bridge.isOpen;
   }
 
   getFirmwareVersion(): string | null {

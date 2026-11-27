@@ -1,5 +1,5 @@
-
 import React, { useState, useEffect } from 'react';
+import { bridgeClient } from '@/services/bridgeClient';
 import { Card } from '@/components/ui/card';
 import { FaderChannel } from '@/components/FaderChannel';
 import { DynamicsMeterStrip } from '@/components/DynamicsMeterStrip';
@@ -30,64 +30,29 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
   const maxChannels = mixerModel === 'X-Air 16' ? 12 : 16;
   
   // Dynamics meter state
-  const [_websocket, setWebsocket] = useState<WebSocket | null>(null);
   const [dynamicsData, setDynamicsData] = useState<{ gate: number; comp: number }[]>(() =>
     Array(16)
       .fill(null)
       .map(() => ({ gate: 0, comp: 0 }))
   );
 
-  // Connect to WebSocket for dynamics data
+  // Dynamics meters from the shared bridge connection (re-subscribed after reconnects)
   useEffect(() => {
-    let ws: WebSocket | null = null;
-
-    const connectWebSocket = () => {
-      try {
-        ws = new WebSocket('ws://localhost:8080');
-
-        ws.onopen = () => {
-          setWebsocket(ws);
-          // Request dynamics meters subscription
-          if (ws) {
-            ws.send(JSON.stringify({ type: 'subscribe_dynamics' }));
-          }
-        };
-
-        ws.onmessage = (event) => {
-          try {
-            const data = JSON.parse(event.data);
-            if (data.type === 'dynamics_meters') {
-              setDynamicsData(
-                data.channels ||
-                  Array(16)
-                    .fill(null)
-                    .map(() => ({ gate: 0, comp: 0 }))
-              );
-            }
-          } catch (_error) {
-            // Ignore non-JSON messages
-          }
-        };
-
-        ws.onerror = () => {
-          setWebsocket(null);
-        };
-
-        ws.onclose = () => {
-          setWebsocket(null);
-          setTimeout(connectWebSocket, 3000);
-        };
-      } catch (_error) {
-        setTimeout(connectWebSocket, 3000);
+    const stopMessages = bridgeClient.subscribe((data) => {
+      if (data.type === 'dynamics_meters') {
+        setDynamicsData(
+          data.channels ||
+            Array(16)
+              .fill(null)
+              .map(() => ({ gate: 0, comp: 0 }))
+        );
       }
-    };
-
-    connectWebSocket();
-
+    });
+    const stopOpen = bridgeClient.onOpen(() => bridgeClient.send({ type: 'subscribe_dynamics' }));
+    bridgeClient.start();
     return () => {
-      if (ws) {
-        ws.close();
-      }
+      stopMessages();
+      stopOpen();
     };
   }, []);
 

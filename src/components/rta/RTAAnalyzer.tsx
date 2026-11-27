@@ -32,6 +32,7 @@ import {
   AveragingMode,
   InputChannel,
   listAudioDevices,
+  listNativeSources,
   OutputRouting,
   RTAEngine,
 } from '@/services/rtaService';
@@ -86,6 +87,11 @@ const PLACEHOLDER_ID = /^(input|output)-\d+$/;
 const deviceValue = (device: MediaDeviceInfo, index: number, kind: 'input' | 'output') => device.deviceId || `${kind}-${index}`;
 const realDeviceId = (value: string) => (value && !PLACEHOLDER_ID.test(value) ? value : undefined);
 
+// PipeWire sources (all channels of a multichannel interface) are listed as "native:<node name>"
+const NATIVE_PREFIX = 'native:';
+const nativeValue = (source: NativeAudioSource) => `${NATIVE_PREFIX}${source.name}`;
+const nativeSourceName = (value: string) => (value.startsWith(NATIVE_PREFIX) ? value.slice(NATIVE_PREFIX.length) : null);
+
 const averagePositions = (positions: Position[]): number[] =>
   Array.from({ length: BAND_COUNT }, (_, i) =>
     powerToDb(positions.reduce((sum, p) => sum + dbToPower(p.levelsDb[i]), 0) / positions.length),
@@ -119,6 +125,7 @@ export const RTAAnalyzer: React.FC = () => {
 
   // Devices
   const [inputs, setInputs] = useState<MediaDeviceInfo[]>([]);
+  const [nativeSources, setNativeSources] = useState<NativeAudioSource[]>([]);
   const [outputs, setOutputs] = useState<MediaDeviceInfo[]>([]);
   const [inputDeviceId, setInputDeviceId] = useState('');
   const [outputDeviceId, setOutputDeviceId] = useState('default');
@@ -126,6 +133,8 @@ export const RTAAnalyzer: React.FC = () => {
   // Input
   const [inputActive, setInputActive] = useState(false);
   const [inputChannelCount, setInputChannelCount] = useState(0);
+  const selectedNative = nativeSources.find(source => nativeValue(source) === inputDeviceId);
+  const isPlayback = selectedNative?.kind === 'playback';
   const [inputChannel, setInputChannel] = useState<InputChannel>(0);
   const [level, setLevel] = useState({ rmsDbfs: -Infinity, peakDbfs: -Infinity, snrDb: null as number | null });
 
@@ -157,13 +166,22 @@ export const RTAAnalyzer: React.FC = () => {
 
   const refreshDevices = useCallback(
     () =>
-      listAudioDevices()
-        .then(devices => {
+      Promise.all([listAudioDevices(), listNativeSources()])
+        .then(([devices, native]) => {
+          // Only multichannel sources add something over the browser's own (stereo) inputs
+          const multichannel = native
+            .filter(source => source.channels > 2)
+            .sort((a, b) => Number(a.kind === 'playback') - Number(b.kind === 'playback'));
           setInputs(devices.inputs);
+          setNativeSources(multichannel);
           setOutputs(devices.outputs);
-          setInputDeviceId(current =>
-            current && !PLACEHOLDER_ID.test(current) ? current : devices.inputs[0] ? deviceValue(devices.inputs[0], 0, 'input') : '',
-          );
+          setInputDeviceId(current => {
+            if (current && !PLACEHOLDER_ID.test(current)) return current;
+            // Prefer the input with the most channels, so every mixer input is reachable
+            const widest = multichannel.filter(source => source.kind === 'input').sort((a, b) => b.channels - a.channels)[0];
+            if (widest) return nativeValue(widest);
+            return devices.inputs[0] ? deviceValue(devices.inputs[0], 0, 'input') : '';
+          });
         })
         .catch(error => console.warn('Could not enumerate audio devices:', error)),
     [],
@@ -189,6 +207,20 @@ export const RTAAnalyzer: React.FC = () => {
 
   // Stop all audio when leaving the RTA tab
   useEffect(() => () => void engine.dispose(), [engine]);
+
+  // A PipeWire capture can stop on its own (interface unplugged, PipeWire restarted)
+  useEffect(
+    () =>
+      engine.onNativeEnded(reason => {
+      captureRef.current = null;
+      liveLevelsRef.current = null;
+      setCapture(null);
+      setInputActive(false);
+      setLevel({ rmsDbfs: -Infinity, peakDbfs: -Infinity, snrDb: null });
+      toast({ title: 'Measurement input stopped', description: reason, variant: 'destructive' });
+      }),
+    [engine, toast],
+  );
 
   // ---- Measurement loop --------------------------------------------------------
 
@@ -255,7 +287,8 @@ export const RTAAnalyzer: React.FC = () => {
 
   const startInput = async (deviceId = inputDeviceId) => {
     try {
-      const info = await engine.startInput(realDeviceId(deviceId));
+      const native = nativeSourceName(deviceId);
+      const info = native ? await engine.startNativeInput(native) : await engine.startInput(realDeviceId(deviceId));
       setInputChannelCount(info.channelCount);
       setInputChannel(current => (typeof current === 'number' && current >= info.channelCount ? 0 : current));
       engine.setInputChannel(typeof inputChannel === 'number' && inputChannel >= info.channelCount ? 0 : inputChannel);
@@ -269,7 +302,9 @@ export const RTAAnalyzer: React.FC = () => {
         title: 'Could not open the measurement mic',
         description: error instanceof Error && error.name === 'NotAllowedError'
           ? 'Microphone access was denied. Allow it in your system privacy settings.'
-          : 'Check that the device is connected and not in use by another application.',
+          : nativeSourceName(deviceId) && error instanceof Error
+            ? error.message
+            : 'Check that the device is connected and not in use by another application.',
         variant: 'destructive',
       });
     }
@@ -424,23 +459,40 @@ export const RTAAnalyzer: React.FC = () => {
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-xs text-slate-400">Input device</Label>
-                <Select value={inputDeviceId} onValueChange={handleInputDeviceChange} disabled={inputs.length === 0}>
+                <Select value={inputDeviceId} onValueChange={handleInputDeviceChange} disabled={inputs.length === 0 && nativeSources.length === 0}>
                   <SelectTrigger className={fieldClass}>
                     <SelectValue placeholder="No input devices found" />
                   </SelectTrigger>
                   <SelectContent className={selectContentClass}>
+                    {nativeSources.map(source => (
+                      <SelectItem key={nativeValue(source)} value={nativeValue(source)}>
+                        {source.kind === 'playback'
+                          ? `${source.description}: playback to device (all ${source.channels} USB returns)`
+                          : `${source.description} (all ${source.channels} channels)`}
+                      </SelectItem>
+                    ))}
                     {inputs.map((device, i) => (
                       <SelectItem key={deviceValue(device, i, 'input')} value={deviceValue(device, i, 'input')}>
-                        {deviceLabel(device, i, 'Input')}
+                        {deviceLabel(device, i, 'Input')}{nativeSources.length > 0 ? ' (2 channels)' : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {nativeSources.length > 0 && !nativeSourceName(inputDeviceId) && (
+                  <p className="text-xs text-amber-300">
+                    This route only delivers USB channels 1–2. Pick an "all channels" input to measure on any other channel.
+                  </p>
+                )}
+                {selectedNative?.kind === 'playback' && (
+                  <p className="text-xs text-slate-400">
+                    Measures what the computer sends to the mixer (e.g. a channel with source USB 1/2), before the mixer's EQ and dynamics.
+                  </p>
+                )}
               </div>
 
               {inputActive && inputChannelCount > 1 && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-slate-400">Mic channel ({inputChannelCount} available)</Label>
+                  <Label className="text-xs text-slate-400">{isPlayback ? 'USB return' : 'Mic channel'} ({inputChannelCount} available)</Label>
                   <Select value={String(inputChannel)} onValueChange={handleInputChannelChange}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
@@ -448,7 +500,7 @@ export const RTAAnalyzer: React.FC = () => {
                     <SelectContent className={selectContentClass}>
                       {Array.from({ length: inputChannelCount }, (_, i) => (
                         <SelectItem key={i} value={String(i)}>
-                          Channel {i + 1}
+                          {isPlayback ? 'USB return' : 'Channel'} {i + 1}
                         </SelectItem>
                       ))}
                       <SelectItem value="mix">All channels (average)</SelectItem>

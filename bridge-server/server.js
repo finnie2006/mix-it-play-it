@@ -26,8 +26,16 @@ function loadSettings() {
 
   return {
     mixer: {
-      ip: process.env.MIXER_IP || settings.mixer?.ip || '192.168.1.67',
+      // No default: the bridge must not talk to whatever device happens to own a guessed IP.
+      // The app sends the configured IP (update_mixer_ip); headless mode sets MIXER_IP.
+      ip: process.env.MIXER_IP || settings.mixer?.ip || '',
       port: parseInt(process.env.MIXER_PORT) || settings.mixer?.port || 10024
+    },
+    bridge: {
+      // Only reachable from this computer unless explicitly opened up.
+      host: process.env.BRIDGE_HOST || settings.bridge?.host || '127.0.0.1',
+      // Required for connections from other computers (ws://host:8080/?token=...).
+      token: process.env.BRIDGE_TOKEN || settings.bridge?.token || ''
     },
     radioSoftware: settings.radioSoftware || {
       type: 'mairlist',
@@ -55,9 +63,11 @@ const config = loadSettings();
 let MIXER_IP = config.mixer.ip;
 const MIXER_PORT = config.mixer.port;
 const BRIDGE_PORT = parseInt(process.env.BRIDGE_PORT) || 8080;
+const BRIDGE_HOST = config.bridge.host;
+const BRIDGE_TOKEN = config.bridge.token;
 const LOCAL_OSC_PORT = 10023;
 
-console.log(`🎛️ X-Air Bridge starting on port ${BRIDGE_PORT}...`);
+console.log(`🎛️ X-Air Bridge starting on ${BRIDGE_HOST}:${BRIDGE_PORT}...`);
 
 // Radio software configuration - Load from settings
 let radioConfig = config.radioSoftware.enabled ? config.radioSoftware : null;
@@ -215,24 +225,31 @@ function processSpeakerMute() {
     return state && state.value >= speakerMuteConfig.threshold && !state.muted;
   });
 
-  // Only send command if mute state has changed
+  // Only send command if mute state has changed. The state only changes when the
+  // command went out, so a dropped command is retried on the next fader update.
   if (shouldMute !== isSpeakerMuted) {
-    isSpeakerMuted = shouldMute;
-    
     if (shouldMute) {
       console.log(`🔇 Muting speakers - mic channels active (channels: ${effectiveTriggerChannels.join(', ')})`);
-      sendSpeakerMuteCommand(true);
     } else {
       console.log(`🔊 Unmuting speakers - no mic channels active`);
-      sendSpeakerMuteCommand(false);
+    }
+    if (sendSpeakerMuteCommand(shouldMute)) {
+      isSpeakerMuted = shouldMute;
     }
   }
 }
 
+/** Returns true when the new state took effect (sent, or indicator-only mode). */
 function sendSpeakerMuteCommand(mute) {
-  if (!speakerMuteConfig || !oscPort || !oscPort.socket) {
-    return;
+  if (!speakerMuteConfig) return false;
+
+  // Indicator only: never touch a bus or mute group
+  if (speakerMuteConfig.muteType === 'none') {
+    broadcastSpeakerMuteStatus(mute);
+    return true;
   }
+
+  if (!oscPort || !oscPort.socket) return false;
 
   let oscCommand;
 
@@ -255,6 +272,7 @@ function sendSpeakerMuteCommand(mute) {
 
   // Broadcast speaker mute status to clients
   broadcastSpeakerMuteStatus(mute);
+  return true;
 }
 
 // Fader mapping processing function
@@ -268,6 +286,8 @@ function processFaderUpdate(channel, value) {
 
   const previousValue = currentState.value;
   currentState.value = value;
+  // Store before the speaker-mute check so it sees a channel's very first update
+  faderStates.set(channel, currentState);
 
   // Process speaker mute logic
   processSpeakerMute();
@@ -953,27 +973,89 @@ async function sendRadioCommand(command, config) {
     });
 }
 
-// Create OSC UDP port with initial configuration
+// Create OSC UDP port with initial configuration.
+// It is only opened once a mixer IP is known (see bottom of file and updateMixerIP).
 let oscPort = new osc.UDPPort({
     localAddress: '0.0.0.0',
     localPort: LOCAL_OSC_PORT,
-    remoteAddress: MIXER_IP,
+    remoteAddress: MIXER_IP || '127.0.0.1',
     remotePort: MIXER_PORT,
     metadata: true
 });
 
+// ---- WebSocket access control -------------------------------------------------
+// Any web page open in a browser on this computer can open ws://localhost:8080,
+// so connections are checked before they can load scenes or fire radio commands.
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
+const EXTRA_ALLOWED_ORIGINS = (process.env.BRIDGE_ALLOWED_ORIGINS || '')
+    .split(',').map(o => o.trim()).filter(Boolean);
+
+function isAllowedOrigin(origin) {
+    // Node clients and tools send no Origin; the packaged Electron app loads from file://
+    if (!origin || origin === 'null' || origin.startsWith('file://')) return true;
+    if (EXTRA_ALLOWED_ORIGINS.includes(origin)) return true;
+    try {
+        return LOCAL_HOSTNAMES.has(new URL(origin).hostname);
+    } catch {
+        return false;
+    }
+}
+
+function tokenMatches(provided) {
+    if (!BRIDGE_TOKEN || typeof provided !== 'string') return false;
+    const a = Buffer.from(provided);
+    const b = Buffer.from(BRIDGE_TOKEN);
+    return a.length === b.length && require('crypto').timingSafeEqual(a, b);
+}
+
+function verifyClient({ origin, req }) {
+    if (!isAllowedOrigin(origin)) {
+        console.warn(`🛡️ Rejected bridge connection from web origin ${origin}`);
+        return false;
+    }
+    const remote = req.socket.remoteAddress;
+    if (LOOPBACK_ADDRESSES.has(remote)) return true;
+
+    // Connections from other computers need the shared token
+    let token = null;
+    try {
+        token = new URL(req.url, 'ws://bridge').searchParams.get('token');
+    } catch {
+        token = null;
+    }
+    if (tokenMatches(token)) return true;
+    console.warn(`🛡️ Rejected bridge connection from ${remote}: ${BRIDGE_TOKEN ? 'invalid token' : 'no BRIDGE_TOKEN configured'}`);
+    return false;
+}
+
 // Create WebSocket server
 const wss = new WebSocket.Server({
+    host: BRIDGE_HOST,
     port: BRIDGE_PORT,
-    perMessageDeflate: false
+    perMessageDeflate: false,
+    maxPayload: 1024 * 1024,
+    verifyClient
 });
+
+if (!LOOPBACK_ADDRESSES.has(BRIDGE_HOST) && BRIDGE_HOST !== 'localhost') {
+    console.warn(`⚠️ Bridge is listening on ${BRIDGE_HOST}: reachable from the network.` +
+        (BRIDGE_TOKEN ? ' Remote clients must pass ?token=.' : ' No BRIDGE_TOKEN set, so remote clients will be rejected.'));
+}
 
 // Track connected clients
 const clients = new Set();
 
 // Function to update mixer IP and restart OSC connection
+const MIXER_HOST_PATTERN = /^(\d{1,3}\.){3}\d{1,3}$|^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$/;
+
 function updateMixerIP(newIP) {
-    if (newIP === MIXER_IP) return;
+    if (typeof newIP !== 'string' || !MIXER_HOST_PATTERN.test(newIP.trim())) {
+        console.warn(`🛡️ Ignoring invalid mixer address: ${String(newIP).slice(0, 64)}`);
+        return;
+    }
+    newIP = newIP.trim();
+    if (newIP === MIXER_IP && oscPort && oscPort.socket) return;
 
     console.log(`🔄 Updating mixer IP from ${MIXER_IP} to ${newIP}`);
     MIXER_IP = newIP;
@@ -1412,7 +1494,11 @@ function setupOSCHandlers() {
 
 // Open initial OSC port
 setupOSCHandlers();
-oscPort.open();
+if (MIXER_IP) {
+    oscPort.open();
+} else {
+    console.log('🎛️ No mixer IP configured yet - waiting for the app to send one');
+}
 
 // Handle WebSocket connections
 wss.on('connection', (ws) => {

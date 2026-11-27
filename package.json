@@ -65,7 +65,6 @@
     "osc": "^2.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^8.4.0",
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
@@ -150,12 +149,14 @@
     "linux": {
       "icon": "assets/logo.png",
       "target": "AppImage",
-      "category": "AudioVideo"
+      "category": "AudioVideo",
+      "syncDesktopName": true
     }
   },
   "overrides": {
     "ws": "^8.22.0",
     "minimatch@9": "^11.0.9",
     "minimatch@10": "^11.0.9"
-  }
+  },
+  "desktopName": "xair-radio-control.desktop"
 }
