@@ -31,6 +31,7 @@ jobs:
               dist-electron/*.exe
               dist-electron/*.exe.blockmap
               dist-electron/latest.yml
+              dist-electron/latest.yml
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -70,12 +71,15 @@ jobs:
           path: ${{ matrix.artifact_path }}
           retention-days: 30
 
-  # Create a release if this is a tag push
+  # Attach the installers to a release when it is published
   release:
     needs: build
     runs-on: ubuntu-latest
     if: github.event_name == 'release' && github.event.action == 'published'
-    
+    # Attaching files to the release needs write access; the default token is read-only
+    permissions:
+      contents: write
+
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -86,7 +90,7 @@ jobs:
         run: ls -la artifacts
 
       - name: Upload release assets
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: |
             artifacts/linux-build/*
