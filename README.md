@@ -14,14 +14,19 @@
   <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-1.0.0-blue.svg" alt="Version" /></a>
 </p>
 
-<img width="1917" height="1080" alt="X-Air Radio Control dashboard" src="https://github.com/user-attachments/assets/976d5293-3ac5-4ad3-a7bc-c4c0f9a3d9b0" />
+<p align="center">
+  <img src="docs/screenshots/broadcast-dashboard.png" alt="Broadcasting dashboard: on-air bar, now playing, channel and microphone meters, studio clock and output meters" />
+</p>
 
 ## 🎯 Overview
 
 X-Air Radio Control is a desktop app (Electron) for Behringer X-Air 16/18 digital mixers. It turns
-the mixer into the heart of a radio studio: faders start and stop your playout software, open
-microphones mute the studio speakers, a silence alarm watches the output, and a Stream Deck can
-drive it all through Bitfocus Companion.
+the mixer into the heart of a radio studio: faders start and stop the players, open microphones
+mute the studio speakers, a silence alarm watches the output, and a Stream Deck can drive it all
+through Bitfocus Companion.
+
+It has its own **playout** (players, playlist with automation, cartwall, voice tracks), and it can
+also drive mAirList, RadioDJ or anything with an HTTP API.
 
 ## ✨ Features
 
@@ -34,8 +39,36 @@ drive it all through Bitfocus Companion.
 - 📝 **Channel names and colours**, plus copying and swapping whole channels
 - 🎧 **Monitor control** for studio speakers and headphones
 
+### Playout
+- ▶️ **Two or three players** plus a **cartwall**, each on its own audio output. On Linux that can
+  be any channel pair of a multichannel interface such as the XR18's USB channels
+- 🎚️ **Fader start**: the players and the cartwall start and stop with their mixer fader, or with
+  the channel's mute button (the START/STOP buttons of the Mixing Station layout). A player whose
+  channel is closed keeps its track loaded; automation simply skips it
+- 🤖 **Automation**: the playlist runs by itself, alternating players or through one player,
+  with mix points, loudness normalisation and a fade button
+- ✂️ **Mix editor** to set cue in/out, intro and start-next points on the waveform, with pre-listen
+- 🎙️ **Voice tracks**: record from any input (on Linux a single XR18 USB channel), then place the
+  voice between the songs around it in the voice track editor. The music ducks underneath it
+- 🕒 **Fixed times** (24-hour clock), hard (the item on air fades out) or soft (it follows)
+- 📚 **Library** of your music folders with tags, search and drag & drop
+- Plays MP3, WAV, FLAC, OGG/Opus, M4A/AAC and WebM
+
+<p align="center">
+  <img src="docs/screenshots/playout.png" alt="Playout: three players, playlist, library and cartwall" />
+</p>
+
+### On air
+- 🛟 **Dead-air protection**: when nothing plays (or the mixer output goes silent) the next item
+  starts, with a **fallback folder** for when the playlist runs out
+- 💥 **Crash recovery**: after a crash or forced restart, what was on air continues where it was
+- 📋 **As-run log**: every item that went on air, as a daily CSV for royalty reports
+- 📡 **Now playing**: to a text file (encoder, OBS), a webhook, or the Icecast/Shoutcast stream title
+- 🚨 **Connection alert** when the mixer or the bridge drops out
+
 ### Radio
-- 📻 **Fader start**: a fader moving up or down (or a mute) sends a command to your playout software
+- 📻 **Fader start for other software**: a fader moving up or down (or a mute) sends a command to
+  mAirList, RadioDJ or any HTTP endpoint
 - 🔇 **Speaker mute**: studio speakers mute while a microphone is open (bus, mute group, or indicator only)
 - 🔊 **Silence alarm** on Main LR, a bus or chosen channels
 - 🕐 **Broadcast clock** for on-air timing
@@ -51,6 +84,12 @@ drive it all through Bitfocus Companion.
 - 🔐 **Password protection** for settings
 - 🎨 **Colour schemes**, including a Windows Classic theme
 - 🌐 **Cloud sync** of settings between studio computers
+- ⬆️ **Automatic updates** from GitHub releases (installer and AppImage). The app never restarts
+  for an update while something is on air
+
+<p align="center">
+  <img src="docs/screenshots/mixer-dashboard.png" alt="Mixer dashboard with fader mappings" width="800" />
+</p>
 
 ## 🔌 Integrations
 
@@ -97,10 +136,19 @@ All endpoints, the access rules and remote use (with a token) are in
 
 1. **Download** the latest release from the [Releases](https://github.com/finnie2006/mix-it-play-it/releases) page:
    - Windows: installer (`…-setup.exe`) or portable (`…-portable.exe`)
-   - Linux: `….AppImage`
-2. **Install** and launch the app.
+   - Linux: `….AppImage` (make it executable: `chmod +x X-Air-Radio-Control-*.AppImage`)
+2. **Install** and launch the app. The Windows installer asks:
+   - for **only you** or **all users** (all users needs administrator rights)
+   - the install folder
+   - whether to **start with Windows**, handy on a dedicated studio PC
+   - whether to add a **Windows Firewall rule**, so the remote dashboard and tablets can reach
+     the app (only for an all-users install)
+
+   On uninstall it asks whether to keep your settings, as-run logs and voice tracks.
 3. **Connect** the mixer: enter the X-Air's IP address (OSC port 10024) and click *Connect*.
 4. **Run the setup wizard** to choose your playout software, microphones and players.
+5. **Playout**: add your music folders in the *Playout* tab, then set each player's output and
+   mixer channel under *Outputs & fader start*.
 
 Your computer and the mixer must be on the same network. You can find the mixer's IP address in
 X-Air Edit or in your router's DHCP client list.
@@ -119,6 +167,9 @@ npm run dev:all        # alternative: Vite + standalone bridge, for working in a
 npm run check          # lint, typecheck, tests and production build
 ```
 
+On Linux under Wayland the window manager draws no title bar for Electron apps, so the app draws
+its own. `MIPI_OZONE_PLATFORM=x11 npm run electron:dev` runs it through XWayland instead.
+
 ## ⌨️ Keyboard Shortcuts
 
 | Shortcut | Action |
@@ -129,6 +180,9 @@ npm run check          # lint, typecheck, tests and production build
 ## 🖥️ System Requirements
 
 - **OS**: Windows 10/11 or Linux (AppImage). macOS builds are possible but untested.
+- **Audio**: any sound card or USB interface. Choosing single channel pairs of a multichannel
+  interface (XR18 USB) needs Linux with PipeWire; on Windows you choose from the devices the
+  driver offers.
 - **Network**: a stable connection to the mixer; wired Ethernet is recommended in the studio.
 - **Display**: 1280×720 or higher (1920×1080 recommended for the dashboards).
 
@@ -137,6 +191,7 @@ npm run check          # lint, typecheck, tests and production build
 ## 📖 Documentation
 
 - [bridge-server/README.md](bridge-server/README.md): the OSC ↔ WebSocket bridge, its HTTP API and environment variables
+- [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
 - [RELEASE_NOTES_v1.0.0.md](RELEASE_NOTES_v1.0.0.md)
@@ -160,7 +215,11 @@ npm run electron:build:mac       # macOS (untested)
 npm run electron:portable        # Windows portable only
 ```
 
-Builds are written to `dist-electron/`.
+Builds are written to `dist-electron/`. The Windows installer's extra pages (start with Windows,
+firewall rule, keeping data on uninstall) are in [assets/installer.nsh](assets/installer.nsh).
+Publishing a GitHub release builds Windows and Linux in GitHub Actions and attaches the installers
+and update files (`latest.yml`, `latest-linux.yml`) that the built-in updater reads. The release
+tag must match the version in `package.json` (e.g. `v1.1.0`).
 
 ### App icon
 
@@ -194,6 +253,7 @@ with or endorsed by Behringer.
 - Built with [Electron](https://www.electronjs.org/), [React](https://react.dev/) and [Vite](https://vite.dev/)
 - UI components from [Radix UI](https://www.radix-ui.com/), styled with [Tailwind CSS](https://tailwindcss.com/)
 - OSC communication via [osc](https://www.npmjs.com/package/osc)
+- Updates via [electron-updater](https://www.electron.build/auto-update)
 
 ---
 

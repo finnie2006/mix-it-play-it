@@ -149,9 +149,23 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
+      "license": "LICENSE",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "installerSidebar": "assets/installer-sidebar.bmp",
+      "uninstallerSidebar": "assets/installer-sidebar.bmp",
+      "installerHeader": "assets/installer-header.bmp",
+      "include": "assets/installer.nsh",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
+      "shortcutName": "X-Air Radio Control",
+      "uninstallDisplayName": "X-Air Radio Control ${version}",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
       "artifactName": "X-Air-Radio-Control-${version}-setup.${ext}"
     },
     "mac": {
@@ -164,7 +178,8 @@
       "category": "AudioVideo",
       "artifactName": "X-Air-Radio-Control-${version}.${ext}",
       "syncDesktopName": true
-    }
+    },
+    "copyright": "Copyright © 2024-2026 Mix It Play It"
   },
   "overrides": {
     "ws": "^8.22.0",
