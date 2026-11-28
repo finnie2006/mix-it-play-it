@@ -100,9 +100,10 @@ def button(x, y, w, h, label, click=(), long_click=(), style="", size=14):
 
 
 def start_stop(x, y, w, h, ch_type, offset):
-    """Toggles the channel on/off (mix.on). X-Air Radio Control turns that into START/STOP
-    for mAirList when the fader mapping has "Listen to mute button" switched on.
-    Lit = channel on = playing."""
+    """Toggles the channel on/off (mix.on). X-Air Radio Control turns that into START/STOP:
+    for the built-in playout when the player's fader start has "Mute button works as
+    start/stop" on (the default), and for mAirList when the fader mapping has "Listen to
+    mute button" on. Lit = channel on = playing (while the fader is open)."""
     return button(x, y, w, h, "START\nSTOP", style="", size=16, click=[
         act("fixedCH", path="mix.on", offset=offset, SoF=False, type=ch_type)])
 

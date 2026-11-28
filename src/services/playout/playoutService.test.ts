@@ -231,6 +231,70 @@ describe('PlayoutService', () => {
     expect(service.getSnapshot().decks.B.status).toBe('ready');
   });
 
+  it('automation skips a closed player and keeps going on the open one', async () => {
+    const service = makeService();
+    service.processFaderUpdate(9, 80);
+    service.processFaderUpdate(11, 0); // player B closed
+    service.setAutomation(true);
+    // B gives its waiting item back
+    expect(service.getSnapshot().decks.B.item).toBeNull();
+    service.setCues(service.getSnapshot().decks.A.item!, { startNext: 30 }, 180);
+    await service.playDeck('A');
+    const a = voices.find(v => v.url === 'media:/m/one.mp3')!;
+    a.position = 30;
+    service.checkAutomation();
+    expect(service.getSnapshot().decks.B.status).toBe('empty');
+    // At the end A takes the next item itself
+    a.end();
+    await vi.waitFor(() => expect(service.getSnapshot().decks.A.status).toBe('playing'));
+    expect(service.getSnapshot().decks.A.item?.id).toBe('two');
+  });
+
+  it('automation does not start a muted player, and loads it again once it opens', async () => {
+    const service = makeService();
+    service.processFaderUpdate(9, 80);
+    service.processFaderUpdate(11, 80);
+    service.processMuteUpdate(11, false);
+    service.processMuteUpdate(11, true); // STOP: B closed
+    service.setAutomation(true);
+    await service.playDeck('A');
+    expect(service.getSnapshot().decks.B.faderOpen).toBe(false);
+    expect(service.getSnapshot().decks.B.item).toBeNull();
+    service.processMuteUpdate(11, false); // B open again
+    expect(service.getSnapshot().decks.B.item?.id).toBe('two');
+  });
+
+  it('the mute button starts and stops a player (START/STOP in Mixing Station)', async () => {
+    const service = makeService();
+    service.processFaderUpdate(9, 80);
+    service.processMuteUpdate(9, true); // first reading: nothing happens
+    expect(service.getSnapshot().decks.A.status).toBe('ready');
+    service.processMuteUpdate(9, false);
+    await vi.waitFor(() => expect(service.getSnapshot().decks.A.status).toBe('playing'));
+    service.processMuteUpdate(9, true);
+    await vi.waitFor(() => expect(service.getSnapshot().decks.A.item?.id).toBe('three'));
+  });
+
+  it('the mute button does not start a player with its fader closed, nor the fader a muted one', async () => {
+    const service = makeService();
+    service.processFaderUpdate(9, 0);
+    service.processMuteUpdate(9, true);
+    service.processMuteUpdate(9, false);
+    expect(service.getSnapshot().decks.A.status).toBe('ready');
+    service.processMuteUpdate(9, true);
+    service.processFaderUpdate(9, 80);
+    expect(service.getSnapshot().decks.A.status).toBe('ready');
+  });
+
+  it('ignores the mute button when that is switched off', async () => {
+    const service = makeService();
+    service.updateDeckSettings('A', { faderStart: { listenToMute: false } });
+    service.processFaderUpdate(9, 80);
+    service.processMuteUpdate(9, true);
+    service.processMuteUpdate(9, false);
+    expect(service.getSnapshot().decks.A.status).toBe('ready');
+  });
+
   it('without automation nothing starts by itself', async () => {
     const service = makeService();
     service.setCues(service.getSnapshot().decks.A.item!, { startNext: 30 }, 180);

@@ -62,6 +62,8 @@ export const useMixer = (config: MixerConfig) => {
       }));
       // NEW: process mute update for fader mappings
       faderMappingService.processMuteUpdate(data.channel, data.muted);
+      // START/STOP (channel on/mute) for the built-in players and cartwall
+      playoutService.processMuteUpdate(data.channel, data.muted);
     });
 
     // NEW: Subscribe to channel name updates

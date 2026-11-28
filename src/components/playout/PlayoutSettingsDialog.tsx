@@ -459,6 +459,11 @@ const SourceSettings: React.FC<SourceSettingsProps> = ({
                 max={link.startThreshold}
                 onChange={stopThreshold => onLink({ stopThreshold })}
               />
+              <label className="flex items-center gap-2 text-xs text-ink-2 sm:col-span-2">
+                <Switch checked={link.listenToMute} onCheckedChange={listenToMute => onLink({ listenToMute })} />
+                Mute button works as start/stop (channel on = start while the fader is open, mute = the action above;
+                e.g. START/STOP in the Mixing Station layout). A muted channel counts as closed.
+              </label>
             </div>
           )}
         </div>

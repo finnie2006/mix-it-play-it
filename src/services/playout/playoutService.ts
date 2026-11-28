@@ -16,6 +16,8 @@ import {
   activeDecks,
   faderEdge,
   fromStored,
+  isChannelClosed,
+  isChannelOpen,
   isFaderOpen,
   moveItem,
   newId,
@@ -231,6 +233,8 @@ export class PlayoutService {
   private previewNext = { slot: new VoiceSlot(), track: null as PlayoutTrack | null, timer: undefined as ReturnType<typeof setTimeout> | undefined };
   private library: LibraryState = { entries: [], scanning: false, progress: null };
   private faderValues = new Map<number, number>();
+  /** Mute state per mixer channel (1-based), as the mixer reports it. */
+  private muteStates = new Map<number, boolean>();
   private analysis: Record<string, TrackAnalysis> = {};
   private analysisProgress: AnalysisProgress = { running: false, done: 0, total: 0, analysed: 0 };
   private dataLoad: Promise<void> | null = null;
@@ -360,7 +364,7 @@ export class PlayoutService {
       decks,
       carts,
       cartwallFaderChannel,
-      cartwallFaderOpen: cartwallFaderChannel !== null && isFaderOpen(this.faderValues.get(cartwallFaderChannel), cartLink),
+      cartwallFaderOpen: cartwallFaderChannel !== null && this.channelOpen(cartwallFaderChannel, cartLink),
       preview,
       library: this.library,
       anyPlaying: deckIds.some(id => decks[id].status === 'playing') || carts.some(c => c.playing) || preview.playing || !!preview.next?.playing,
@@ -395,7 +399,7 @@ export class PlayoutService {
       ...playWindow(cues, duration),
       error,
       faderChannel,
-      faderOpen: faderChannel !== null && isFaderOpen(this.faderValues.get(faderChannel), link),
+      faderOpen: faderChannel !== null && this.channelOpen(faderChannel, link),
       gainDb: item ? this.trimFor(item) : 0,
       cueSource: item ? this.cueSource(item) : 'none',
       next: this.standbyItem(id),
@@ -760,12 +764,52 @@ export class PlayoutService {
   /** Forget fader positions (mixer disconnected): the next reading is a first reading again. */
   resetFaderReadings() {
     this.faderValues.clear();
+    this.muteStates.clear();
     this.notify();
+  }
+
+  private channelOpen(channel: number, link: FaderStartLink) {
+    return isChannelOpen(this.faderValues.get(channel), this.muteStates.get(channel), link);
+  }
+
+  /**
+   * The player's linked channel is known to be closed (fader down or muted).
+   * Automation does not load into or start such a player.
+   */
+  private deckClosed(id: DeckId): boolean {
+    const link = this.settings.decks[id].faderStart;
+    const channel = this.linkedChannel(link);
+    if (channel === null) return false;
+    return isChannelClosed(this.faderValues.get(channel), this.muteStates.get(channel), link);
+  }
+
+  /** Player channels open or close: automation moves waiting items to the open players. */
+  private onDeckChannelsChanged(changed: DeckId[]) {
+    if (!this.settings.automation || changed.length === 0) return;
+    this.releaseClosedDecks();
+    this.fillEmptyDecks();
+  }
+
+  /** Closed players give back an item they only have waiting (playing or paused ones stay). */
+  private releaseClosedDecks() {
+    if (!this.settings.automation) return;
+    for (const id of this.deckIds()) {
+      if (this.deckClosed(id) && this.deckSnapshot(id).status === 'ready' && !this.decks[id].started && this.deckItem(id)) {
+        console.log(`🤖 Automation: player ${id} is closed, its waiting item goes back to the playlist`);
+        this.setDeckItem(id, null);
+      }
+    }
+  }
+
+  private fadeDownAction(id: DeckId, link: FaderStartLink) {
+    if (link.onFaderDown === 'stop') void this.stopDeck(id);
+    else if (link.onFaderDown === 'pause') void this.pauseDeck(id);
   }
 
   /** Called for every fader move the mixer reports (channel 1-based, value in percent). */
   processFaderUpdate(channel: number, value: number) {
     const previous = this.faderValues.get(channel);
+    const closedBefore = this.deckIds().filter(id => this.deckClosed(id));
     this.faderValues.set(channel, value);
     let touched = false;
 
@@ -775,11 +819,14 @@ export class PlayoutService {
       touched = true;
       const edge = faderEdge(previous, value, link);
       if (edge === 'start') {
-        console.log(`🎚️ Fader start: player ${id} (channel ${channel})`);
-        void this.playDeck(id);
+        if (link.listenToMute && this.muteStates.get(channel) === true) {
+          console.log(`⏸️ Fader start ignored: player ${id} (channel ${channel} is muted)`);
+        } else {
+          console.log(`🎚️ Fader start: player ${id} (channel ${channel})`);
+          void this.playDeck(id);
+        }
       } else if (edge === 'stop') {
-        if (link.onFaderDown === 'stop') void this.stopDeck(id);
-        else if (link.onFaderDown === 'pause') void this.pauseDeck(id);
+        this.fadeDownAction(id, link);
       }
     }
 
@@ -792,7 +839,52 @@ export class PlayoutService {
       }
     }
 
+    this.onDeckChannelsChanged(this.deckIds().filter(id => closedBefore.includes(id) !== this.deckClosed(id)));
     if (touched && previous !== undefined && previous !== value) this.notify();
+  }
+
+  /**
+   * Called for every mute change the mixer reports (channel 1-based). With "mute button"
+   * on, a channel switched on starts the source while its fader is open (START in the
+   * Mixing Station layout), and a muted channel runs the fader-down action (STOP).
+   */
+  processMuteUpdate(channel: number, muted: boolean) {
+    const previous = this.muteStates.get(channel);
+    const closedBefore = this.deckIds().filter(id => this.deckClosed(id));
+    this.muteStates.set(channel, muted);
+    if (previous === muted) return;
+    let touched = false;
+
+    for (const id of this.deckIds()) {
+      const link = this.settings.decks[id].faderStart;
+      if (!link.listenToMute || this.linkedChannel(link) !== channel) continue;
+      touched = true;
+      // The first reading after connecting only tells where things are
+      if (previous === undefined) continue;
+      if (!muted) {
+        if (isFaderOpen(this.faderValues.get(channel), link)) {
+          console.log(`🎚️ Channel on: start player ${id} (channel ${channel})`);
+          void this.playDeck(id);
+        } else {
+          console.log(`⏸️ Channel on ignored: player ${id} (fader on channel ${channel} is closed)`);
+        }
+      } else {
+        console.log(`🔇 Channel muted: player ${id} (channel ${channel})`);
+        this.fadeDownAction(id, link);
+      }
+    }
+
+    const cartLink = this.settings.cartwall.faderStart;
+    if (cartLink.listenToMute && this.linkedChannel(cartLink) === channel) {
+      touched = true;
+      if (previous !== undefined && muted && cartLink.onFaderDown !== 'none') {
+        console.log(`🔇 Channel muted: cartwall stops (channel ${channel})`);
+        this.stopAllCarts();
+      }
+    }
+
+    this.onDeckChannelsChanged(this.deckIds().filter(id => closedBefore.includes(id) !== this.deckClosed(id)));
+    if (touched) this.notify();
   }
 
   // ---------- players ----------
@@ -844,6 +936,7 @@ export class PlayoutService {
   /** May this player load the next playlist item by itself? Not the others while automation runs through one player. */
   private autoLoads(id: DeckId) {
     const single = this.automationDeck;
+    if (this.settings.automation && this.deckClosed(id)) return false;
     return this.settings.autoLoadNext && (!single || single === id);
   }
 
@@ -970,6 +1063,7 @@ export class PlayoutService {
         this.decks[id].handedOver = snap.status === 'playing' && point !== undefined && snap.position >= point;
       }
       this.clearOtherDecks();
+      this.releaseClosedDecks();
       this.fillEmptyDecks();
     }
     this.ensureAutomationTimer();
@@ -1026,23 +1120,30 @@ export class PlayoutService {
       if (snap.cues.startNext === undefined || point === undefined) continue;
       if (snap.position >= point - AUTOMATION_TICK_MS / 2000) {
         if (single) {
-          // Keeps trying each tick until the next item is ready (or this one ends)
-          this.handOverWithin(id);
+          // Keeps trying each tick until the next item is ready (or this one ends);
+          // a closed player starts nothing
+          if (!this.deckClosed(id)) this.handOverWithin(id);
         } else {
-          runtime.handedOver = true;
-          void this.startNextDeck(id);
+          // No open player ready yet: keeps trying each tick, and at the end this
+          // player takes the next item itself (see finishDeck)
+          const next = this.nextReadyDeck(id);
+          if (next) {
+            runtime.handedOver = true;
+            console.log(`🤖 Automation: player ${id} → player ${next}`);
+            void this.playDeck(next);
+          }
         }
       }
     }
     this.ensureAutomationTimer();
   }
 
-  /** Starts the player holding the item that follows `from`'s item in the playlist. */
-  private async startNextDeck(from: DeckId) {
+  /** The open player holding the item that follows `from`'s item in the playlist. */
+  private nextReadyDeck(from: DeckId): DeckId | null {
     const index = (itemId: string | null) => this.settings.playlist.findIndex(p => p.id === itemId);
     const fromIndex = index(this.settings.deckItems[from]);
     const ready = this.deckIds()
-      .filter(id => id !== from && this.deckSnapshot(id).status === 'ready')
+      .filter(id => id !== from && this.deckSnapshot(id).status === 'ready' && !this.deckClosed(id))
       .map(id => ({ id, at: index(this.settings.deckItems[id]) }))
       .filter(d => d.at >= 0)
       .sort((a, b) => {
@@ -1050,9 +1151,7 @@ export class PlayoutService {
         const after = (x: number) => (x > fromIndex ? 0 : 1);
         return after(a.at) - after(b.at) || a.at - b.at;
       });
-    if (!ready.length) return;
-    console.log(`🤖 Automation: player ${from} → player ${ready[0].id}`);
-    await this.playDeck(ready[0].id);
+    return ready[0]?.id ?? null;
   }
 
   /** Output level of a player per channel (0..1), for its meter. */
@@ -1125,13 +1224,22 @@ export class PlayoutService {
     const single = this.automationDeck;
     let playNext = false;
     if (ended && single === id) {
-      // Automation through this player: the next item takes over now (it had no start next)
-      if (this.handOverWithin(id)) return;
-      playNext = true;
+      // Automation through this player: the next item takes over now (it had no start next);
+      // a closed player starts nothing
+      if (!this.deckClosed(id) && this.handOverWithin(id)) return;
+      playNext = !this.deckClosed(id);
     } else if (ended && this.settings.automation && !single && !this.decks[id].handedOver) {
-      // Automation without a start-next point: the next item starts when this one ends
+      // Automation without a start-next point (or no open player was ready at it):
+      // the next item starts when this one ends
       this.decks[id].handedOver = true;
-      void this.startNextDeck(id);
+      const next = this.nextReadyDeck(id);
+      if (next) {
+        console.log(`🤖 Automation: player ${id} → player ${next}`);
+        void this.playDeck(next);
+      } else {
+        // The other players are closed (or have nothing): this player takes the next item
+        playNext = !this.deckClosed(id);
+      }
     }
     this.commit({
       playlist: this.settings.playlist.map(p => (p.id === item.id ? { ...p, played: true } : p)),

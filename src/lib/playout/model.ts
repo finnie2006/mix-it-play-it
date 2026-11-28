@@ -127,6 +127,12 @@ export interface FaderStartLink {
   /** Fader position in percent below which the fader-down action runs. */
   stopThreshold: number;
   onFaderDown: FaderDownAction;
+  /**
+   * The channel's mute button (mix.on, e.g. START/STOP in the Mixing Station layout)
+   * works like the fader: on starts the source while the fader is open, mute runs the
+   * fader-down action. A muted channel counts as closed.
+   */
+  listenToMute: boolean;
 }
 
 export const CART_COLORS = ['grey', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple'] as const;
@@ -195,6 +201,7 @@ const defaultLink = (channel: number): FaderStartLink => ({
   startThreshold: 5,
   stopThreshold: 2,
   onFaderDown: 'stop',
+  listenToMute: true,
 });
 
 const emptyCart = (): CartSlot => ({ id: newId('cart'), track: null, color: 'grey', loop: false });
@@ -256,6 +263,23 @@ export const faderEdge = (
 
 export const isFaderOpen = (value: number | undefined, link: Pick<FaderStartLink, 'startThreshold'>) =>
   value !== undefined && value >= link.startThreshold;
+
+/** Fader open and (when the mute button counts) the channel not muted. */
+export const isChannelOpen = (
+  value: number | undefined,
+  muted: boolean | undefined,
+  link: Pick<FaderStartLink, 'startThreshold' | 'listenToMute'>,
+) => isFaderOpen(value, link) && !(link.listenToMute && muted === true);
+
+/**
+ * Known to be closed: the fader is down or the channel is muted. Unknown readings
+ * (no mixer) do not count as closed, so automation keeps running without a mixer.
+ */
+export const isChannelClosed = (
+  value: number | undefined,
+  muted: boolean | undefined,
+  link: Pick<FaderStartLink, 'startThreshold' | 'listenToMute'>,
+) => (value !== undefined && value < link.startThreshold) || (link.listenToMute && muted === true);
 
 /**
  * The next playlist item for a player: the first one not played, not loaded in any
