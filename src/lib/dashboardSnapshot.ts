@@ -8,6 +8,7 @@ import { ChannelStatus, channelStatus } from '@/lib/broadcastStatus';
 import { getTimeSettings } from '@/lib/utils';
 import type { NowPlayingView } from '@/lib/playout/nowPlaying';
 import { faderMappingService } from '@/services/faderMappingService';
+import { playoutService } from '@/services/playout/playoutService';
 import { sceneService } from '@/services/sceneService';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { BusMeterConfig, SettingsService } from '@/services/settingsService';
@@ -17,6 +18,15 @@ export const MIC_CHANNELS_KEY = 'vuMeter_micChannels';
 export const SHOW_STEREO_KEY = 'vuMeter_showStereoFaderMappings';
 /** At most this many mapped channels are shown (one 2×2 card). */
 const MAX_MAPPED_CHANNELS = 4;
+/** With the playout players added the card grows to 3×2. */
+export const MAX_DASHBOARD_CHANNELS = 6;
+
+/** A playout player on the dashboard: the mixer channel its fader start is linked to. */
+export interface DashboardPlayer {
+  id: string;
+  channel: number;
+  threshold: number;
+}
 
 export interface DashboardChannel {
   /** Index into the meter array (channel number - 1). */
@@ -56,6 +66,8 @@ export interface DashboardInputs {
   micChannels?: number[];
   showStereoMappings?: boolean;
   nowPlaying?: NowPlayingView | null;
+  /** Playout players to show among the mapped channels; read from the playout when omitted. */
+  players?: DashboardPlayer[];
 }
 
 export function loadMicChannels(): number[] {
@@ -94,16 +106,36 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
   const micThreshold = settings.speakerMute.threshold ?? 10;
   const mappings = faderMappingService.getAllMappings();
 
-  // Mapped channels; without mappings the first four inputs
-  const channels: DashboardChannel[] = mappings.length === 0
-    ? Array.from({ length: MAX_MAPPED_CHANNELS }, (_, index) => ({ index, label: meterLabel(index), isStereo: false }))
-    : mappings.slice(0, MAX_MAPPED_CHANNELS).map(mapping => {
-        const status = channelStatus(faderMappingService.getFaderState(faderMappingService.getMappingChannelByName(mapping)), mapping.threshold);
-        const index = mapping.channel - 1;
-        return showStereo && mapping.isStereo
-          ? { index, label: meterLabel(index), labelR: meterLabel(index + 1), isStereo: true, status }
-          : { index, label: meterLabel(index), isStereo: false, status };
-      });
+  // Playout players first (while the playout is in use), on the channel their fader start uses
+  const players = inputs.players ?? playoutService.dashboardPlayers();
+  const playerChannels: DashboardChannel[] = players.map(player => {
+    const index = player.channel - 1;
+    const label = `PLAYER ${player.id}`;
+    const status = channelStatus(faderMappingService.getFaderState(player.channel), player.threshold);
+    // Players are stereo: L/R like stereo mappings when those are shown that way
+    return showStereo
+      ? { index, label, labelR: label, isStereo: true, status }
+      : { index, label, isStereo: false, status };
+  });
+  const playerIndexes = new Set(playerChannels.map(channel => channel.index));
+
+  // Mapped channels; without mappings (and players) the first four inputs
+  const mappedChannels: DashboardChannel[] = mappings.length === 0
+    ? playerChannels.length > 0
+      ? []
+      : Array.from({ length: MAX_MAPPED_CHANNELS }, (_, index) => ({ index, label: meterLabel(index), isStereo: false }))
+    : mappings
+        // A mapping on a player's channel is that player: shown once
+        .filter(mapping => !playerIndexes.has(mapping.channel - 1))
+        .slice(0, MAX_MAPPED_CHANNELS)
+        .map(mapping => {
+          const status = channelStatus(faderMappingService.getFaderState(faderMappingService.getMappingChannelByName(mapping)), mapping.threshold);
+          const index = mapping.channel - 1;
+          return showStereo && mapping.isStereo
+            ? { index, label: meterLabel(index), labelR: meterLabel(index + 1), isStereo: true, status }
+            : { index, label: meterLabel(index), isStereo: false, status };
+        });
+  const channels = [...playerChannels, ...mappedChannels].slice(0, MAX_DASHBOARD_CHANNELS);
 
   const micName = (channel: number) => SettingsService.getChannelName(channel) || `Mic ${channel}`;
   const mics = micChannels.map(channel => ({
@@ -124,7 +156,7 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
 
   return {
     mixerConnected: inputs.mixerConnected,
-    hasMappings: mappings.length > 0,
+    hasMappings: mappings.length > 0 || playerChannels.length > 0,
     channels,
     mics,
     mainLabel: settings.mainLR?.label || 'PGM',

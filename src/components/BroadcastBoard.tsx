@@ -89,7 +89,13 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
           large={large}
           className={cardHeight}
         >
-          <div className={`h-full ${channels.length >= 3 ? 'grid grid-cols-2 grid-rows-2 gap-x-3 gap-y-4' : 'flex justify-around'}`}>
+          <div
+            className={`h-full ${
+              channels.length >= 5
+                ? 'grid grid-cols-3 grid-rows-2 gap-x-3 gap-y-4'
+                : channels.length >= 3 ? 'grid grid-cols-2 grid-rows-2 gap-x-3 gap-y-4' : 'flex justify-around'
+            }`}
+          >
             {channels.map((channel, index) => (
               channel.isStereo ? (
                 <div key={`input-stereo-${index}`} className="flex h-full min-h-0 min-w-0 flex-col items-center">

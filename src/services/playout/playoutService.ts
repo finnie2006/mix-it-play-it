@@ -323,6 +323,24 @@ export class PlayoutService {
     return activeDecks(this.settings);
   }
 
+  /** The playout is in use: something in the playlist or loaded in a player. */
+  inUse(): boolean {
+    return this.settings.playlist.length > 0 || this.deckIds().some(id => !!this.settings.deckItems[id]);
+  }
+
+  /**
+   * The players in use with the mixer channel their fader start is linked to, for the
+   * dashboard's mapped channels. Empty while the playout is not in use.
+   */
+  dashboardPlayers(): Array<{ id: DeckId; channel: number; threshold: number }> {
+    if (!this.inUse()) return [];
+    return this.deckIds().flatMap(id => {
+      const link = this.settings.decks[id].faderStart;
+      const channel = this.linkedChannel(link);
+      return channel === null ? [] : [{ id, channel, threshold: link.startThreshold }];
+    });
+  }
+
   getSnapshot(): PlayoutSnapshot {
     const decks = {} as Record<DeckId, DeckSnapshot>;
     for (const id of DECK_IDS) decks[id] = this.deckSnapshot(id);
