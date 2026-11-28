@@ -14,7 +14,12 @@ function hourEndArc(fromMinute: number, radius: number) {
   return `M ${x1} ${y1} A ${radius} ${radius} 0 0 1 100 ${100 - radius}`;
 }
 
-export const AnalogClock: React.FC = () => {
+interface AnalogClockProps {
+  /** Overrides this computer's time setting (the browser dashboard follows the studio app). */
+  use24Hour?: boolean;
+}
+
+export const AnalogClock: React.FC<AnalogClockProps> = ({ use24Hour }) => {
   const [time, setTime] = useState(new Date());
   const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
 
@@ -164,7 +169,7 @@ export const AnalogClock: React.FC = () => {
       {/* Digital time display */}
       <div className="text-center">
         <div className="text-3xl font-mono font-semibold text-ink">
-          {formatTime(time, timeSettings.use24Hour)}
+          {formatTime(time, use24Hour ?? timeSettings.use24Hour)}
         </div>
         <div className="text-sm text-muted mt-1">
           {formatDate(time)}

@@ -98,6 +98,12 @@ export class ColorSchemeService {
     this.applyScheme(scheme);
   }
 
+  /** Shows a scheme without saving it (the browser dashboard follows the studio app's scheme). */
+  public showScheme(schemeId: string): void {
+    const scheme = COLOR_SCHEMES.find(s => s.id === schemeId);
+    if (scheme) this.applyScheme(scheme);
+  }
+
   public getCurrentScheme(): ColorScheme {
     return this.currentScheme;
   }

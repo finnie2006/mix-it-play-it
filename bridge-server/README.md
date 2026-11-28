@@ -82,6 +82,18 @@ When Companion is enabled in the app (Settings → Companion), the bridge also s
 custom variables (create them in Companion first): `xair_onair`, `xair_speakers_muted`,
 `xair_silence`, `xair_mixer`, `xair_scene`, `xair_scene_number`.
 
+## Broadcasting dashboard in a browser
+
+The bridge serves the app's broadcasting dashboard on its own, view only, at:
+
+- `http://localhost:8080/dashboard` on the studio computer (no token needed)
+- `http://<studio pc>:8080/dashboard?token=<token>` from other computers (turn on Network Access first)
+
+The page shows what the app's dashboard shows: the app sends its dashboard state
+(`dashboard_state`) to the bridge, which passes it on together with the live meters. The
+page's connection (`?view=dashboard`) can only watch; any other message from it is ignored.
+It needs the built app (`npm run build`); the packaged app includes it.
+
 ## Custom HTTP playout commands
 
 With radio software type **Custom HTTP**, each fader command becomes an HTTP request:

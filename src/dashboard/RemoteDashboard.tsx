@@ -1,0 +1,130 @@
+import React, { useEffect, useState } from 'react';
+import { Activity, AlertTriangle, Maximize, Minimize } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { BroadcastBoard } from '@/components/BroadcastBoard';
+import { NowPlayingPanel } from '@/components/NowPlayingPanel';
+import { BridgeClient } from '@/services/bridgeClient';
+import { colorSchemeService } from '@/services/colorSchemeService';
+import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
+import type { VUMeterData } from '@/services/vuMeterService';
+
+type Phase = 'connecting' | 'offline' | 'waiting' | 'live';
+
+const Message: React.FC<{ title: string; children: React.ReactNode; pulse?: boolean }> = ({ title, children, pulse }) => (
+  <div className="flex min-h-screen items-center justify-center p-4">
+    <Card className="max-w-lg border-rule bg-paper-2 p-8 text-center">
+      <Activity className={`mx-auto mb-4 text-muted ${pulse ? 'animate-pulse' : ''}`} size={48} />
+      <h1 className="mb-2 text-xl font-semibold text-ink">{title}</h1>
+      <div className="space-y-2 text-muted">{children}</div>
+    </Card>
+  </div>
+);
+
+/**
+ * The broadcasting dashboard on its own, for a screen in the studio or another room.
+ * View only: it shows what the studio app shows and cannot change anything.
+ */
+export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean; isLocal: boolean }> = ({ bridge, hasToken, isLocal }) => {
+  const [phase, setPhase] = useState<Phase>('connecting');
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
+  const [meterData, setMeterData] = useState<VUMeterData | null>(null);
+  const [firmware, setFirmware] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = bridge.subscribe(message => {
+      if (message.type === 'vu_meters' && message.data) setMeterData(message.data);
+      else if (message.type === 'firmware_version' && message.version) setFirmware(message.version);
+      else if (message.type === 'dashboard_state') {
+        setSnapshot(message.state ?? null);
+        setPhase(message.state ? 'live' : 'waiting');
+      }
+    });
+    const unsubscribeOpen = bridge.onOpen(() => {
+      setPhase('waiting');
+      bridge.send({ type: 'subscribe_meters' });
+      bridge.send({ type: 'get_dashboard_state' });
+    });
+    const unsubscribeStatus = bridge.onStatus(open => {
+      if (!open) setPhase(previous => (previous === 'connecting' ? previous : 'offline'));
+    });
+    // The first attempt failing means the bridge refused us or is not there
+    const firstTry = setTimeout(() => setPhase(previous => (previous === 'connecting' ? 'offline' : previous)), 4000);
+    bridge.start();
+    return () => {
+      clearTimeout(firstTry);
+      unsubscribe();
+      unsubscribeOpen();
+      unsubscribeStatus();
+      bridge.stop();
+    };
+  }, [bridge]);
+
+  // Follow the studio app's colour scheme
+  const scheme = snapshot?.colorScheme;
+  useEffect(() => {
+    if (scheme) colorSchemeService.showScheme(scheme);
+  }, [scheme]);
+
+  useEffect(() => {
+    const sync = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => undefined);
+  };
+
+  if (phase === 'connecting') {
+    return <Message title="Connecting to the studio" pulse>Opening the connection to the bridge…</Message>;
+  }
+  if (phase === 'offline') {
+    return (
+      <Message title="No connection to the studio" pulse>
+        <p>Retrying automatically.</p>
+        {!isLocal && !hasToken && (
+          <p>
+            From another computer the address needs the access token:{' '}
+            <code className="font-mono text-ink">/dashboard?token=…</code>. It is under Advanced Settings → Network Access in the app.
+          </p>
+        )}
+        {!isLocal && hasToken && <p>Check that the token is current and that network access is still on.</p>}
+      </Message>
+    );
+  }
+  if (phase === 'waiting' || !snapshot) {
+    return <Message title="Waiting for the studio app" pulse>The bridge is running, but X-Air Radio Control is not sending its dashboard yet.</Message>;
+  }
+
+  const large = isFullscreen;
+  const fullscreenButton = (
+    <button
+      onClick={toggleFullscreen}
+      className={`rounded-lg border p-2 transition-colors ${snapshot.onAir.openMics.length > 0 ? 'border-on-fill/40 hover:bg-on-fill/15' : 'border-rule bg-paper-2 text-ink hover:bg-raise'}`}
+      title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+    >
+      {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
+    </button>
+  );
+
+  return (
+    <div className={`flex min-h-screen flex-col bg-paper-3 ${large ? 'h-screen gap-6 overflow-hidden p-6' : 'gap-4 p-4 md:p-6'}`}>
+      {snapshot.silence.active && (
+        <div role="alert" className="flex items-center gap-3 rounded-lg border border-bad bg-bad px-6 py-3 text-on-fill animate-pulse">
+          <AlertTriangle size={24} />
+          <span className="text-lg font-semibold">SILENCE DETECTED</span>
+        </div>
+      )}
+      <BroadcastBoard
+        snapshot={snapshot}
+        meterData={meterData}
+        firmwareVersion={firmware}
+        large={large}
+        nowPlaying={snapshot.nowPlaying ? <NowPlayingPanel view={snapshot.nowPlaying} size={large ? 'large' : 'normal'} /> : null}
+        onAirControls={fullscreenButton}
+      />
+    </div>
+  );
+};

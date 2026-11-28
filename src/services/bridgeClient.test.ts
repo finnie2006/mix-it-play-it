@@ -124,3 +124,20 @@ describe('BridgeClient', () => {
     expect(last().url).toBe('ws://10.0.0.5:9000/?token=a%20b');
   });
 });
+
+describe('BridgeClient query parameters', () => {
+  it('adds extra parameters after the token, encoded', () => {
+    const client = makeClient();
+    client.configure({ host: 'studio', token: 'a b', params: { view: 'dashboard' } });
+    client.start();
+    expect(last().url).toBe('ws://studio:8080/?token=a%20b&view=dashboard');
+  });
+
+  it('reconnects when the parameters change', () => {
+    const client = makeClient();
+    client.start();
+    client.configure({ params: { view: 'dashboard' } });
+    expect(ScriptedSocket.instances).toHaveLength(2);
+    expect(last().url).toBe('ws://localhost:8080/?view=dashboard');
+  });
+});

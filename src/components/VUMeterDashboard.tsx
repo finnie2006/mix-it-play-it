@@ -1,44 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { isPasswordProtectionEnabled, verifyPassword } from '@/services/passwordService';
 import { Card } from '@/components/ui/card';
-import { VUMeter } from '@/components/VUMeter';
-import { AnalogClock } from '@/components/AnalogClock';
-import { OnAirBar } from '@/components/OnAirBar';
-import { DashboardStatusBar } from '@/components/DashboardStatusBar';
+import { BroadcastBoard } from '@/components/BroadcastBoard';
 import { NowPlayingBar } from '@/components/NowPlayingBar';
-import { sceneService, Scene } from '@/services/sceneService';
-import { ChannelStatus, channelLabelClass, channelStatus } from '@/lib/broadcastStatus';
+import { sceneService } from '@/services/sceneService';
 import { PasswordUnlockModal } from '@/components/PasswordUnlockModal';
 import { SilenceAlarm } from '@/components/SilenceAlarm';
 import { vuMeterService, VUMeterData } from '@/services/vuMeterService';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
-import { faderMappingService } from '@/services/faderMappingService';
 import { SettingsService, BusMeterConfig, MainLRConfig } from '@/services/settingsService';
-import { formatTime, getTimeSettings, TimeSettings } from '@/lib/utils';
+import { buildDashboardSnapshot, loadMicChannels, loadShowStereoMappings, MIC_CHANNELS_KEY, SHOW_STEREO_KEY } from '@/lib/dashboardSnapshot';
 import { Activity, Maximize, Minimize, Mic, Settings } from 'lucide-react';
 
-type DisplayChannel = {
-  level: number;
-  channel: number;
-  label: string;
-  isStereo: boolean;
-  levelR?: number;
-  labelR?: string;
-  status?: ChannelStatus;
-};
-
-/** A dashboard card whose body stretches, so 'fill' meters can use the full height. */
-const MeterCard: React.FC<{ title: string; icon: React.ReactNode; large: boolean; className?: string; children: React.ReactNode }> = ({
-  title, icon, large, className = '', children,
-}) => (
-  <Card className={`flex min-h-0 min-w-0 flex-col overflow-hidden border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'} ${className}`}>
-    <h3 className={`mb-3 flex items-center gap-2 font-semibold text-ink ${large ? 'text-2xl' : 'text-lg'}`}>
-      {icon}
-      {title}
-    </h3>
-    <div className="min-h-0 flex-1">{children}</div>
-  </Card>
-);
+/** Fader states change without events; re-read them this often. */
+const FADER_REFRESH_MS = 100;
 
 interface VUMeterDashboardProps {
   isConnected?: boolean;
@@ -49,28 +24,16 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const [meterData, setMeterData] = useState<VUMeterData | null>(null);
   const [serviceConnected, setServiceConnected] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [micChannels, setMicChannels] = useState<number[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('vuMeter_micChannels') ?? '[]');
-      return Array.isArray(saved) ? saved : [];
-    } catch (error) {
-      console.warn('Error parsing saved mic channels:', error);
-      return [];
-    }
-  });
+  const [micChannels, setMicChannels] = useState<number[]>(loadMicChannels);
   const [showMicSettings, setShowMicSettings] = useState(false);
   const [showBusSettings, setShowBusSettings] = useState(false);
   const [firmwareVersion, setFirmwareVersion] = useState<string | null>(null);
   const [_isLocked, setIsLocked] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [passwordProtectionEnabled, setPasswordProtectionEnabled] = useState(false);
-  const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
   const isElectron = typeof window !== 'undefined' && window.electronAPI;
-  const [speakerMuteConfig, setSpeakerMuteConfig] = useState<{ enabled: boolean; isMuted: boolean; triggerChannels: number[] }>({
-    enabled: false,
-    isMuted: false,
-    triggerChannels: []
-  });
+  // Bumped whenever something the dashboard shows may have changed (fader states, scenes, alarms)
+  const [, setRefresh] = useState(0);
   const [busMeterConfig, setBusMeterConfig] = useState<BusMeterConfig>({
     enabled: false,
     busNumber: 1,
@@ -80,14 +43,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const [mainLRConfig, setMainLRConfig] = useState<MainLRConfig>({
     label: 'PGM'
   });
-  const [micThreshold, setMicThreshold] = useState(() => SettingsService.loadSettings().speakerMute.threshold ?? 10);
-  const [scenes, setScenes] = useState<Scene[]>([]);
-  const [currentSceneId, setCurrentSceneId] = useState<number | null>(() => sceneService.getCurrentSceneId());
-  const [silenceAlarmActive, setSilenceAlarmActive] = useState(false);
-  const [showStereoFaderMappings, setShowStereoFaderMappings] = useState<boolean>(() => {
-    const saved = localStorage.getItem('vuMeter_showStereoFaderMappings');
-    return saved ? JSON.parse(saved) : false;
-  });
+  const [showStereoFaderMappings, setShowStereoFaderMappings] = useState<boolean>(loadShowStereoMappings);
 
   // Load password protection settings
   useEffect(() => {
@@ -108,7 +64,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       if (appSettings.mainLR) {
         setMainLRConfig(appSettings.mainLR);
       }
-      setMicThreshold(appSettings.speakerMute.threshold ?? 10);
+      setRefresh(n => n + 1);
     };
 
     loadMeterSettings();
@@ -126,9 +82,10 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
 
   // Current scene and silence alarm, for the status bar
   useEffect(() => {
-    const unsubscribeScenes = sceneService.onScenesUpdate(setScenes);
-    const unsubscribeCurrent = sceneService.onCurrentSceneChange(setCurrentSceneId);
-    const unsubscribeSilence = silenceDetectionService.onAlarmChange(alarm => setSilenceAlarmActive(alarm.isActive));
+    const bump = () => setRefresh(n => n + 1);
+    const unsubscribeScenes = sceneService.onScenesUpdate(bump);
+    const unsubscribeCurrent = sceneService.onCurrentSceneChange(bump);
+    const unsubscribeSilence = silenceDetectionService.onAlarmChange(bump);
     return () => {
       unsubscribeScenes();
       unsubscribeCurrent();
@@ -136,16 +93,11 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
     };
   }, []);
 
-  // Load time settings
+  // Time settings changed in another window
   useEffect(() => {
-    // Listen for storage changes to update time settings in real-time
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'timeSettings') {
-        const newTimeSettings = getTimeSettings();
-        setTimeSettings(newTimeSettings);
-      }
+      if (e.key === 'timeSettings') setRefresh(n => n + 1);
     };
-
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
@@ -290,18 +242,9 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, [isFullscreen, endUserMode, passwordProtectionEnabled]);
 
-  // Load speaker mute status from fader mapping service
+  // Fader states (on air, open/muted channels) have no change events: re-read them
   useEffect(() => {
-    const checkSpeakerMuteStatus = () => {
-      const status = faderMappingService.getSpeakerMuteStatus();
-      setSpeakerMuteConfig(status);
-    };
-
-    // Check initial status
-    checkSpeakerMuteStatus();
-
-    // Check periodically for updates
-    const interval = setInterval(checkSpeakerMuteStatus, 100); // Check more frequently for real-time updates
+    const interval = setInterval(() => setRefresh(n => n + 1), FADER_REFRESH_MS);
     return () => clearInterval(interval);
   }, []);
 
@@ -353,7 +296,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   // Save mic channels setting to localStorage
   const updateMicChannels = (channels: number[]) => {
     setMicChannels(channels);
-    localStorage.setItem('vuMeter_micChannels', JSON.stringify(channels));
+    localStorage.setItem(MIC_CHANNELS_KEY, JSON.stringify(channels));
   };
 
   // Handle mic channel toggle
@@ -365,105 +308,11 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
     updateMicChannels(newChannels);
   };
 
-  // Get meter labels based on typical X-Air usage
-  const getMeterLabel = (index: number) => {
-    const mapping = faderMappingService.getMappingForChannel(index + 1);
-    if (mapping) {
-      return mapping.description || `CH ${index + 1}`;
-    }
-    if (index < 16) return `CH ${index + 1}`;
-    if (index === 36) return 'MAIN L';
-    if (index === 37) return 'MAIN R';
-    if (index < 18) return `AUX ${index - 15}`;
-    if (index < 20) return `FX ${index - 17}`;
-    return `OUT ${index - 19}`;
-  };
-
-  // Get channels based on fader mappings
-  const getDisplayChannels = (): DisplayChannel[] => {
-    const mappings = faderMappingService.getAllMappings();
-    
-    if (mappings.length === 0) {
-      // Fallback to first 4 channels if no mappings
-      return meterData?.channels.slice(0, 4).map((level, index) => ({
-        level,
-        channel: index,
-        label: getMeterLabel(index),
-        isStereo: false
-      })) || [];
-    }
-
-    // Build display array considering stereo mappings
-    const displayArray: DisplayChannel[] = [];
-    
-    for (let i = 0; i < Math.min(4, mappings.length); i++) {
-      const mapping = mappings[i];
-      const mappedChannel = faderMappingService.getMappingChannelByName(mapping);
-      const status = channelStatus(faderMappingService.getFaderState(mappedChannel), mapping.threshold);
-      
-      if (showStereoFaderMappings && mapping.isStereo) {
-        // Show as stereo meter (L/R)
-        displayArray.push({
-          level: meterData?.channels[mapping.channel - 1] || -90,
-          levelR: meterData?.channels[mapping.channel] || -90, // Next channel
-          channel: mapping.channel - 1,
-          label: getMeterLabel(mapping.channel - 1),
-          labelR: getMeterLabel(mapping.channel),
-          isStereo: true,
-          status
-        });
-      } else {
-        // Show as mono meter
-        displayArray.push({
-          level: meterData?.channels[mapping.channel - 1] || -90,
-          channel: mapping.channel - 1,
-          label: getMeterLabel(mapping.channel - 1),
-          isStereo: false,
-          status
-        });
-      }
-    }
-    
-    return displayArray;
-  };
-
-  const displayChannels = getDisplayChannels();
-  const mainLR = meterData ? [meterData.channels[36] || -90, meterData.channels[37] || -90] : [-90, -90];
-
-  // Get bus meters (buses are mono, but we can show them as stereo if configured)
-  const busMeters = meterData && busMeterConfig.enabled && meterData.buses 
-    ? (busMeterConfig.isStereo 
-        ? [meterData.buses[busMeterConfig.busNumber - 1] || -90, meterData.buses[busMeterConfig.busNumber - 1] || -90] // Show same level for L/R
-        : [meterData.buses[busMeterConfig.busNumber - 1] || -90])
-    : [];
-
-  // Get mic levels for all selected channels
-  const micLevels = micChannels.map(channel => {
-    // Try to get the actual channel name from settings
-    const channelName = SettingsService.getChannelName(channel);
-    return {
-      channel,
-      level: meterData?.channels[channel - 1] || -90,
-      label: channelName || `Mic ${channel}`,
-      status: channelStatus(faderMappingService.getFaderState(channel), micThreshold)
-    };
+  const snapshot = buildDashboardSnapshot({
+    mixerConnected: isConnected && serviceConnected,
+    micChannels,
+    showStereoMappings: showStereoFaderMappings,
   });
-
-  // On air: dashboard mics plus the speaker-mute trigger channels, open = fader up and unmuted
-  const onAirChannels = Array.from(new Set([...micChannels, ...speakerMuteConfig.triggerChannels])).sort((a, b) => a - b);
-  const openMics = onAirChannels
-    .filter(channel => channelStatus(faderMappingService.getFaderState(channel), micThreshold) === 'open')
-    .map(channel => SettingsService.getChannelName(channel) || `Mic ${channel}`);
-
-  const currentScene = currentSceneId !== null ? scenes.find(scene => scene.id === currentSceneId) : undefined;
-  const sceneLabel = currentSceneId !== null ? `${currentSceneId + 1}${currentScene?.name ? ` · ${currentScene.name}` : ''}` : null;
-  const technicalDetails: Array<[string, string]> = [
-    ['Firmware', firmwareVersion ?? '…'],
-    ['Fader mappings', String(faderMappingService.getAllMappings().length)],
-    ['Mic channels', micChannels.length > 0 ? micChannels.join(', ') : 'none'],
-    ['Channels monitored', String(meterData?.channels.length || 0)],
-    ['Last meter update', meterData ? formatTime(new Date(meterData.timestamp), timeSettings.use24Hour) : '—'],
-  ];
 
   // Enhanced mic settings panel 
   const renderMicSettings = () => (
@@ -545,7 +394,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               onChange={(e) => {
                 const newValue = e.target.checked;
                 setShowStereoFaderMappings(newValue);
-                localStorage.setItem('vuMeter_showStereoFaderMappings', JSON.stringify(newValue));
+                localStorage.setItem(SHOW_STEREO_KEY, JSON.stringify(newValue));
               }}
               className="w-4 h-4"
             />
@@ -687,164 +536,6 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
     );
   }
 
-  // One layout for both views; fullscreen only scales it up
-  const renderOnAirBar = (large: boolean, controls?: React.ReactNode) => (
-    <OnAirBar
-      openMics={openMics}
-      configured={onAirChannels.length > 0}
-      speakersMuted={speakerMuteConfig.enabled ? speakerMuteConfig.isMuted : undefined}
-      size={large ? 'large' : 'normal'}
-    >
-      {controls}
-    </OnAirBar>
-  );
-
-  const renderStatusBar = (large: boolean) => (
-    <DashboardStatusBar
-      mixerConnected={isConnected && serviceConnected}
-      sceneName={sceneLabel}
-      silence={{ enabled: silenceDetectionService.getConfig().enabled, active: silenceAlarmActive }}
-      technical={technicalDetails}
-      size={large ? 'large' : 'normal'}
-    />
-  );
-
-  const renderMeterGrid = (large: boolean) => {
-    // PGM gets the most room: it is what goes on air
-    const columns = [
-      'minmax(0,1fr)',
-      ...(micChannels.length > 0 ? ['minmax(0,1fr)'] : []),
-      'minmax(15rem,0.85fr)',
-      'minmax(0,1.3fr)',
-      ...(busMeterConfig.enabled ? ['minmax(0,1fr)'] : []),
-    ].join(' ');
-    const cardHeight = large ? '' : 'h-[26rem] xl:h-auto';
-    // Spread mics evenly over at most two rows of four (5 → 3 + 2, not 4 + 1)
-    const shownMics = micLevels.slice(0, 8);
-    const perRow = Math.ceil(shownMics.length / Math.ceil(shownMics.length / 4));
-    const micRows = [shownMics.slice(0, perRow), shownMics.slice(perRow)].filter(row => row.length > 0);
-    const hasMappings = faderMappingService.getAllMappings().length > 0;
-
-    return (
-      <div
-        className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-(--dashboard-columns) ${large ? 'min-h-0 flex-1 gap-6' : 'xl:h-[34rem]'}`}
-        style={{ '--dashboard-columns': columns } as React.CSSProperties}
-      >
-        <MeterCard
-          title={hasMappings ? 'Mapped Channels' : 'Input Channels'}
-          icon={<Activity size={large ? 24 : 20} />}
-          large={large}
-          className={cardHeight}
-        >
-          <div className={`h-full ${displayChannels.length >= 3 ? 'grid grid-cols-2 grid-rows-2 gap-x-3 gap-y-4' : 'flex justify-around'}`}>
-            {displayChannels.map((channel, index) => (
-              channel.isStereo ? (
-                <div key={`input-stereo-${index}`} className="flex h-full min-h-0 min-w-0 flex-col items-center">
-                  <span
-                    className={`mb-1 max-w-full truncate rounded px-1.5 py-0.5 text-xs font-mono font-semibold ${channelLabelClass(channel.status, 'player') || 'text-ink-2'}`}
-                    title={channel.label}
-                  >
-                    {channel.label}
-                  </span>
-                  <div className="flex min-h-0 flex-1 gap-1">
-                    <VUMeter level={channel.level} label="L" height="fill" muted={channel.status === 'muted'} />
-                    <VUMeter level={channel.levelR || -90} label="R" height="fill" showScale={false} muted={channel.status === 'muted'} />
-                  </div>
-                </div>
-              ) : (
-                <VUMeter
-                  key={`input-${index}`}
-                  level={channel.level}
-                  label={channel.label}
-                  height="fill"
-                  status={channel.status}
-                  tone="player"
-                />
-              )
-            ))}
-          </div>
-        </MeterCard>
-
-        {micChannels.length > 0 && (
-          <MeterCard
-            title={`Microphones (${micChannels.length})`}
-            icon={<Mic size={large ? 24 : 20} />}
-            large={large}
-            className={cardHeight}
-          >
-            <div className="flex h-full flex-col gap-4">
-              {micRows.map((row, rowIndex) => (
-                <div key={rowIndex} className="flex min-h-0 min-w-0 flex-1 justify-around gap-1">
-                  {row.map((mic, index) => (
-                    <VUMeter
-                      key={`mic-${mic.channel}`}
-                      level={mic.level}
-                      label={mic.label}
-                      height="fill"
-                      showScale={index === 0}
-                      status={mic.status}
-                      tone="mic"
-                    />
-                  ))}
-                </div>
-              ))}
-              {micLevels.length > 8 && (
-                <div className="text-center text-xs text-muted">+{micLevels.length - 8} more channels</div>
-              )}
-            </div>
-          </MeterCard>
-        )}
-
-        <Card className={`flex items-center justify-center border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'}`}>
-          <div className={`w-full ${large ? 'scale-125' : ''}`}>
-            <AnalogClock />
-          </div>
-        </Card>
-
-        <MeterCard
-          title={`${mainLRConfig.label} Output`}
-          icon={<Activity size={large ? 24 : 20} />}
-          large={large}
-          className={cardHeight}
-        >
-          <div className="flex h-full justify-center gap-8">
-            {mainLR.map((level, index) => (
-              <VUMeter
-                key={`main-${index}`}
-                level={level}
-                label={index === 0 ? 'L' : 'R'}
-                height="fill"
-                width="wide"
-                showScale={index === 0}
-              />
-            ))}
-          </div>
-        </MeterCard>
-
-        {busMeterConfig.enabled && (
-          <MeterCard
-            title={`${busMeterConfig.label} Output`}
-            icon={<Activity size={large ? 24 : 20} />}
-            large={large}
-            className={cardHeight}
-          >
-            <div className="flex h-full justify-center gap-6">
-              {busMeters.map((level, index) => (
-                <VUMeter
-                  key={`bus-${index}`}
-                  level={level}
-                  label={busMeterConfig.isStereo ? (index === 0 ? 'L' : 'R') : busMeterConfig.label}
-                  height="fill"
-                  showScale={index === 0}
-                />
-              ))}
-            </div>
-          </MeterCard>
-        )}
-      </div>
-    );
-  };
-
   const passwordModal = (
     <PasswordUnlockModal
       isOpen={isPasswordModalOpen}
@@ -861,19 +552,22 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         {/* Silence Alarm - critical for fullscreen broadcasting */}
         <SilenceAlarm />
 
-        {renderOnAirBar(true, (
+        <BroadcastBoard
+          snapshot={snapshot}
+          meterData={meterData}
+          firmwareVersion={firmwareVersion}
+          large
+          nowPlaying={<NowPlayingBar size="large" />}
+          onAirControls={
           <button
             onClick={toggleFullscreen}
-            className={`rounded-lg border p-2 transition-colors ${openMics.length > 0 ? 'border-on-fill/40 hover:bg-on-fill/15' : 'border-rule bg-paper-2 text-ink hover:bg-raise'}`}
+            className={`rounded-lg border p-2 transition-colors ${snapshot.onAir.openMics.length > 0 ? 'border-on-fill/40 hover:bg-on-fill/15' : 'border-rule bg-paper-2 text-ink hover:bg-raise'}`}
             title="Exit Fullscreen (F11)"
           >
             <Minimize size={20} />
           </button>
-        ))}
-
-        <NowPlayingBar size="large" />
-        {renderMeterGrid(true)}
-        {renderStatusBar(true)}
+          }
+        />
 
         {/* Password unlock modal also rendered in fullscreen so user isn't locked in */}
         {passwordModal}
@@ -929,10 +623,13 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         </div>
       </div>
 
-      {renderOnAirBar(false)}
-      <NowPlayingBar />
-      {renderMeterGrid(false)}
-      {renderStatusBar(false)}
+      <BroadcastBoard
+        snapshot={snapshot}
+        meterData={meterData}
+        firmwareVersion={firmwareVersion}
+        large={false}
+        nowPlaying={<NowPlayingBar />}
+      />
 
       {passwordModal}
     </div>

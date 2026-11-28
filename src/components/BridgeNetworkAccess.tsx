@@ -106,6 +106,18 @@ export const BridgeNetworkAccess: React.FC<BridgeNetworkAccessProps> = ({ value,
                 </p>
               ))}
               <p>For the HTTP API, send the token in the <code>X-Bridge-Token</code> header.</p>
+              <p className="font-medium text-ink-2 pt-2">Broadcasting dashboard (view only, any browser):</p>
+              {status.addresses.map(address => (
+                <div key={address} className="flex items-center gap-2">
+                  <p className="font-mono text-ink break-all">http://{address}:{status.port}/dashboard?token=…</p>
+                  <Button type="button" variant="outline" size="sm" className="h-6 px-2 border-rule bg-paper-2 hover:bg-raise-2 text-ink"
+                    onClick={() => copy(`http://${address}:${status.port}/dashboard?token=${encodeURIComponent(value.token)}`)}
+                    title="Copy the dashboard address with the token" disabled={!value.token}>
+                    <Copy size={12} />
+                  </Button>
+                </div>
+              ))}
+              <p>On this computer: <span className="font-mono text-ink">http://localhost:{status.port}/dashboard</span> (no token needed).</p>
             </div>
           )}
 

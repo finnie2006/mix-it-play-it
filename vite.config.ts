@@ -14,6 +14,11 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rolldownOptions: {
+      // The app, and the browser dashboard the bridge serves at /dashboard
+      input: {
+        main: path.resolve(import.meta.dirname, 'index.html'),
+        dashboard: path.resolve(import.meta.dirname, 'dashboard.html'),
+      },
       output: {
         // React rarely changes and is the bulk of the bundle; keep it in its own chunk
         codeSplitting: {

@@ -23,6 +23,8 @@ export class BridgeClient {
   private host = DEFAULT_HOST;
   private port = DEFAULT_PORT;
   private token = '';
+  /** Extra query parameters, e.g. view=dashboard for the view-only browser dashboard. */
+  private params: Record<string, string> = {};
   private started = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectDelay = RECONNECT_MIN_MS;
@@ -33,7 +35,8 @@ export class BridgeClient {
   constructor(private readonly createSocket: (url: string) => WebSocket = url => new WebSocket(url)) {}
 
   get url(): string {
-    const query = this.token ? `/?token=${encodeURIComponent(this.token)}` : '';
+    const entries = Object.entries({ ...(this.token ? { token: this.token } : {}), ...this.params });
+    const query = entries.length ? `/?${entries.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&')}` : '';
     return `ws://${this.host}:${this.port}${query}`;
   }
 
@@ -42,13 +45,15 @@ export class BridgeClient {
   }
 
   /** Points the client at another bridge; reconnects if the address changed. */
-  configure(options: { host?: string; port?: number; token?: string }): void {
+  configure(options: { host?: string; port?: number; token?: string; params?: Record<string, string> }): void {
     const next = {
       host: options.host?.trim() || this.host,
       port: options.port ?? this.port,
       token: options.token ?? this.token,
+      params: options.params ?? this.params,
     };
-    const changed = next.host !== this.host || next.port !== this.port || next.token !== this.token;
+    const changed = next.host !== this.host || next.port !== this.port || next.token !== this.token ||
+      JSON.stringify(next.params) !== JSON.stringify(this.params);
     Object.assign(this, next);
     if (changed && this.started) {
       this.dropSocket();

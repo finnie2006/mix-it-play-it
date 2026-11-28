@@ -9,6 +9,7 @@ const https = require('https');
 const { URL } = require('url');
 const os = require('os');
 const integrations = require('./integrations');
+const dashboard = require('./dashboard');
 
 // Settings file path
 const SETTINGS_FILE = path.join(__dirname, '..', 'bridge-settings.json');
@@ -114,6 +115,9 @@ let firmwareVersion = null;
 
 // State the app reports (fader/mute logic runs in the app), used by the HTTP API and Companion
 let appState = { onAir: false, speakerMuted: false, silenceAlarm: false };
+// What the app's broadcasting dashboard shows, for the browser dashboard at /dashboard
+let dashboardState = null;
+let dashboardPublisher = null;
 const companion = new integrations.CompanionPusher();
 
 function currentStatus() {
@@ -1059,7 +1063,17 @@ function tokenMatches(provided) {
 }
 
 function verifyClient({ origin, req }) {
+    let token = null;
+    try {
+        token = new URL(req.url, 'ws://bridge').searchParams.get('token');
+    } catch {
+        token = null;
+    }
     if (!isAllowedOrigin(origin)) {
+        // The browser dashboard served by this bridge (http://<this pc>:8080/dashboard).
+        // Always needs the token, also on this computer: a site that points its own
+        // domain at 127.0.0.1 (DNS rebinding) looks same-origin too.
+        if (dashboard.isSameOrigin(origin, req.headers.host) && tokenMatches(token)) return true;
         console.warn(`🛡️ Rejected bridge connection from web origin ${origin}`);
         return false;
     }
@@ -1067,12 +1081,6 @@ function verifyClient({ origin, req }) {
     if (LOOPBACK_ADDRESSES.has(remote)) return true;
 
     // Connections from other computers need the shared token
-    let token = null;
-    try {
-        token = new URL(req.url, 'ws://bridge').searchParams.get('token');
-    } catch {
-        token = null;
-    }
     if (tokenMatches(token)) return true;
     console.warn(`🛡️ Rejected bridge connection from ${remote}: ${BRIDGE_TOKEN ? 'invalid token' : 'no BRIDGE_TOKEN configured'}`);
     return false;
@@ -1108,9 +1116,9 @@ const httpServer = http.createServer(async (req, res) => {
             }
         }
     });
-    if (!handled) {
+    if (!handled && !dashboard.handleDashboardRequest(req, res)) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
-        res.end('X-Air bridge. HTTP API lives under /api/.');
+        res.end('X-Air bridge. HTTP API lives under /api/, the broadcasting dashboard at /dashboard.');
     }
 });
 httpServer.on('error', error => console.error('❌ Bridge HTTP server error:', error.message));
@@ -1167,6 +1175,19 @@ function applyNetworkAccess(allowRemote, token) {
     console.log(`🛡️ Bridge network access: ${allowRemote ? `open on ${BRIDGE_HOST}:${BRIDGE_PORT} (token required)` : 'this computer only'}` +
         (dropped ? `, dropped ${dropped} remote connection(s)` : ''));
     broadcastToClients(networkAccessStatus());
+}
+
+function sendDashboardState() {
+    const text = JSON.stringify({ type: 'dashboard_state', state: dashboardState });
+    clients.forEach(client => {
+        if ((client.viewOnly || client.wantsDashboard) && client.readyState === WebSocket.OPEN) {
+            try {
+                client.send(text);
+            } catch (error) {
+                console.error('Error sending dashboard state:', error);
+            }
+        }
+    });
 }
 
 function broadcastToClients(payload) {
@@ -1658,6 +1679,12 @@ if (MIXER_IP) {
 wss.on('connection', (ws, req) => {
   // Only this computer may change security settings (network access)
   ws.isLocal = LOOPBACK_ADDRESSES.has(req.socket.remoteAddress);
+  // The browser dashboard only watches; it may not control anything
+  try {
+    ws.viewOnly = new URL(req.url, 'ws://bridge').searchParams.get('view') === 'dashboard';
+  } catch {
+    ws.viewOnly = false;
+  }
   clients.add(ws);
   ws.send(JSON.stringify(networkAccessStatus()));
 
@@ -1729,6 +1756,8 @@ wss.on('connection', (ws, req) => {
   ws.on('message', async (data) => {
     try {
       const message = JSON.parse(data.toString());
+      if (!message || typeof message !== 'object') return;
+      if (ws.viewOnly && !dashboard.VIEW_ONLY_MESSAGES.has(message.type)) return;
 
       if (message.type === 'osc' && message.address) {
         // Send OSC message to mixer
@@ -1783,6 +1812,16 @@ wss.on('connection', (ws, req) => {
           if (typeof message.state[key] === 'boolean') appState[key] = message.state[key];
         }
         pushCompanionState();
+      } else if (message.type === 'dashboard_state') {
+        // Only the app on this computer publishes the dashboard
+        if (ws.isLocal && message.state && typeof message.state === 'object') {
+          dashboardState = message.state;
+          dashboardPublisher = ws;
+          sendDashboardState();
+        }
+      } else if (message.type === 'get_dashboard_state') {
+        ws.wantsDashboard = true;
+        ws.send(JSON.stringify({ type: 'dashboard_state', state: dashboardState }));
       } else if (message.type === 'bridge_access') {
         const result = integrations.validateNetworkAccess(message.config);
         if (!ws.isLocal) {
@@ -1998,6 +2037,12 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     clients.delete(ws);
+    if (ws === dashboardPublisher) {
+      // The app is gone: the browser dashboard must not keep showing a stale "on air"
+      dashboardPublisher = null;
+      dashboardState = null;
+      sendDashboardState();
+    }
   });
 
   ws.on('error', (error) => {

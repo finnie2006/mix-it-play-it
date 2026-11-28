@@ -1,0 +1,147 @@
+/**
+ * Everything the broadcasting dashboard shows apart from the live meter levels, as
+ * plain data. The app builds it from its own settings and fader states; the browser
+ * dashboard (served by the bridge at /dashboard) receives it over the bridge, because
+ * it has none of those settings itself.
+ */
+import { ChannelStatus, channelStatus } from '@/lib/broadcastStatus';
+import { getTimeSettings } from '@/lib/utils';
+import type { NowPlayingView } from '@/lib/playout/nowPlaying';
+import { faderMappingService } from '@/services/faderMappingService';
+import { sceneService } from '@/services/sceneService';
+import { silenceDetectionService } from '@/services/silenceDetectionService';
+import { BusMeterConfig, SettingsService } from '@/services/settingsService';
+import { colorSchemeService } from '@/services/colorSchemeService';
+
+export const MIC_CHANNELS_KEY = 'vuMeter_micChannels';
+export const SHOW_STEREO_KEY = 'vuMeter_showStereoFaderMappings';
+/** At most this many mapped channels are shown (one 2×2 card). */
+const MAX_MAPPED_CHANNELS = 4;
+
+export interface DashboardChannel {
+  /** Index into the meter array (channel number - 1). */
+  index: number;
+  label: string;
+  isStereo: boolean;
+  labelR?: string;
+  status?: ChannelStatus;
+}
+
+export interface DashboardMic {
+  channel: number;
+  label: string;
+  status: ChannelStatus;
+}
+
+export interface DashboardSnapshot {
+  mixerConnected: boolean;
+  hasMappings: boolean;
+  channels: DashboardChannel[];
+  mics: DashboardMic[];
+  mainLabel: string;
+  bus: BusMeterConfig;
+  onAir: { openMics: string[]; configured: boolean; speakersMuted?: boolean };
+  scene: string | null;
+  silence: { enabled: boolean; active: boolean };
+  /** Engineer details for the status bar tooltip (meter details are added live). */
+  technical: Array<[string, string]>;
+  use24Hour: boolean;
+  colorScheme: string;
+  nowPlaying: NowPlayingView | null;
+}
+
+/** Values the dashboard component keeps in its own state; read from storage when omitted. */
+export interface DashboardInputs {
+  mixerConnected: boolean;
+  micChannels?: number[];
+  showStereoMappings?: boolean;
+  nowPlaying?: NowPlayingView | null;
+}
+
+export function loadMicChannels(): number[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MIC_CHANNELS_KEY) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((c): c is number => Number.isInteger(c)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function loadShowStereoMappings(): boolean {
+  try {
+    return JSON.parse(localStorage.getItem(SHOW_STEREO_KEY) ?? 'false') === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Label of a meter: the fader mapping's description, else the X-Air position. */
+function meterLabel(index: number): string {
+  const mapping = faderMappingService.getMappingForChannel(index + 1);
+  if (mapping) return mapping.description || `CH ${index + 1}`;
+  if (index < 16) return `CH ${index + 1}`;
+  if (index === 36) return 'MAIN L';
+  if (index === 37) return 'MAIN R';
+  if (index < 18) return `AUX ${index - 15}`;
+  if (index < 20) return `FX ${index - 17}`;
+  return `OUT ${index - 19}`;
+}
+
+export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapshot {
+  const settings = SettingsService.loadSettings();
+  const micChannels = inputs.micChannels ?? loadMicChannels();
+  const showStereo = inputs.showStereoMappings ?? loadShowStereoMappings();
+  const micThreshold = settings.speakerMute.threshold ?? 10;
+  const mappings = faderMappingService.getAllMappings();
+
+  // Mapped channels; without mappings the first four inputs
+  const channels: DashboardChannel[] = mappings.length === 0
+    ? Array.from({ length: MAX_MAPPED_CHANNELS }, (_, index) => ({ index, label: meterLabel(index), isStereo: false }))
+    : mappings.slice(0, MAX_MAPPED_CHANNELS).map(mapping => {
+        const status = channelStatus(faderMappingService.getFaderState(faderMappingService.getMappingChannelByName(mapping)), mapping.threshold);
+        const index = mapping.channel - 1;
+        return showStereo && mapping.isStereo
+          ? { index, label: meterLabel(index), labelR: meterLabel(index + 1), isStereo: true, status }
+          : { index, label: meterLabel(index), isStereo: false, status };
+      });
+
+  const micName = (channel: number) => SettingsService.getChannelName(channel) || `Mic ${channel}`;
+  const mics = micChannels.map(channel => ({
+    channel,
+    label: micName(channel),
+    status: channelStatus(faderMappingService.getFaderState(channel), micThreshold),
+  }));
+
+  // On air: dashboard mics plus the speaker-mute trigger channels, open = fader up and unmuted
+  const speakerMute = faderMappingService.getSpeakerMuteStatus();
+  const onAirChannels = Array.from(new Set([...micChannels, ...speakerMute.triggerChannels])).sort((a, b) => a - b);
+  const openMics = onAirChannels
+    .filter(channel => channelStatus(faderMappingService.getFaderState(channel), micThreshold) === 'open')
+    .map(micName);
+
+  const sceneId = sceneService.getCurrentSceneId();
+  const sceneName = sceneId !== null ? sceneService.getScenes().find(scene => scene.id === sceneId)?.name : undefined;
+
+  return {
+    mixerConnected: inputs.mixerConnected,
+    hasMappings: mappings.length > 0,
+    channels,
+    mics,
+    mainLabel: settings.mainLR?.label || 'PGM',
+    bus: settings.busMeter ?? { enabled: false, busNumber: 1, label: 'CRM', isStereo: true },
+    onAir: {
+      openMics,
+      configured: onAirChannels.length > 0,
+      speakersMuted: speakerMute.enabled ? speakerMute.isMuted : undefined,
+    },
+    scene: sceneId !== null ? `${sceneId + 1}${sceneName ? ` · ${sceneName}` : ''}` : null,
+    silence: { enabled: silenceDetectionService.getConfig().enabled, active: silenceDetectionService.getAlarmState().isActive },
+    technical: [
+      ['Fader mappings', String(mappings.length)],
+      ['Mic channels', micChannels.length > 0 ? micChannels.join(', ') : 'none'],
+    ],
+    use24Hour: getTimeSettings().use24Hour,
+    colorScheme: colorSchemeService.getCurrentScheme().id,
+    nowPlaying: inputs.nowPlaying ?? null,
+  };
+}

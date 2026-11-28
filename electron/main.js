@@ -75,6 +75,10 @@ function startBridgeServer() {
     
     // Import and run the bridge server module using createRequire for CommonJS
     const require = createRequire(import.meta.url);
+
+    // The bridge serves the browser dashboard (/dashboard) from the built app files,
+    // which in the packaged app live inside app.asar, not next to the bridge
+    process.env.DASHBOARD_DIR ??= join(__dirname, '../dist');
     
     if (isDev) {
       // In development, require directly

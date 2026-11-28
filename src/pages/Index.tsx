@@ -17,6 +17,7 @@ import { FullscreenButton } from '@/components/FullscreenButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
 import { playoutService } from '@/services/playout/playoutService';
+import { dashboardPublisher } from '@/services/dashboardPublisher';
 
 // Loaded on first use: keeps the startup bundle small
 const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').then(m => ({ default: m.ConfigurationPanel })));
@@ -100,6 +101,13 @@ const Index = () => {
 
   // Players and carts are preloaded at startup so fader start works before the Playout tab is opened
   useEffect(() => playoutService.warmUp(), []);
+
+  // The browser dashboard (http://<this computer>:8080/dashboard) mirrors this app's dashboard
+  const mixerReady = useRef(false);
+  useEffect(() => {
+    mixerReady.current = isConnected && mixerValidated;
+  }, [isConnected, mixerValidated]);
+  useEffect(() => dashboardPublisher.start(() => mixerReady.current), []);
 
   // Reload mappings when returning to the dashboard to pick up new settings
   const handleTabChange = (value: string) => {
