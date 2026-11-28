@@ -63,6 +63,7 @@
     "@radix-ui/react-tooltip": "^1.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "electron-updater": "^6.8.11",
     "lucide-react": "^1.59.0",
     "music-metadata": "^13.0.2",
     "osc": "^2.4.5",
@@ -97,6 +98,13 @@
   "build": {
     "appId": "com.mixitplayit.xair-radio-control",
     "productName": "X-Air Radio Control",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "finnie2006",
+        "repo": "mix-it-play-it"
+      }
+    ],
     "directories": {
       "output": "dist-electron",
       "buildResources": "assets"
@@ -137,14 +145,14 @@
       ]
     },
     "portable": {
-      "artifactName": "${productName}-${version}-portable.exe"
+      "artifactName": "X-Air-Radio-Control-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "artifactName": "${productName}-${version}-setup.exe"
+      "artifactName": "X-Air-Radio-Control-${version}-setup.${ext}"
     },
     "mac": {
       "icon": "assets/icon.png",
@@ -154,6 +162,7 @@
       "icon": "assets/icon.png",
       "target": "AppImage",
       "category": "AudioVideo",
+      "artifactName": "X-Air-Radio-Control-${version}.${ext}",
       "syncDesktopName": true
     }
   },

@@ -4,6 +4,7 @@ import { faderMappingService } from '@/services/faderMappingService';
 import { playoutService } from '@/services/playout/playoutService';
 import { vuMeterService, VUMeterData } from '@/services/vuMeterService';
 import { SettingsService, ChannelNameMap } from '@/services/settingsService';
+import { silenceDetectionService } from '@/services/silenceDetectionService';
 
 interface MixerConfig {
   ip: string;
@@ -119,6 +120,8 @@ export const useMixer = (config: MixerConfig) => {
           newVuLevels[channel] = level;
         });
         setVuLevels(newVuLevels);
+        // Silence detection watches the mixer on every tab, not only while the meters are shown
+        silenceDetectionService.updateLevels({ channels: data.channels, buses: data.buses });
       }
     });
 

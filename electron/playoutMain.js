@@ -258,6 +258,13 @@ async function walk(folder, out) {
   }
 }
 
+/** Every audio file under a folder (recursive), without reading tags. */
+export async function listAudioFiles(folder) {
+  const out = [];
+  await walk(folder, out);
+  return out;
+}
+
 async function scanLibrary(folders, sender) {
   const paths = [];
   for (const folder of folders) await walk(folder, paths);

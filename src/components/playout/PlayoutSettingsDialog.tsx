@@ -12,6 +12,7 @@ import { playoutService } from '@/services/playout/playoutService';
 import type { AnalysisProgress } from '@/services/playout/playoutService';
 import type { ChannelNameMap } from '@/services/settingsService';
 import { useToast } from '@/hooks/use-toast';
+import { VoiceInputSelect } from './VoiceInputSelect';
 
 const DEFAULT_DEVICE = 'default';
 const FIELD = 'border-rule bg-raise text-ink';
@@ -310,6 +311,15 @@ export const PlayoutSettingsDialog: React.FC<PlayoutSettingsDialogProps> = ({ se
             output={settings.preview}
             onOutput={output => guard(() => playoutService.updatePreviewOutput(output))}
           />
+
+          <fieldset className="space-y-3 rounded-lg border border-rule p-4">
+            <legend className="px-1 font-semibold">Voice track input</legend>
+            <p className="-mt-2 text-xs text-muted">
+              Where voice tracks are recorded from. A multichannel interface (XR18 on Linux) is listed per USB channel: pick the
+              channel your microphone comes in on.
+            </p>
+            <VoiceInputSelect value={settings.voiceInput} onChange={input => playoutService.setVoiceInput(input)} />
+          </fieldset>
         </div>
       </DialogContent>
     </Dialog>

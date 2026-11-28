@@ -260,12 +260,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           // Subscribe to meter updates
           const unsubscribeMeter = vuMeterService.onMeterUpdate((data) => {
             setMeterData(data);
-            
-            // Update silence detection service with current levels
-            silenceDetectionService.updateLevels({
-              channels: data.channels,
-              buses: data.buses
-            });
+            // (silence detection gets the levels in useMixer, on every tab)
           });
 
           // Subscribe to firmware version updates

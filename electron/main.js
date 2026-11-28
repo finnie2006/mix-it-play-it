@@ -2,6 +2,9 @@ import { app, BrowserWindow, Menu, globalShortcut, ipcMain } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, join } from 'path';
 import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
+import { registerBroadcast } from './broadcastMain.js';
+import { registerUpdater } from './updater.js';
+import { appendFileSync, mkdirSync } from 'fs';
 import { spawn } from 'child_process';
 import { createRequire } from 'module';
 
@@ -14,13 +17,100 @@ let cloudSyncServer = null;
 // Multichannel RTA capture via PipeWire (see nativeAudioCapture.cjs)
 const nativeAudio = createRequire(import.meta.url)(join(__dirname, 'nativeAudioCapture.cjs'));
 const nativeCapture = new nativeAudio.NativeCapture();
+// A second capture for recording voice tracks, so the RTA can keep running meanwhile
+const voiceCapture = new nativeAudio.NativeCapture();
 
 const isDev = !app.isPackaged;
+
+// Linux on Wayland: without this GNOME (Zorin, Ubuntu) shows the window without a title bar
+// and window buttons, because Wayland leaves drawing them to the app. Forcing XWayland
+// instead crashed the GPU process on some machines, so the window never appeared.
+// MIPI_OZONE_PLATFORM=x11 still forces XWayland for a machine where that works better.
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-features', 'WaylandWindowDecorations');
+  if (process.env.MIPI_OZONE_PLATFORM) app.commandLine.appendSwitch('ozone-platform', process.env.MIPI_OZONE_PLATFORM);
+}
+
+// On Wayland the window manager draws no title bar for Electron (GNOME: Zorin, Ubuntu),
+// so the app draws its own: drag area plus minimise, maximise and close.
+const customFrame = process.platform === 'linux'
+  && !!(process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland')
+  && process.env.MIPI_OZONE_PLATFORM !== 'x11';
 
 // Playout: fader start plays audio without a click in the window
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 registerMediaScheme();
+
+// ---------------------------------------------------------------- crash recovery
+
+/** Appends to logs/crash.log in the app data folder; never throws. */
+function logCrash(message) {
+  const line = `${new Date().toISOString()} ${message}\n`;
+  console.error(line.trim());
+  try {
+    const dir = join(app.getPath('userData'), 'logs');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, 'crash.log'), line);
+  } catch {
+    // Logging must never take the app down
+  }
+}
+
+// The main process keeps running on an unexpected error: the bridge and the window stay up
+process.on('uncaughtException', error => logCrash(`Main process error: ${error?.stack ?? error}`));
+process.on('unhandledRejection', reason => logCrash(`Main process rejection: ${reason?.stack ?? reason}`));
+
+const RELOAD_WINDOW_MS = 60_000;
+const MAX_RELOADS = 3;
+const UNRESPONSIVE_RELOAD_MS = 20_000;
+let reloads = [];
+
+/**
+ * Reloads the window after its page crashed or hung. The playout saves what is on air
+ * every second and carries on from there (see resumeAfterCrash in the playout).
+ * At most a few times a minute, so a page that crashes on start does not loop forever.
+ */
+function recoverWindow(window, reason) {
+  const now = Date.now();
+  reloads = reloads.filter(t => now - t < RELOAD_WINDOW_MS);
+  if (reloads.length >= MAX_RELOADS) {
+    logCrash(`Not reloading again (${reason}): ${MAX_RELOADS} reloads within a minute`);
+    return;
+  }
+  reloads.push(now);
+  logCrash(`Reloading the window (${reason})`);
+  setTimeout(() => {
+    if (window.isDestroyed()) return;
+    if (isDev) window.loadURL('http://localhost:5173');
+    else window.loadFile(join(__dirname, '../dist/index.html'));
+  }, 1000);
+}
+
+function watchWindow(window) {
+  window.webContents.on('render-process-gone', (event, details) => {
+    logCrash(`Window process gone: ${details.reason} (exit code ${details.exitCode})`);
+    if (details.reason !== 'clean-exit') recoverWindow(window, details.reason);
+  });
+  let hangTimer = null;
+  window.on('unresponsive', () => {
+    logCrash('Window not responding');
+    clearTimeout(hangTimer);
+    hangTimer = setTimeout(() => {
+      if (window.isDestroyed()) return;
+      window.webContents.forcefullyCrashRenderer();
+      // render-process-gone follows and reloads
+    }, UNRESPONSIVE_RELOAD_MS);
+  });
+  window.on('responsive', () => {
+    clearTimeout(hangTimer);
+    hangTimer = null;
+  });
+  window.webContents.on('console-message', details => {
+    // Errors from the page end up in the crash log too, for after a broadcast
+    if (details.level === 'error' && /crash|uncaught|unhandled/i.test(details.message)) logCrash(`Page: ${details.message}`);
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -35,8 +125,11 @@ function createWindow() {
       contextIsolation: true,
       // Keep timers exact while minimised: playout cue points and fader start depend on them
       backgroundThrottling: false,
-      preload: join(__dirname, 'preload.js')
+      preload: join(__dirname, 'preload.js'),
+      // Tells the page to draw its own title bar
+      additionalArguments: customFrame ? ['--mipi-custom-frame'] : []
     },
+    frame: !customFrame,
     show: false,
     titleBarStyle: 'default',
     fullscreenable: true,
@@ -50,13 +143,25 @@ function createWindow() {
     mainWindow.loadFile(join(__dirname, '../dist/index.html'));
   }
 
+  watchWindow(mainWindow);
+
   mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+    mainWindow?.show();
   });
+  // Never stay invisible: if the page does not get to its first paint (dev server slow,
+  // GPU trouble), show the window anyway so it can be seen and reloaded
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isVisible()) mainWindow.show();
+  }, 5000);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+
+  // The app's own title bar shows the maximise/restore state
+  const sendMaximized = () => mainWindow?.webContents.send('window-maximized', mainWindow.isMaximized());
+  mainWindow.on('maximize', sendMaximized);
+  mainWindow.on('unmaximize', sendMaximized);
 
   // Handle fullscreen changes
   mainWindow.on('enter-full-screen', () => {
@@ -95,6 +200,17 @@ function startBridgeServer() {
     console.error('❌ Failed to start bridge server:', error);
   }
 }
+
+// Window buttons of the app's own title bar (Wayland)
+ipcMain.handle('window-minimize', () => mainWindow?.minimize());
+ipcMain.handle('window-toggle-maximize', () => {
+  if (!mainWindow) return false;
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  else mainWindow.maximize();
+  return mainWindow.isMaximized();
+});
+ipcMain.handle('window-is-maximized', () => mainWindow?.isMaximized() ?? false);
+ipcMain.handle('window-close', () => mainWindow?.close());
 
 // Fullscreen control IPC handlers (for password protection)
 let isPasswordProtectionEnabled = false;
@@ -151,6 +267,27 @@ ipcMain.handle('rta-native-stop', async () => {
   nativeCapture.stop();
 });
 
+// Voice track recording from one channel of a multichannel PipeWire input
+ipcMain.handle('voice-native-start', async (event, options) => {
+  const sender = event.sender;
+  try {
+    const info = await voiceCapture.start(
+      options || {},
+      samples => { if (!sender.isDestroyed()) sender.send('voice-native-data', samples); },
+      reason => { if (!sender.isDestroyed()) sender.send('voice-native-ended', reason); },
+    );
+    sender.once('destroyed', () => voiceCapture.stop());
+    sender.once('did-start-navigation', () => voiceCapture.stop());
+    return { success: true, ...info };
+  } catch (error) {
+    return { success: false, message: error.message };
+  }
+});
+
+ipcMain.handle('voice-native-stop', async () => {
+  voiceCapture.stop();
+});
+
 // Cloud Sync Server IPC handlers
 ipcMain.handle('cloud-sync-start-server', async (event, port = 8081, apiKey = '') => {
   try {
@@ -197,6 +334,8 @@ ipcMain.handle('cloud-sync-server-status', async () => {
 
 app.whenReady().then(() => {
   registerPlayout();
+  registerBroadcast();
+  registerUpdater();
   createWindow();
   startBridgeServer();
 
@@ -245,6 +384,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   nativeCapture.stop();
+  voiceCapture.stop();
   stopPlayout();
   // Stop cloud sync server
   if (cloudSyncServer) {

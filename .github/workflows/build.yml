@@ -19,11 +19,18 @@ jobs:
           - os: ubuntu-latest
             build_command: npm run electron:build:linux
             artifact_name: linux-build
-            artifact_path: dist-electron/*.AppImage
+            # latest-linux.yml tells installed apps that an update is out (electron-updater)
+            artifact_path: |
+              dist-electron/*.AppImage
+              dist-electron/latest-linux.yml
           - os: windows-latest
             build_command: npm run electron:build:win
             artifact_name: windows-build
-            artifact_path: dist-electron/*.exe
+            # latest.yml and the blockmap let installed apps update (electron-updater)
+            artifact_path: |
+              dist-electron/*.exe
+              dist-electron/*.exe.blockmap
+              dist-electron/latest.yml
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

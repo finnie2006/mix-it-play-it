@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, ListMusic, Plus, RotateCcw, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Clock, ListMusic, Mic, Plus, RotateCcw, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { DeckId, PlayoutSettings, PlayoutTrack, formatTime } from '@/lib/playout/model';
+import { DeckId, FixedMode, PlaylistItem, PlayoutSettings, PlayoutTrack, formatTime, formatTimeOfDay, parseTimeOfDay } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
 import type { DeckSnapshot } from '@/services/playout/playoutService';
 import { planPlaylist, toTopOfHour } from '@/lib/playout/schedule';
 import { dragHasAudio, droppedAudio, pickAudio } from '@/services/playout/pickAudio';
+import { VoiceTrackRecorder } from './VoiceTrackRecorder';
 
 interface PlaylistProps {
   settings: PlayoutSettings;
@@ -24,6 +25,7 @@ const ICON_BUTTON = 'flex h-8 w-8 items-center justify-center rounded text-muted
 export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDecks, decks, missing, onRefused, onEditMix }) => {
   const { playlist, deckItems } = settings;
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [timing, setTiming] = useState<string | null>(null);
   const loadedIn = (itemId: string) => deckIds.find(id => deckItems[id] === itemId);
   const upcoming = playlist.filter(item => !item.played);
   const upcomingSeconds = upcoming.reduce((sum, item) => sum + (item.duration ?? 0), 0);
@@ -103,6 +105,7 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
             <Switch checked={settings.autoLoadNext} onCheckedChange={checked => playoutService.setAutoLoadNext(checked)} />
             Auto-load next
           </label>
+          <VoiceTrackRecorder onRecorded={onEditMix} />
           <button
             type="button"
             onClick={() => playoutService.clearPlayed()}
@@ -172,22 +175,44 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
               } ${item.played ? 'opacity-45' : ''}`}
             >
               <span className="text-right font-mono text-xs text-muted">{index + 1}</span>
-              <span
-                className={`font-mono text-xs tabular-nums ${deckPlaying ? 'font-bold text-ok' : plan.estimated ? 'text-muted' : 'text-ink-2'}`}
-                title={plan.starts.has(item.id) ? (plan.estimated ? 'Expected start, if the next item starts now' : 'Expected start') : undefined}
-              >
-                {deckPlaying ? 'ON AIR' : plan.starts.has(item.id) ? clock(plan.starts.get(item.id)!) : ''}
-              </span>
+              {item.fixedTime && !deckPlaying && !item.played ? (
+                <span
+                  className={`flex items-center gap-0.5 font-mono text-xs font-semibold tabular-nums ${item.fixedMode === 'soft' ? 'text-info' : 'text-warn'}`}
+                  title={item.fixedMode === 'soft'
+                    ? `Fixed time ${item.fixedTime} (soft): follows the item on air from then on (automation)`
+                    : `Fixed time ${item.fixedTime} (hard): starts exactly then, the item on air fades out (automation)`}
+                >
+                  <Clock size={11} className="shrink-0" />
+                  {item.fixedTime}
+                </span>
+              ) : (
+                <span
+                  className={`font-mono text-xs tabular-nums ${deckPlaying ? 'font-bold text-ok' : plan.estimated ? 'text-muted' : 'text-ink-2'}`}
+                  title={plan.starts.has(item.id) ? (plan.estimated ? 'Expected start, if the next item starts now' : 'Expected start') : undefined}
+                >
+                  {deckPlaying ? 'ON AIR' : plan.starts.has(item.id) ? clock(plan.starts.get(item.id)!) : ''}
+                </span>
+              )}
               <span className="flex min-w-0 items-center gap-1.5">
                 {item.path && missing.has(item.path) && (
                   <AlertTriangle size={14} className="shrink-0 text-bad" aria-label="File not found">
                     <title>{`File not found or not readable: ${item.path}`}</title>
                   </AlertTriangle>
                 )}
+                {item.kind === 'voice' && (
+                  <Mic size={14} className="shrink-0 text-info" aria-label="Voice track">
+                    <title>Voice track: the other players duck while it plays</title>
+                  </Mic>
+                )}
                 <span className={`block truncate ${item.played ? 'text-muted line-through' : 'text-ink'}`} title={item.path ?? item.title}>
                   {item.artist && <span className="text-ink-2">{item.artist} – </span>}
                   {item.title}
                 </span>
+                {item.fallback && (
+                  <span className="shrink-0 rounded bg-raise-2 px-1 text-[10px] font-medium uppercase text-muted" title="Added from the fallback folder">
+                    fallback
+                  </span>
+                )}
               </span>
               <span className="flex items-center gap-2">
                 {deck && (
@@ -214,6 +239,19 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                 <button type="button" className={ICON_BUTTON} onClick={() => onEditMix(item)} title="Mix editor">
                   <SlidersHorizontal size={14} />
                 </button>
+                <span className="relative">
+                  <button
+                    type="button"
+                    className={`${ICON_BUTTON} ${item.fixedTime ? 'text-warn' : ''}`}
+                    onClick={() => setTiming(t => (t === item.id ? null : item.id))}
+                    disabled={item.played || deckPlaying}
+                    title={item.fixedTime ? `Fixed time ${item.fixedTime}` : 'Fixed time'}
+                    aria-expanded={timing === item.id}
+                  >
+                    <Clock size={14} />
+                  </button>
+                  {timing === item.id && <FixedTimeEditor item={item} onClose={() => setTiming(null)} />}
+                </span>
                 {item.played ? (
                   <button type="button" className={ICON_BUTTON} onClick={() => playoutService.setPlayed(item.id, false)} title="Mark as not played">
                     <RotateCcw size={14} />
@@ -256,6 +294,82 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
         })}
       </ol>
     </section>
+  );
+};
+
+/** Sets the time of day at which automation starts an item. */
+const FixedTimeEditor: React.FC<{ item: PlaylistItem; onClose: () => void }> = ({ item, onClose }) => {
+  const [time, setTime] = useState(item.fixedTime ?? '');
+  const [mode, setMode] = useState<FixedMode>(item.fixedMode ?? 'hard');
+  const seconds = parseTimeOfDay(time);
+  const valid = seconds !== null;
+  const save = () => {
+    if (seconds === null) return;
+    // Always stored as 24-hour HH:MM[:SS]
+    playoutService.setFixedTime(item.id, formatTimeOfDay(seconds), mode);
+    onClose();
+  };
+  return (
+    <div
+      className="absolute right-0 top-9 z-20 w-64 space-y-3 rounded-md border border-rule bg-paper-2 p-3 text-sm shadow-lg"
+      onKeyDown={event => {
+        if (event.key === 'Escape') onClose();
+        if (event.key === 'Enter') save();
+      }}
+      // Not a drag handle for the playlist row
+      draggable
+      onDragStart={event => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      <div className="font-semibold text-ink">Fixed time</div>
+      {/* Plain text, not <input type="time">: that follows the system's 12/24-hour setting */}
+      <input
+        type="text"
+        inputMode="numeric"
+        value={time}
+        autoFocus
+        placeholder="HH:MM or HH:MM:SS"
+        onChange={event => setTime(event.target.value)}
+        onBlur={() => seconds !== null && setTime(formatTimeOfDay(seconds))}
+        className={`w-full rounded border bg-raise px-2 py-1 font-mono text-ink ${time && !valid ? 'border-bad' : 'border-rule'}`}
+        aria-label="Time of day (24-hour)"
+        aria-invalid={!!time && !valid}
+      />
+      <p className="-mt-2 text-xs text-muted">24-hour clock, e.g. 14:00 or 1400</p>
+      <div className="space-y-1" role="radiogroup" aria-label="How it starts">
+        {([
+          ['hard', 'Hard: on the second, the item on air fades out'],
+          ['soft', 'Soft: after the item on air'],
+        ] as Array<[FixedMode, string]>).map(([value, label]) => (
+          <label key={value} className="flex items-start gap-2 text-ink-2">
+            <input type="radio" name={`fixed-${item.id}`} checked={mode === value} onChange={() => setMode(value)} className="mt-1" />
+            {label}
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-muted">Only while automation is on. The item is moved up and loaded 15 seconds before.</p>
+      <div className="flex justify-between gap-2">
+        <button
+          type="button"
+          className="rounded px-2 py-1 text-muted hover:bg-raise-2 hover:text-ink disabled:opacity-40"
+          disabled={!item.fixedTime}
+          onClick={() => {
+            playoutService.setFixedTime(item.id, null);
+            onClose();
+          }}
+        >
+          Clear
+        </button>
+        <div className="flex gap-2">
+          <button type="button" className="rounded px-2 py-1 text-muted hover:bg-raise-2 hover:text-ink" onClick={onClose}>Cancel</button>
+          <button type="button" className="rounded bg-primary px-3 py-1 font-medium text-on-fill disabled:opacity-40" disabled={!valid} onClick={save}>
+            Set
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };
 

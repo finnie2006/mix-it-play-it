@@ -12,7 +12,9 @@ import { Playlist } from './Playlist';
 import { Cartwall } from './Cartwall';
 import { Library } from './Library';
 import { MixEditor } from './MixEditor';
+import { VoiceTrackEditor } from './VoiceTrackEditor';
 import { PlayoutSettingsDialog } from './PlayoutSettingsDialog';
+import { BroadcastSettingsDialog } from './BroadcastSettingsDialog';
 import { LayoutMenu } from './LayoutMenu';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
@@ -274,6 +276,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             </SelectContent>
           </Select>
           <LayoutMenu layout={layout} onChange={update} onReset={reset} />
+          <BroadcastSettingsDialog settings={playout.settings.broadcast} status={playout.broadcast} automation={playout.settings.automation} />
           <PlayoutSettingsDialog settings={playout.settings} maxChannels={maxChannels} channelNames={channelNames} analysis={playout.analysis} />
           {extraActions}
         </div>
@@ -345,7 +348,12 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
         </div>
       )}
 
-      <MixEditor track={editing} onClose={() => setEditing(null)} />
+      {/* Voice tracks get their own editor: placed between the items around them */}
+      <MixEditor track={editing?.kind === 'voice' ? null : editing} onClose={() => setEditing(null)} />
+      <VoiceTrackEditor
+        item={editing?.kind === 'voice' ? playout.settings.playlist.find(p => p.id === editing.id) ?? null : null}
+        onClose={() => setEditing(null)}
+      />
     </div>
   );
 };

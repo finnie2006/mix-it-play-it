@@ -21,6 +21,8 @@ class FakeVoice {
   seek(s: number) { this.position = s; }
   trim = 0;
   setTrim(db: number) { this.trim = db; }
+  duck = 0;
+  setDuck(db: number) { this.duck = db; }
   levels() { return [0, 0]; }
   dispose() { this.playing = false; }
   end() { this.playing = false; this.events.onEnded(); }

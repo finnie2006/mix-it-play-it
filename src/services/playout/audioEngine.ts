@@ -149,6 +149,9 @@ export class Voice {
   private readonly gain: GainNode;
   /** Loudness correction, separate from `gain` (which does the fades and declicks). */
   private readonly trim: GainNode;
+  /** Ducking under a voice track, separate from trim and fades. */
+  private readonly duck: GainNode;
+  private duckDb = 0;
   private readonly meters: AnalyserNode[];
   private readonly meterSplit: ChannelSplitterNode;
   private meterBuffer: Float32Array<ArrayBuffer> | null = null;
@@ -171,8 +174,10 @@ export class Voice {
     this.gain.channelCountMode = 'explicit';
     this.gain.channelInterpretation = 'speakers';
     this.trim = this.ctx.createGain();
+    this.duck = this.ctx.createGain();
     this.source.connect(this.trim);
-    this.trim.connect(this.gain);
+    this.trim.connect(this.duck);
+    this.duck.connect(this.gain);
     this.routing = outputs.route(this.gain, this.ctx, channelOffset);
     // Level meters after the fades: what actually goes out
     this.meterSplit = this.ctx.createChannelSplitter(2);
@@ -362,6 +367,20 @@ export class Voice {
     this.trim.gain.linearRampToValueAtTime(Math.pow(10, db / 20), now + 0.05);
   }
 
+  /**
+   * Ducks under a voice track (dB, 0 = not ducked). Goes down in 0.3 s and back
+   * up in 0.8 s, so the music breathes back in after the voice.
+   */
+  setDuck(db: number) {
+    if (db === this.duckDb) return;
+    const now = this.ctx.currentTime;
+    const g = this.duck.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(Math.pow(10, db / 20), now + (db < this.duckDb ? 0.3 : 0.8));
+    this.duckDb = db;
+  }
+
   /** Peak level per channel (0..1) over the last ~20 ms, after fades and loudness correction. */
   levels(): [number, number] {
     if (!this.playing) return [0, 0];
@@ -388,6 +407,7 @@ export class Voice {
     this.element.load();
     this.source.disconnect();
     this.trim.disconnect();
+    this.duck.disconnect();
     this.meterSplit.disconnect();
     this.gain.disconnect();
     this.routing.forEach(node => node.disconnect());

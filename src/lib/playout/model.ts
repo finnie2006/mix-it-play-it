@@ -31,14 +31,51 @@ export interface PlayoutTrack {
   year?: number;
   genre?: string;
   bpm?: number;
+  /** A recorded voice track: the other players duck while it plays. */
+  kind?: TrackKind;
+  /** Added by automation from the fallback folder (the playlist had run out). */
+  fallback?: boolean;
 }
+
+export type TrackKind = 'music' | 'voice';
 
 /** Tag fields copied along with a track. */
 export const TAG_KEYS = ['album', 'year', 'genre', 'bpm'] as const;
 
 export interface PlaylistItem extends PlayoutTrack {
   played?: boolean;
+  /** Automation starts this item at this time of day ("HH:MM" or "HH:MM:SS"). */
+  fixedTime?: string;
+  /** Hard: at the time, the item on air fades out. Soft: the item follows the one on air. */
+  fixedMode?: FixedMode;
 }
+
+export type FixedMode = 'hard' | 'soft';
+
+/** Where the item on air is announced (stream, website, studio screen). */
+export interface NowPlayingOutput {
+  /** A text file, rewritten on every new item, e.g. for a streaming encoder or OBS. */
+  textFile: { enabled: boolean; path: string; template: string };
+  /** POSTs the item as JSON. */
+  webhook: { enabled: boolean; url: string };
+  /** Icecast/Shoutcast 2 stream title (admin metadata update). */
+  icecast: { enabled: boolean; url: string; mount: string; user: string; password: string };
+}
+
+export interface BroadcastSettings {
+  /** After a crash or forced restart, carry on with what was on air. */
+  resumeAfterCrash: boolean;
+  /** Automation: nothing on air this many seconds starts the next item (also on the mixer's silence alarm). */
+  deadAir: { enabled: boolean; seconds: number; onMixerSilence: boolean };
+  /** Automation: when the playlist runs out, add random tracks from this folder. */
+  fallback: { enabled: boolean; folder: string | null };
+  /** Log every item that went on air (as-run log, for music rights reports). */
+  asRun: boolean;
+  /** How far the other players duck under a voice track, dB (negative). */
+  duckDb: number;
+  nowPlaying: NowPlayingOutput;
+}
+
 
 /** Where a source plays: an audio output device and the first channel of its stereo pair (0-based). */
 export interface OutputAssignment {
@@ -49,6 +86,15 @@ export interface OutputAssignment {
    * The app creates a stereo output for that pair; `label` is how it is listed.
    */
   pipewire?: { sink: string; offset: number; label: string };
+}
+
+/**
+ * Where voice tracks are recorded from: an input device (browser), or on Linux one
+ * channel of a multichannel PipeWire input (e.g. XR18 USB 9: the mic's channel).
+ */
+export interface VoiceInput {
+  deviceId: string;
+  pipewire?: { source: string; channel: number; label: string };
 }
 
 export const sameOutput = (a: OutputAssignment, b: OutputAssignment) =>
@@ -166,6 +212,8 @@ export interface PlayoutSettings {
   decks: Record<DeckId, DeckSettings>;
   /** Pre-listen (PFL) output for the mix editor and library. */
   preview: OutputAssignment;
+  /** Microphone input for recording voice tracks. */
+  voiceInput: VoiceInput;
   /** Library folders, scanned for audio. */
   libraryFolders: string[];
   cartwall: CartwallSettings;
@@ -186,6 +234,7 @@ export interface PlayoutSettings {
   playlist: PlaylistItem[];
   /** Playlist item id loaded in each player. */
   deckItems: Record<DeckId, string | null>;
+  broadcast: BroadcastSettings;
 }
 
 export const MIN_GRID = 1;
@@ -221,6 +270,7 @@ export const defaultPlayoutSettings = (): PlayoutSettings => ({
     carts: Array.from({ length: 12 }, emptyCart),
   },
   preview: { deviceId: '', channelOffset: 0 },
+  voiceInput: { deviceId: '' },
   libraryFolders: [],
   autoLoadNext: true,
   automation: false,
@@ -231,6 +281,22 @@ export const defaultPlayoutSettings = (): PlayoutSettings => ({
   analyzeLibrary: true,
   playlist: [],
   deckItems: { A: null, B: null, C: null },
+  broadcast: defaultBroadcastSettings(),
+});
+
+export const DEFAULT_NOW_PLAYING_TEMPLATE = '{artist} - {title}';
+
+export const defaultBroadcastSettings = (): BroadcastSettings => ({
+  resumeAfterCrash: true,
+  deadAir: { enabled: true, seconds: 5, onMixerSilence: false },
+  fallback: { enabled: false, folder: null },
+  asRun: true,
+  duckDb: -10,
+  nowPlaying: {
+    textFile: { enabled: false, path: '', template: DEFAULT_NOW_PLAYING_TEMPLATE },
+    webhook: { enabled: false, url: '' },
+    icecast: { enabled: false, url: '', mount: '/stream', user: 'admin', password: '' },
+  },
 });
 
 /** Grows or shrinks the cart list to rows × columns, keeping existing carts in order. */
@@ -325,12 +391,12 @@ export const formatTime = (seconds: number | undefined, roundUp = false) => {
 export const toStorable = (settings: PlayoutSettings): PlayoutSettings => {
   const storableTrack = (track: PlayoutTrack | null): PlayoutTrack | null => {
     if (!track?.path) return null;
-    const { id, title, artist, path, duration, album, year, genre, bpm } = track;
-    return { id, title, artist, path, duration, album, year, genre, bpm };
+    const { id, title, artist, path, duration, album, year, genre, bpm, kind, fallback } = track;
+    return { id, title, artist, path, duration, album, year, genre, bpm, kind, fallback };
   };
   const playlist = settings.playlist
     .filter(item => item.path)
-    .map(item => ({ ...storableTrack(item)!, played: item.played }));
+    .map(item => ({ ...storableTrack(item)!, played: item.played, fixedTime: item.fixedTime, fixedMode: item.fixedMode }));
   const kept = new Set(playlist.map(item => item.id));
   return {
     ...settings,
@@ -387,6 +453,7 @@ export const fromStored = (raw: unknown): PlayoutSettings => {
       carts: resizeCarts(carts, rows, columns),
     },
     preview: { ...defaults.preview, ...stored.preview },
+    voiceInput: voiceInputFromStored(stored.voiceInput),
     libraryFolders: Array.isArray(stored.libraryFolders) ? stored.libraryFolders.filter(f => typeof f === 'string') : [],
     autoLoadNext: stored.autoLoadNext ?? defaults.autoLoadNext,
     automation: stored.automation === true,
@@ -400,5 +467,122 @@ export const fromStored = (raw: unknown): PlayoutSettings => {
     analyzeLibrary: stored.analyzeLibrary ?? defaults.analyzeLibrary,
     playlist,
     deckItems,
+    broadcast: broadcastFromStored(stored.broadcast),
   };
+};
+
+const finite = (value: unknown, fallback: number, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+const text = (value: unknown, fallback: string) => (typeof value === 'string' ? value : fallback);
+const bool = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+
+const voiceInputFromStored = (raw: Partial<VoiceInput> | undefined): VoiceInput => {
+  const deviceId = typeof raw?.deviceId === 'string' ? raw.deviceId : '';
+  const pw = raw?.pipewire;
+  if (pw && typeof pw.source === 'string' && pw.source && Number.isInteger(pw.channel) && pw.channel >= 0) {
+    return { deviceId: '', pipewire: { source: pw.source, channel: pw.channel, label: typeof pw.label === 'string' ? pw.label : pw.source } };
+  }
+  return { deviceId };
+};
+
+const broadcastFromStored = (raw: Partial<BroadcastSettings> | undefined): BroadcastSettings => {
+  const d = defaultBroadcastSettings();
+  if (!raw || typeof raw !== 'object') return d;
+  const np = raw.nowPlaying ?? ({} as Partial<NowPlayingOutput>);
+  return {
+    resumeAfterCrash: bool(raw.resumeAfterCrash, d.resumeAfterCrash),
+    deadAir: {
+      enabled: bool(raw.deadAir?.enabled, d.deadAir.enabled),
+      seconds: finite(raw.deadAir?.seconds, d.deadAir.seconds, 2, 60),
+      onMixerSilence: bool(raw.deadAir?.onMixerSilence, d.deadAir.onMixerSilence),
+    },
+    fallback: {
+      enabled: bool(raw.fallback?.enabled, d.fallback.enabled),
+      folder: typeof raw.fallback?.folder === 'string' && raw.fallback.folder ? raw.fallback.folder : null,
+    },
+    asRun: bool(raw.asRun, d.asRun),
+    duckDb: finite(raw.duckDb, d.duckDb, -30, 0),
+    nowPlaying: {
+      textFile: {
+        enabled: bool(np.textFile?.enabled, false),
+        path: text(np.textFile?.path, ''),
+        template: text(np.textFile?.template, d.nowPlaying.textFile.template) || d.nowPlaying.textFile.template,
+      },
+      webhook: { enabled: bool(np.webhook?.enabled, false), url: text(np.webhook?.url, '') },
+      icecast: {
+        enabled: bool(np.icecast?.enabled, false),
+        url: text(np.icecast?.url, ''),
+        mount: text(np.icecast?.mount, d.nowPlaying.icecast.mount),
+        user: text(np.icecast?.user, d.nowPlaying.icecast.user),
+        password: text(np.icecast?.password, ''),
+      },
+    },
+  };
+};
+
+// ---------- scheduling ----------
+
+/** 24-hour "14:00", "14:00:30", "1400" or "140030" → seconds since midnight; null when not a valid time. */
+export const parseTimeOfDay = (value: string | undefined): number | null => {
+  const text = (value ?? '').trim();
+  const digits = /^\d{3,6}$/.test(text) ? text.padStart(text.length % 2 ? text.length + 1 : text.length, '0') : null;
+  const match = digits
+    ? /^(\d{2})(\d{2})(\d{2})?$/.exec(digits)
+    : /^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/.exec(text);
+  if (!match) return null;
+  const [h, m, sec] = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+  if (h > 23 || m > 59 || sec > 59) return null;
+  return h * 3600 + m * 60 + sec;
+};
+
+/** "14:00:30" from seconds since midnight (seconds left out when zero). */
+export const formatTimeOfDay = (seconds: number) => {
+  const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+  const sec = seconds % 60;
+  return sec ? `${h}:${m}:${String(sec).padStart(2, '0')}` : `${h}:${m}`;
+};
+
+/**
+ * When a fixed time comes up (ms since epoch): today at that time, or tomorrow
+ * once it lies more than `grace` ms in the past.
+ */
+export const fixedTimeAt = (time: string | undefined, now: number, grace = 60_000): number | null => {
+  const seconds = parseTimeOfDay(time);
+  if (seconds === null) return null;
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const at = today.getTime() + seconds * 1000;
+  return at < now - grace ? at + 24 * 3600 * 1000 : at;
+};
+
+// ---------- now playing ----------
+
+/** Fills a now-playing template: {artist}, {title}, {album}, {year}, {genre}, {duration}. */
+export const formatNowPlaying = (template: string, track: PlayoutTrack) => {
+  const values: Record<string, string> = {
+    artist: track.artist ?? '',
+    title: track.title,
+    album: track.album ?? '',
+    year: track.year ? String(track.year) : '',
+    genre: track.genre ?? '',
+    duration: track.duration ? formatTime(track.duration) : '',
+  };
+  const filled = template.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? values[key] : whole));
+  // Without an artist, "{artist} - {title}" should not start with " - "
+  return filled.replace(/^\s*[-–:|]\s*/, '').replace(/\s*[-–:|]\s*$/, '').trim();
+};
+
+// ---------- fallback ----------
+
+/**
+ * A random track for the fallback, avoiding the most recently played ones while
+ * there is a choice. `random` returns 0..1 (Math.random in the app).
+ */
+export const pickFallback = (paths: string[], recent: readonly string[], random: () => number = Math.random): string | null => {
+  if (!paths.length) return null;
+  const avoid = new Set(recent);
+  const fresh = paths.filter(p => !avoid.has(p));
+  const pool = fresh.length ? fresh : paths;
+  return pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))];
 };

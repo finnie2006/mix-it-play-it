@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { HelpCircle, Radio, Volume2, Activity, Settings } from 'lucide-react';
+import { UpdateCheck } from '@/components/UpdateNotice';
 
 export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: string }) => {
   return (
@@ -81,7 +82,7 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
               <p><strong>OSC Port:</strong> 10024 (mixer communication)</p>
               <p><strong>WebSocket Port:</strong> 8080 (API server)</p>
               <p><strong>Local OSC Port:</strong> 10023 (bridge)</p>
-              <p><strong>Version:</strong> 1.0.0</p>
+              <UpdateCheck />
             </div>
           </div>
 

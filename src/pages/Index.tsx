@@ -6,6 +6,8 @@ import { HelpModal } from '@/components/HelpModal';
 import { AdvancedSettingsModal } from '@/components/AdvancedSettingsModal';
 import { SceneQuickSwitcher } from '@/components/SceneQuickSwitcher';
 import { SilenceAlarm } from '@/components/SilenceAlarm';
+import { ConnectionAlert } from '@/components/ConnectionAlert';
+import { UpdateNotice } from '@/components/UpdateNotice';
 import { CloudSyncModal } from '@/components/CloudSyncModal';
 import { shouldAutoOpenWizard } from '@/services/setupWizardService';
 import type { WizardState } from '@/services/setupWizardService';
@@ -18,6 +20,7 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
 import { playoutService } from '@/services/playout/playoutService';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
+import { silenceDetectionService } from '@/services/silenceDetectionService';
 
 // Loaded on first use: keeps the startup bundle small
 const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').then(m => ({ default: m.ConfigurationPanel })));
@@ -102,6 +105,15 @@ const Index = () => {
   // Players and carts are preloaded at startup so fader start works before the Playout tab is opened
   useEffect(() => playoutService.warmUp(), []);
 
+  // Silence detection runs from startup (not only after its settings are saved); with
+  // automation, a silence alarm can also start the next item
+  useEffect(() => {
+    if (silenceDetectionService.getConfig().enabled) silenceDetectionService.start();
+    return silenceDetectionService.onAlarmChange(state => {
+      if (state.isActive) playoutService.onMixerSilence();
+    });
+  }, []);
+
   // The browser dashboard (http://<this computer>:8080/dashboard) mirrors this app's dashboard
   const mixerReady = useRef(false);
   useEffect(() => {
@@ -142,9 +154,10 @@ const Index = () => {
   };
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-[calc(100vh-var(--titlebar-h,0px))] bg-paper">
       {/* Silence Alarm - Global overlay */}
       <SilenceAlarm />
+      <ConnectionAlert mixerReady={isConnected && mixerValidated} />
       
       {/* The broadcasting dashboard and the playout use the full width; other tabs keep the reading width */}
       <div className={`container mx-auto ${playoutFocus ? 'p-4' : 'p-6'} ${currentTab === 'meters' || currentTab === 'playout' ? 'max-w-none!' : ''}`}>
@@ -174,6 +187,7 @@ const Index = () => {
             </div>
             <div className="flex flex-wrap items-center gap-2 app-header-actions w-full md:w-auto justify-end">
               {compactHeader && <SceneQuickSwitcher isConnected />}
+              <UpdateNotice className={HEADER_BUTTON_CLASS} />
               <Button variant="outline" className={HEADER_BUTTON_CLASS} onClick={() => setIsWizardOpen(true)}>
                 <Wand2 size={16} />
                 Setup Wizard

@@ -1,5 +1,7 @@
 import {
+  BroadcastSettings,
   CartSlot,
+  FixedMode,
   DECK_IDS,
   DeckCount,
   DeckId,
@@ -13,8 +15,11 @@ import {
   PlayoutTrack,
   TAG_KEYS,
   TrackCues,
+  VoiceInput,
   activeDecks,
   faderEdge,
+  fixedTimeAt,
+  formatNowPlaying,
   fromStored,
   isChannelClosed,
   isChannelOpen,
@@ -23,6 +28,7 @@ import {
   newId,
   nextItemToLoad,
   normalizeCues,
+  pickFallback,
   playWindow,
   resizeCarts,
   singleAutomationDeck,
@@ -113,10 +119,37 @@ export interface PlayoutSnapshot {
   analysis: AnalysisProgress;
   /** Paths of playlist items that cannot be read. */
   missing: ReadonlySet<string>;
+  broadcast: BroadcastStatus;
+}
+
+export interface BroadcastStatus {
+  /** The last now-playing announcement and what failed. */
+  nowPlaying: { at: number; text: string; errors: NowPlayingErrors } | null;
+  /** Audio files found in the fallback folder (null: not looked yet). */
+  fallbackFiles: number | null;
+  /** Last thing the automation safety net did, for the settings screen. */
+  lastAction: { at: number; text: string } | null;
 }
 
 const STORAGE_KEY = 'playout-settings';
 const CUES_KEY = 'playout-cues';
+/** What was on air a moment ago, to carry on after a crash. Removed on a normal close. */
+const RESUME_KEY = 'playout-resume';
+/** A crash longer ago than this is not resumed (the show has moved on). */
+const RESUME_MAX_SECONDS = 300;
+/** A fixed-time item is moved up and loaded this long before its time. */
+const PREPARE_FIXED_MS = 15_000;
+const BROADCAST_TICK_MS = 250;
+const FALLBACK_RESCAN_MS = 10 * 60 * 1000;
+const MIXER_SILENCE_PAUSE_MS = 10_000;
+
+interface ResumeState {
+  savedAt: number;
+  decks: Array<{ id: DeckId; itemId: string; position: number; startedAt?: number }>;
+}
+
+/** The desktop app's broadcast API (absent in a plain browser and in tests). */
+const broadcastApi = () => (typeof window === 'undefined' ? undefined : window.electronAPI?.broadcast);
 
 const clampGrid = (value: number, max: number) =>
   Math.min(max, Math.max(MIN_GRID, Math.round(Number.isFinite(value) ? value : MIN_GRID)));
@@ -187,7 +220,7 @@ class VoiceSlot {
 }
 
 const newDeckRuntime = (): DeckRuntime => ({
-  slot: new VoiceSlot(), started: false, handedOver: false, standby: new VoiceSlot(), standbyItemId: null, tails: new Set(), fading: false,
+  slot: new VoiceSlot(), started: false, handedOver: false, standby: new VoiceSlot(), standbyItemId: null, tails: new Set(), voiceTails: new Set(), fading: false,
 });
 
 interface DeckRuntime {
@@ -202,6 +235,8 @@ interface DeckRuntime {
   standbyItemId: string | null;
   /** Items that were handed over and still play out (their outro under the next item). */
   tails: Set<Voice>;
+  /** Tails that are voice tracks (the item after them ducks until they end). */
+  voiceTails: Set<Voice>;
   fading: boolean;
 }
 
@@ -231,6 +266,8 @@ export class PlayoutService {
   private preview = { slot: new VoiceSlot(), track: null as PlayoutTrack | null, error: undefined as string | undefined, withCues: false };
   /** Second preview voice: the incoming track when pre-listening a transition. */
   private previewNext = { slot: new VoiceSlot(), track: null as PlayoutTrack | null, timer: undefined as ReturnType<typeof setTimeout> | undefined };
+  /** Third preview voice: the item after a voice track, when pre-listening a voice track. */
+  private previewThird = { slot: new VoiceSlot(), timers: [] as Array<ReturnType<typeof setTimeout>> };
   private library: LibraryState = { entries: [], scanning: false, progress: null };
   private faderValues = new Map<number, number>();
   /** Mute state per mixer channel (1-based), as the mixer reports it. */
@@ -244,10 +281,30 @@ export class PlayoutService {
   private fileCheckInterval: ReturnType<typeof setInterval> | undefined;
   private automationTimer: ReturnType<typeof setInterval> | undefined;
   private listeners = new Set<() => void>();
+  /** Items on air now, for the as-run log (playlist item id → start). */
+  private onAir = new Map<string, { startedAt: number; deck: DeckId }>();
+  private cartsOnAir = new Map<string, number>();
+  /** The air went quiet because someone stopped it (button, fader, mute): automation then waits. */
+  private stoppedByHand = true;
+  private silentSince: number | null = null;
+  private lastMixerSilence = 0;
+  private broadcastTimer: ReturnType<typeof setInterval> | undefined;
+  private broadcastTicks = 0;
+  private schedulePrepared = new Set<string>();
+  private scheduleFired = new Set<string>();
+  private fallbackFiles: { folder: string; paths: string[]; at: number } | null = null;
+  private fallbackPending = false;
+  /** Recently played files, so the fallback does not repeat them. */
+  private recentPaths: string[] = [];
+  private nowPlayingStatus: BroadcastStatus['nowPlaying'] = null;
+  private lastAction: BroadcastStatus['lastAction'] = null;
+  private resumed = false;
 
   constructor() {
     this.settings = this.load();
     this.cues = this.loadCues();
+    // A normal close is not a crash: nothing to resume next time
+    if (typeof window !== 'undefined') window.addEventListener('beforeunload', () => this.clearResume());
   }
 
   // ---------- state & persistence ----------
@@ -293,6 +350,7 @@ export class PlayoutService {
     if (next.playlist || next.deckItems || next.automation !== undefined || next.automationDeck !== undefined || next.deckCount) {
       this.refreshStandby();
     }
+    if (this.settings.automation && this.settings.broadcast.fallback.enabled) setTimeout(() => void this.ensureFallback(), 0);
     this.notify();
   }
 
@@ -311,6 +369,8 @@ export class PlayoutService {
     void this.loadData().then(() => this.runAnalysis());
     this.scheduleFileCheck();
     if (!this.fileCheckInterval && playoutApi()) this.fileCheckInterval = setInterval(() => void this.checkFiles(), FILE_CHECK_MS);
+    this.startBroadcastTimer();
+    void this.resumeAfterCrash();
     this.notify();
   }
 
@@ -388,6 +448,11 @@ export class PlayoutService {
       anyPlaying: deckIds.some(id => decks[id].status === 'playing') || carts.some(c => c.playing) || preview.playing || !!preview.next?.playing,
       analysis: this.analysisProgress,
       missing: this.missing,
+      broadcast: {
+        nowPlaying: this.nowPlayingStatus,
+        fallbackFiles: this.fallbackFiles?.paths.length ?? null,
+        lastAction: this.lastAction,
+      },
     };
   }
 
@@ -482,12 +547,18 @@ export class PlayoutService {
     }
   }
 
+  setVoiceInput(input: VoiceInput) {
+    this.commit({ voiceInput: input });
+  }
+
   updatePreviewOutput(output: OutputAssignment) {
     if (sameOutput(output, this.settings.preview)) return;
     this.preview.slot.dispose();
     clearTimeout(this.previewNext.timer);
     this.previewNext.slot.dispose();
     this.previewNext.track = null;
+    this.clearPreviewThird();
+    this.previewThird.slot.dispose();
     this.preview.track = null;
     this.commit({ preview: output });
   }
@@ -909,7 +980,9 @@ export class PlayoutService {
         const voice = holder.voice;
         if (voice && runtime.tails.has(voice)) {
           runtime.tails.delete(voice);
+          runtime.voiceTails.delete(voice);
           voice.dispose();
+          this.applyDucking();
           this.notify();
         } else if (voice && voice === runtime.slot.voice) {
           this.finishDeck(id, true);
@@ -1004,8 +1077,10 @@ export class PlayoutService {
     if (!next || next.played || !incoming || incoming.url !== trackUrl(next)) return false;
     const current = this.deckItem(id);
     const outgoing = runtime.slot.take();
-    if (outgoing?.playing) runtime.tails.add(outgoing);
-    else outgoing?.dispose();
+    if (outgoing?.playing) {
+      runtime.tails.add(outgoing);
+      if (current?.kind === 'voice') runtime.voiceTails.add(outgoing);
+    } else outgoing?.dispose();
     runtime.standby.take();
     runtime.standbyItemId = null;
     runtime.slot.put(incoming);
@@ -1013,11 +1088,17 @@ export class PlayoutService {
     runtime.started = true;
     runtime.handedOver = false;
     console.log(`🤖 Automation: player ${id} → ${next.title}`);
+    if (current) this.finishAsRun(current, 'handover');
     this.commit({
       playlist: current ? this.settings.playlist.map(p => (p.id === current.id ? { ...p, played: true } : p)) : this.settings.playlist,
       deckItems: { ...this.settings.deckItems, [id]: next.id },
     });
-    void incoming.play().then(() => this.notify());
+    this.stoppedByHand = false;
+    this.goneOnAir(id, next);
+    void incoming.play().then(() => {
+      this.applyDucking();
+      this.notify();
+    });
     this.ensureAutomationTimer();
     return true;
   }
@@ -1035,6 +1116,8 @@ export class PlayoutService {
 
   private setDeckItem(id: DeckId, item: PlaylistItem | null) {
     const runtime = this.decks[id];
+    const previous = this.deckItem(id);
+    if (previous && previous.id !== item?.id) this.finishAsRun(previous, 'eject');
     runtime.error = undefined;
     runtime.started = false;
     runtime.handedOver = false;
@@ -1054,6 +1137,11 @@ export class PlayoutService {
     this.decks[id].started = true;
     this.decks[id].fading = false;
     await voice.play();
+    if (voice.playing) {
+      this.stoppedByHand = false;
+      this.goneOnAir(id, item);
+    }
+    this.applyDucking();
     this.notify();
     this.ensureAutomationTimer();
   }
@@ -1147,9 +1235,9 @@ export class PlayoutService {
   }
 
   /** The open player holding the item that follows `from`'s item in the playlist. */
-  private nextReadyDeck(from: DeckId): DeckId | null {
+  private nextReadyDeck(from: DeckId | null): DeckId | null {
     const index = (itemId: string | null) => this.settings.playlist.findIndex(p => p.id === itemId);
-    const fromIndex = index(this.settings.deckItems[from]);
+    const fromIndex = from ? index(this.settings.deckItems[from]) : -1;
     const ready = this.deckIds()
       .filter(id => id !== from && this.deckSnapshot(id).status === 'ready' && !this.deckClosed(id))
       .map(id => ({ id, at: index(this.settings.deckItems[id]) }))
@@ -1175,7 +1263,9 @@ export class PlayoutService {
   }
 
   async pauseDeck(id: DeckId) {
+    this.stoppedByHand = true;
     await this.decks[id].slot.voice?.pause();
+    this.applyDucking();
     this.notify();
   }
 
@@ -1184,13 +1274,17 @@ export class PlayoutService {
   }
 
   /** Stops a player. Once the item has played it is marked played and the next one loads. */
-  async stopDeck(id: DeckId) {
+  /** Stops a player. `byHand: false` for automation's own stops (the safety net keeps watching). */
+  async stopDeck(id: DeckId, { byHand = true } = {}) {
+    if (byHand) this.stoppedByHand = true;
     const runtime = this.decks[id];
     for (const tail of runtime.tails) tail.dispose();
     runtime.tails.clear();
+    runtime.voiceTails.clear();
     runtime.fading = false;
     if (!this.deckItem(id)) return;
     await runtime.slot.voice?.stop();
+    this.applyDucking();
     if (runtime.started) {
       // Stopped by hand (or by the fader): automation does not start the next one
       this.finishDeck(id, false);
@@ -1203,11 +1297,11 @@ export class PlayoutService {
    * Fades the player out (over the Fade time from the settings), then stops it like
    * the Stop button. Pressing it again while fading stops straight away.
    */
-  async fadeOutDeck(id: DeckId) {
+  async fadeOutDeck(id: DeckId, { byHand = true } = {}) {
     const runtime = this.decks[id];
     const voice = runtime.slot.voice;
     if (!voice || this.deckSnapshot(id).status !== 'playing') return;
-    if (runtime.fading) return this.stopDeck(id);
+    if (runtime.fading) return this.stopDeck(id, { byHand });
     runtime.fading = true;
     const itemId = this.settings.deckItems[id];
     this.notify();
@@ -1218,7 +1312,7 @@ export class PlayoutService {
     // Interrupted (played again, stopped or reloaded meanwhile)?
     if (!runtime.fading || runtime.slot.voice !== voice || this.settings.deckItems[id] !== itemId) return;
     runtime.fading = false;
-    return this.stopDeck(id);
+    return this.stopDeck(id, { byHand });
   }
 
   setFadeOutSeconds(seconds: number) {
@@ -1229,6 +1323,9 @@ export class PlayoutService {
   private finishDeck(id: DeckId, ended: boolean) {
     const item = this.deckItem(id);
     if (!item) return;
+    this.finishAsRun(item, ended ? 'end' : 'stop');
+    // Ended by itself: if nothing follows, that is dead air, not a decision
+    if (ended) this.stoppedByHand = false;
     const single = this.automationDeck;
     let playNext = false;
     if (ended && single === id) {
@@ -1259,6 +1356,7 @@ export class PlayoutService {
     } else {
       this.setDeckItem(id, null);
     }
+    this.applyDucking();
   }
 
   ejectDeck(id: DeckId) {
@@ -1300,6 +1398,444 @@ export class PlayoutService {
         const next = nextItemToLoad(this.settings.playlist, this.settings.deckItems, this.missing);
         if (next) this.setDeckItem(id, next);
       }
+    }
+  }
+
+  // ---------- broadcast: settings ----------
+
+  updateBroadcast(next: BroadcastSettings) {
+    const before = this.settings.broadcast;
+    this.commit({ broadcast: next });
+    if (next.fallback.folder !== before.fallback.folder) this.fallbackFiles = null;
+    if (next.duckDb !== before.duckDb) this.applyDucking();
+    this.startBroadcastTimer();
+  }
+
+  /** Folder dialog for the fallback; returns the folder or null. */
+  async pickFallbackFolder(): Promise<string | null> {
+    const folder = await playoutApi()?.pickFolder();
+    if (!folder) return null;
+    // Choosing a folder switches the fallback on
+    this.updateBroadcast({ ...this.settings.broadcast, fallback: { enabled: true, folder } });
+    void this.loadFallbackFiles(true);
+    return folder;
+  }
+
+  private note(text: string) {
+    console.log(`🤖 ${text}`);
+    this.lastAction = { at: Date.now(), text };
+    this.notify();
+  }
+
+  private startBroadcastTimer() {
+    if (this.broadcastTimer || typeof window === 'undefined') return;
+    this.broadcastTimer = setInterval(() => this.broadcastTick(), BROADCAST_TICK_MS);
+  }
+
+  private broadcastTick() {
+    const now = Date.now();
+    this.checkSchedule(now);
+    this.checkDeadAir(now);
+    // Once a second: what is on air, for after a crash
+    if (++this.broadcastTicks % Math.round(1000 / BROADCAST_TICK_MS) === 0) this.saveResume(now);
+  }
+
+  // ---------- broadcast: crash recovery ----------
+
+  private saveResume(now = Date.now()) {
+    const decks = this.deckIds()
+      .filter(id => this.decks[id].slot.voice?.playing && this.settings.deckItems[id])
+      .map(id => ({
+        id,
+        itemId: this.settings.deckItems[id]!,
+        position: this.decks[id].slot.voice!.position,
+        startedAt: this.onAir.get(this.settings.deckItems[id]!)?.startedAt,
+      }));
+    try {
+      if (decks.length) localStorage.setItem(RESUME_KEY, JSON.stringify({ savedAt: now, decks } satisfies ResumeState));
+      else localStorage.removeItem(RESUME_KEY);
+    } catch {
+      // Storage full or unavailable: nothing to resume then
+    }
+  }
+
+  private clearResume() {
+    try {
+      localStorage.removeItem(RESUME_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
+  /**
+   * After a crash (the window reloads) or a forced restart: plays on from where the
+   * item on air was, plus the time the restart took. Once per start.
+   */
+  async resumeAfterCrash(now = Date.now()) {
+    if (this.resumed) return;
+    this.resumed = true;
+    let saved: ResumeState | null;
+    try {
+      saved = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+      localStorage.removeItem(RESUME_KEY);
+    } catch {
+      return;
+    }
+    if (!saved || !Array.isArray(saved.decks) || !this.settings.broadcast.resumeAfterCrash) return;
+    const elapsed = (now - saved.savedAt) / 1000;
+    if (!(elapsed >= 0 && elapsed <= RESUME_MAX_SECONDS)) return;
+    for (const entry of saved.decks) {
+      if (!this.deckIds().includes(entry.id) || this.settings.deckItems[entry.id] !== entry.itemId) continue;
+      const item = this.deckItem(entry.id);
+      const voice = await this.deckVoice(entry.id);
+      if (!item || !voice) continue;
+      const end = this.deckSnapshot(entry.id).end ?? item.duration;
+      const position = entry.position + elapsed;
+      this.decks[entry.id].started = true;
+      if (entry.startedAt) this.onAir.set(item.id, { startedAt: entry.startedAt, deck: entry.id });
+      if (end !== undefined && position >= end - 0.5) {
+        // It would have ended meanwhile: carry on with what follows
+        this.note(`Restarted after a crash: “${item.title}” had ended, continuing with the next item`);
+        this.finishDeck(entry.id, true);
+        continue;
+      }
+      voice.seek(position);
+      await this.playDeck(entry.id);
+      this.note(`Restarted after a crash: player ${entry.id} continues “${item.title}” at ${Math.round(position)} s`);
+    }
+  }
+
+  // ---------- broadcast: as-run log ----------
+
+  /** Remembers that an item went on air (once per item, not again after a pause), and announces it. */
+  private goneOnAir(id: DeckId, item: PlaylistItem) {
+    if (this.onAir.has(item.id)) return;
+    this.onAir.set(item.id, { startedAt: Date.now(), deck: id });
+    if (item.kind !== 'voice') this.announce(item);
+  }
+
+  private finishAsRun(item: PlaylistItem, ended: AsRunEntry['ended']) {
+    const entry = this.onAir.get(item.id);
+    if (!entry) return;
+    this.onAir.delete(item.id);
+    if (item.path) this.recentPaths = [item.path, ...this.recentPaths.filter(p => p !== item.path)].slice(0, 100);
+    if (!this.settings.broadcast.asRun) return;
+    void broadcastApi()?.asRunAppend({
+      startedAt: entry.startedAt,
+      endedAt: Date.now(),
+      duration: item.duration,
+      source: item.kind === 'voice' ? 'voice' : item.fallback ? 'fallback' : 'player',
+      player: entry.deck,
+      artist: item.artist,
+      title: item.title,
+      album: item.album,
+      year: item.year,
+      genre: item.genre,
+      path: item.path,
+      ended,
+    }).catch(error => console.warn('As-run log failed:', error));
+  }
+
+  private finishCartAsRun(cartId: string, ended: AsRunEntry['ended']) {
+    const startedAt = this.cartsOnAir.get(cartId);
+    if (startedAt === undefined) return;
+    this.cartsOnAir.delete(cartId);
+    const track = this.cartSlot(cartId)?.track;
+    if (!track || !this.settings.broadcast.asRun) return;
+    void broadcastApi()?.asRunAppend({
+      startedAt,
+      endedAt: Date.now(),
+      duration: track.duration,
+      source: 'cart',
+      player: 'Cart',
+      artist: track.artist,
+      title: track.title,
+      album: track.album,
+      year: track.year,
+      genre: track.genre,
+      path: track.path,
+      ended,
+    }).catch(error => console.warn('As-run log failed:', error));
+  }
+
+  // ---------- broadcast: now playing ----------
+
+  private announce(track: PlayoutTrack) {
+    const outputs = this.settings.broadcast.nowPlaying;
+    const api = broadcastApi();
+    if (!api || !(outputs.textFile.enabled || outputs.webhook.enabled || outputs.icecast.enabled)) return;
+    const text = formatNowPlaying(outputs.textFile.template, track);
+    void api.publishNowPlaying({
+      text,
+      track: { artist: track.artist, title: track.title, album: track.album, year: track.year, genre: track.genre, duration: track.duration, kind: track.kind },
+      outputs,
+    }).then(
+      errors => {
+        this.nowPlayingStatus = { at: Date.now(), text, errors };
+        if (Object.keys(errors).length) console.warn('Now playing not sent everywhere:', errors);
+        this.notify();
+      },
+      error => {
+        this.nowPlayingStatus = { at: Date.now(), text, errors: { webhook: error instanceof Error ? error.message : String(error) } };
+        this.notify();
+      },
+    );
+  }
+
+  /** Sends the item on air (or a test line) to the now-playing outputs. */
+  testNowPlaying() {
+    const onAir = this.deckIds().map(id => this.deckItem(id)).find((item, i) => item && this.decks[this.deckIds()[i]].slot.voice?.playing);
+    this.announce(onAir ?? { id: 'test', title: 'Test title', artist: 'Test artist' });
+  }
+
+  // ---------- broadcast: voice tracks ----------
+
+  /** Ducks the other players (and outgoing items) while a voice track plays. */
+  private applyDucking() {
+    const duck = this.settings.broadcast.duckDb;
+    // A voice track on a player, or one still playing out under the item after it
+    const voiceOnAir = this.deckIds().some(id =>
+      (this.deckItem(id)?.kind === 'voice' && this.decks[id].slot.voice?.playing)
+      || [...this.decks[id].voiceTails].some(tail => tail.playing));
+    for (const id of DECK_IDS) {
+      const runtime = this.decks[id];
+      const isVoice = this.deckItem(id)?.kind === 'voice';
+      runtime.slot.voice?.setDuck(voiceOnAir && !isVoice ? duck : 0);
+      for (const tail of runtime.tails) tail.setDuck(voiceOnAir && !runtime.voiceTails.has(tail) ? duck : 0);
+    }
+  }
+
+  /** Adds a recorded voice track to the playlist (by default as the next item). */
+  addVoiceTrack(path: string, duration: number, index = this.nextInsertIndex()): PlaylistItem {
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+    const track: PlaylistItem = { id: newId('vt'), title: `Voice track ${time}`, path, duration, kind: 'voice' };
+    this.addToPlaylist([track], index);
+    return track;
+  }
+
+  // ---------- broadcast: fixed times ----------
+
+  /** Gives an item a time of day ("HH:MM[:SS]") at which automation starts it; null clears it. */
+  setFixedTime(itemId: string, time: string | null, mode: FixedMode = 'hard') {
+    this.commit({
+      playlist: this.settings.playlist.map(p => {
+        if (p.id !== itemId) return p;
+        const rest = { ...p };
+        delete rest.fixedTime;
+        delete rest.fixedMode;
+        return time ? { ...rest, fixedTime: time, fixedMode: mode } : rest;
+      }),
+    });
+  }
+
+  private isPlayingItem(itemId: string) {
+    return this.deckIds().some(id => this.settings.deckItems[id] === itemId && this.decks[id].slot.voice?.playing);
+  }
+
+  /** Runs fixed-time items: moved up and loaded shortly before, started at the time (automation only). */
+  checkSchedule(now = Date.now()) {
+    if (!this.settings.automation) return;
+    for (const item of this.settings.playlist) {
+      if (item.played || !item.fixedTime || this.isPlayingItem(item.id)) continue;
+      const at = fixedTimeAt(item.fixedTime, now);
+      if (at === null) continue;
+      const key = `${item.id}@${at}`;
+      if (now >= at - PREPARE_FIXED_MS && !this.schedulePrepared.has(key)) {
+        this.schedulePrepared.add(key);
+        this.prepareFixed(item.id);
+      }
+      if (now >= at && !this.scheduleFired.has(key)) {
+        this.scheduleFired.add(key);
+        void this.fireFixed(item.id);
+      }
+    }
+  }
+
+  /** Puts a fixed-time item right after what is on air and loads it in a free player. */
+  private prepareFixed(itemId: string) {
+    const playlist = this.settings.playlist;
+    const from = playlist.findIndex(p => p.id === itemId);
+    if (from < 0) return;
+    const onAirIndexes = this.deckIds()
+      .filter(id => this.decks[id].slot.voice?.playing)
+      .map(id => playlist.findIndex(p => p.id === this.settings.deckItems[id]));
+    const target = Math.max(-1, ...onAirIndexes) + 1;
+    if (from > target) this.commit({ playlist: moveItem(playlist, from, target) });
+    if (this.automationDeck) return; // the one player preloads it as the next item by itself
+    if (this.deckIds().some(id => this.settings.deckItems[id] === itemId)) return;
+    const free = this.deckIds()
+      .filter(id => !this.deckClosed(id) && !this.decks[id].slot.voice?.playing && this.deckSnapshot(id).status !== 'paused')
+      .sort((a, b) => Number(!!this.settings.deckItems[a]) - Number(!!this.settings.deckItems[b]));
+    if (free[0]) this.setDeckItem(free[0], this.settings.playlist.find(p => p.id === itemId)!);
+  }
+
+  private async fireFixed(itemId: string, attempt = 0) {
+    const item = this.settings.playlist.find(p => p.id === itemId);
+    if (!item || item.played || this.isPlayingItem(itemId)) return;
+    const mode = item.fixedMode ?? 'hard';
+    const playing = this.deckIds().filter(id => this.decks[id].slot.voice?.playing);
+    const single = this.automationDeck;
+    if (single) {
+      if (playing.includes(single)) {
+        if (mode === 'hard' && this.handOverWithin(single)) {
+          // The item that was on air fades out under the fixed item
+          for (const tail of this.decks[single].tails) {
+            const runtime = this.decks[single];
+            void tail.fadeOut(this.settings.fadeOutSeconds).then(() => {
+              runtime.tails.delete(tail);
+              runtime.voiceTails.delete(tail);
+              tail.dispose();
+              this.notify();
+            });
+          }
+          this.note(`Fixed time ${item.fixedTime}: “${item.title}” started, the item on air faded out`);
+        } else if (mode === 'hard' && attempt < 40) {
+          // The preloaded voice is not ready yet: try again shortly (for up to 10 s)
+          setTimeout(() => void this.fireFixed(itemId, attempt + 1), BROADCAST_TICK_MS);
+        }
+        return;
+      }
+      if (this.settings.deckItems[single] !== itemId) this.loadItemIntoDeck(single, itemId);
+      await this.playDeck(single);
+      this.note(`Fixed time ${item.fixedTime}: “${item.title}” started`);
+      return;
+    }
+    let deck = this.deckIds().find(id => this.settings.deckItems[id] === itemId);
+    if (!deck) {
+      this.prepareFixed(itemId);
+      deck = this.deckIds().find(id => this.settings.deckItems[id] === itemId);
+    }
+    if (!deck) {
+      this.note(`Fixed time ${item.fixedTime}: no free player for “${item.title}”`);
+      return;
+    }
+    // Soft: follows the item on air at its start-next point
+    if (mode === 'soft' && playing.length > 0) return;
+    for (const id of playing) this.decks[id].handedOver = true;
+    await this.playDeck(deck);
+    if (mode === 'hard') {
+      for (const id of playing) if (id !== deck) void this.fadeOutDeck(id, { byHand: false });
+    }
+    this.note(`Fixed time ${item.fixedTime}: “${item.title}” started${mode === 'hard' && playing.length ? ', the item on air faded out' : ''}`);
+  }
+
+  // ---------- broadcast: dead air ----------
+
+  /** Something is audible from the playout: a player, an outgoing item or a cart. */
+  private playoutOnAir() {
+    return this.deckIds().some(id => this.decks[id].slot.voice?.playing || this.decks[id].tails.size > 0)
+      || [...this.carts.values()].some(runtime => runtime.slot.voice?.playing);
+  }
+
+  /**
+   * Automation safety net: when the playout went quiet by itself (not stopped by hand)
+   * for the set time, the next item starts.
+   */
+  checkDeadAir(now = Date.now()) {
+    const { deadAir } = this.settings.broadcast;
+    if (!this.settings.automation || !deadAir.enabled || this.stoppedByHand || this.playoutOnAir()) {
+      this.silentSince = null;
+      return;
+    }
+    this.silentSince ??= now;
+    if (now - this.silentSince < deadAir.seconds * 1000) return;
+    // Next try after another full wait
+    this.silentSince = now;
+    void this.startSomething().then(started => {
+      this.note(started ? `Dead air for ${deadAir.seconds} s: started the next item` : `Dead air for ${deadAir.seconds} s: nothing left to start`);
+    });
+  }
+
+  /** The mixer's silence alarm went off (main output silent). */
+  onMixerSilence(now = Date.now()) {
+    if (!this.settings.automation || !this.settings.broadcast.deadAir.onMixerSilence) return;
+    if (now - this.lastMixerSilence < MIXER_SILENCE_PAUSE_MS) return;
+    this.lastMixerSilence = now;
+    const playing = this.deckIds().filter(id => this.decks[id].slot.voice?.playing);
+    const single = this.automationDeck;
+    if (single && playing.includes(single)) {
+      if (this.handOverWithin(single)) this.note('Silence on the mixer: skipped to the next item');
+      return;
+    }
+    if (playing.length) {
+      const next = this.nextReadyDeck(playing[0]);
+      if (!next) return;
+      for (const id of playing) this.decks[id].handedOver = true;
+      void this.playDeck(next).then(() => {
+        for (const id of playing) void this.fadeOutDeck(id, { byHand: false });
+      });
+      this.note('Silence on the mixer: skipped to the next item');
+      return;
+    }
+    void this.startSomething().then(started => {
+      if (started) this.note('Silence on the mixer: started the next item');
+    });
+  }
+
+  /** Starts the next item on an open player: one that is ready, else loads one. */
+  private async startSomething(): Promise<boolean> {
+    const single = this.automationDeck;
+    const candidates = this.deckIds().filter(id => (!single || id === single) && !this.deckClosed(id));
+    const ready = single
+      ? (this.deckSnapshot(single).status === 'ready' && !this.deckClosed(single) ? single : null)
+      : this.nextReadyDeck(null);
+    if (ready) {
+      await this.playDeck(ready);
+      return !!this.decks[ready].slot.voice?.playing;
+    }
+    for (const id of candidates) {
+      const snap = this.deckSnapshot(id);
+      if (snap.status === 'playing' || snap.status === 'paused') continue;
+      // A player stuck on an unreadable item skips it
+      if (snap.status === 'error' && snap.item) {
+        this.commit({ playlist: this.settings.playlist.map(p => (p.id === snap.item!.id ? { ...p, played: true } : p)) });
+      }
+      const next = nextItemToLoad(this.settings.playlist, { ...this.settings.deckItems, [id]: null }, this.missing);
+      if (!next) continue;
+      this.setDeckItem(id, next);
+      await this.playDeck(id);
+      if (this.decks[id].slot.voice?.playing) return true;
+    }
+    await this.ensureFallback();
+    return false;
+  }
+
+  // ---------- broadcast: fallback ----------
+
+  private needsFallback() {
+    const { fallback } = this.settings.broadcast;
+    return this.settings.automation && fallback.enabled && !!fallback.folder
+      && !nextItemToLoad(this.settings.playlist, this.settings.deckItems, this.missing);
+  }
+
+  private async loadFallbackFiles(force = false): Promise<string[]> {
+    const folder = this.settings.broadcast.fallback.folder;
+    const api = broadcastApi();
+    if (!folder || !api) return [];
+    const cache = this.fallbackFiles;
+    if (!force && cache && cache.folder === folder && Date.now() - cache.at < FALLBACK_RESCAN_MS) return cache.paths;
+    const paths = await api.listFallback(folder);
+    this.fallbackFiles = { folder, paths, at: Date.now() };
+    this.notify();
+    return paths;
+  }
+
+  /** Automation and the playlist has run out: adds a random track from the fallback folder. */
+  async ensureFallback() {
+    if (this.fallbackPending || !this.needsFallback()) return;
+    this.fallbackPending = true;
+    try {
+      const paths = (await this.loadFallbackFiles()).filter(p => !this.missing.has(p));
+      const recent = [...this.recentPaths, ...this.settings.playlist.slice(-50).map(p => p.path).filter((p): p is string => !!p)];
+      const path = pickFallback(paths, recent);
+      if (!path || !this.needsFallback()) return;
+      const track: PlaylistItem = { ...tracksFromPaths([path])[0], fallback: true };
+      this.note(`Playlist ran out: added “${track.title}” from the fallback folder`);
+      this.addToPlaylist([track]);
+    } catch (error) {
+      console.warn('Fallback failed:', error);
+    } finally {
+      this.fallbackPending = false;
     }
   }
 
@@ -1508,12 +2044,97 @@ export class PlayoutService {
   private async stopPreviewNext() {
     clearTimeout(this.previewNext.timer);
     this.previewNext.timer = undefined;
-    await this.previewNext.slot.voice?.pause();
+    this.clearPreviewThird();
+    this.preview.slot.voice?.setDuck(0);
+    await Promise.all([this.previewNext.slot.voice?.pause(), this.previewThird.slot.voice?.pause()]);
     this.previewNext.track = null;
+  }
+
+  private clearPreviewThird() {
+    this.previewThird.timers.forEach(clearTimeout);
+    this.previewThird.timers = [];
   }
 
   async previewStop() {
     await Promise.all([this.preview.slot.voice?.pause(), this.stopPreviewNext()]);
+    this.notify();
+  }
+
+  /**
+   * Pre-listens a voice track as it will go on air, on the preview output: the item
+   * before it from `lead` seconds before its start-next point, the voice track coming
+   * in there with the music ducked, and the item after it at the voice track's start
+   * next. Uses the given (possibly unsaved) mix points. Resolves once it started.
+   */
+  async previewVoiceTrack(
+    parts: {
+      prev: { track: PlayoutTrack; cues: TrackCues; duration?: number } | null;
+      voice: { track: PlayoutTrack; cues: TrackCues; duration?: number };
+      next: { track: PlayoutTrack; cues: TrackCues } | null;
+    },
+    lead = 6,
+  ) {
+    await this.previewStop();
+    const [prevVoice, voiceVoice, nextVoice] = await Promise.all([
+      this.previewVoice(),
+      this.previewNextVoice(),
+      this.previewThird.slot.get(
+        this.settings.preview,
+        { onEnded: () => this.notify(), onError: () => this.notify(), onChange: () => this.notify() },
+        () => this.notify(),
+        () => this.notify(),
+      ),
+    ]);
+    if (!prevVoice || !voiceVoice || !nextVoice) return;
+    const duck = this.settings.broadcast.duckDb;
+    const { prev, voice, next } = parts;
+
+    // Seconds from now at which the voice track comes in
+    let voiceAt = 0;
+    if (prev) {
+      const url = trackUrl(prev.track);
+      if (url) {
+        const end = prev.cues.cueOut ?? prev.duration ?? prev.track.duration ?? 0;
+        const startNext = prev.cues.startNext ?? end;
+        const from = Math.max(prev.cues.cueIn ?? 0, startNext - lead);
+        this.preview.track = prev.track;
+        this.preview.withCues = true;
+        this.preview.error = undefined;
+        prevVoice.load(url, prev.cues);
+        prevVoice.setDuck(0);
+        prevVoice.seek(from);
+        await prevVoice.play();
+        voiceAt = Math.max(0, startNext - from);
+      }
+    }
+    const voiceUrl = trackUrl(voice.track);
+    if (!voiceUrl) return;
+    voiceVoice.load(voiceUrl, voice.cues);
+    this.previewNext.track = voice.track;
+    const voiceIn = voice.cues.cueIn ?? 0;
+    const voiceEnd = voice.cues.cueOut ?? voice.duration ?? voice.track.duration ?? 0;
+    const nextAt = voiceAt + Math.max(0, (voice.cues.startNext ?? voiceEnd) - voiceIn);
+    const voiceOffAt = voiceAt + Math.max(0, voiceEnd - voiceIn);
+    const nextUrl = next ? trackUrl(next.track) : null;
+    if (next && nextUrl) nextVoice.load(nextUrl, next.cues);
+
+    const at = (seconds: number, action: () => void) => {
+      this.previewThird.timers.push(setTimeout(action, seconds * 1000));
+    };
+    at(voiceAt, () => {
+      prevVoice.setDuck(duck);
+      void voiceVoice.play(true).then(() => this.notify());
+    });
+    if (next && nextUrl) {
+      at(nextAt, () => {
+        nextVoice.setDuck(nextAt < voiceOffAt ? duck : 0);
+        void nextVoice.play(true).then(() => this.notify());
+      });
+    }
+    at(voiceOffAt, () => {
+      prevVoice.setDuck(0);
+      nextVoice.setDuck(0);
+    });
     this.notify();
   }
 
@@ -1542,7 +2163,10 @@ export class PlayoutService {
     return runtime.slot.get(
       this.settings.cartwall.output,
       {
-        onEnded: () => this.notify(),
+        onEnded: () => {
+          this.finishCartAsRun(slot.id, 'end');
+          this.notify();
+        },
         onError: message => {
           runtime.error = message;
           this.notify();
@@ -1570,15 +2194,24 @@ export class PlayoutService {
     if (!voice) return;
     if (voice.playing) {
       await voice.stop();
+      this.finishCartAsRun(cartId, 'stop');
     } else {
+      // A cart fired again while it plays starts over: log what played so far
+      this.finishCartAsRun(cartId, 'stop');
       await voice.play(true);
+      if (voice.playing) this.cartsOnAir.set(cartId, Date.now());
     }
     this.notify();
   }
 
   stopAllCarts() {
-    for (const runtime of this.carts.values()) {
-      if (runtime.slot.voice?.playing) void runtime.slot.voice.stop().then(() => this.notify());
+    for (const [cartId, runtime] of this.carts) {
+      if (runtime.slot.voice?.playing) {
+        void runtime.slot.voice.stop().then(() => {
+          this.finishCartAsRun(cartId, 'stop');
+          this.notify();
+        });
+      }
     }
   }
 

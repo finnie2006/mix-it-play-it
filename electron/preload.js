@@ -10,6 +10,16 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onBridgeMessage: (callback) => ipcRenderer.on('bridge-message', callback),
   removeBridgeListener: (callback) => ipcRenderer.removeListener('bridge-message', callback),
   
+  // The app's own title bar, on Wayland where the window manager draws none
+  windowControls: {
+    customFrame: process.argv.includes('--mipi-custom-frame'),
+    minimize: () => ipcRenderer.invoke('window-minimize'),
+    toggleMaximize: () => ipcRenderer.invoke('window-toggle-maximize'),
+    isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
+    close: () => ipcRenderer.invoke('window-close'),
+    onMaximized: (callback) => subscribe('window-maximized', (_event, maximized) => callback(maximized)),
+  },
+
   // Fullscreen control (for password protection)
   fullscreen: {
     setFullscreen: (enabled) => ipcRenderer.invoke('set-fullscreen', enabled),
@@ -44,6 +54,34 @@ contextBridge.exposeInMainWorld('electronAPI', {
     exportData: (data) => ipcRenderer.invoke('playout-data-export', data),
     importData: () => ipcRenderer.invoke('playout-data-import'),
     checkFiles: (paths) => ipcRenderer.invoke('playout-check-files', paths),
+  },
+
+  // Broadcast tools: as-run log, now playing, voice tracks, fallback folder
+  broadcast: {
+    asRunAppend: (entry) => ipcRenderer.invoke('asrun-append', entry),
+    asRunDays: () => ipcRenderer.invoke('asrun-days'),
+    asRunExport: (from, to) => ipcRenderer.invoke('asrun-export', from, to),
+    asRunOpenFolder: () => ipcRenderer.invoke('asrun-open-folder'),
+    publishNowPlaying: (payload) => ipcRenderer.invoke('nowplaying-publish', payload),
+    pickNowPlayingFile: () => ipcRenderer.invoke('nowplaying-pick-file'),
+    saveVoiceTrack: (data, name) => ipcRenderer.invoke('voicetrack-save', data, name),
+    listFallback: (folder) => ipcRenderer.invoke('fallback-list', folder),
+    // One channel of a multichannel PipeWire input, for voice tracks (Linux)
+    voiceCapture: {
+      start: (options) => ipcRenderer.invoke('voice-native-start', options),
+      stop: () => ipcRenderer.invoke('voice-native-stop'),
+      onData: (callback) => subscribe('voice-native-data', (_event, samples) => callback(samples)),
+      onEnded: (callback) => subscribe('voice-native-ended', (_event, reason) => callback(reason)),
+    },
+  },
+
+  // Updates (GitHub releases)
+  updater: {
+    getState: () => ipcRenderer.invoke('updater-get-state'),
+    check: () => ipcRenderer.invoke('updater-check'),
+    download: () => ipcRenderer.invoke('updater-download'),
+    install: () => ipcRenderer.invoke('updater-install'),
+    onState: (callback) => subscribe('updater-state', (_event, state) => callback(state)),
   },
 
   // Cloud Sync Server

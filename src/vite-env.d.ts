@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 
+/** package.json version, set at build time. */
+declare const __APP_VERSION__: string;
+
 interface ElectronFullscreenState {
   isFullScreen: boolean;
 }
@@ -80,10 +83,95 @@ interface LibraryEntry {
   size: number;
 }
 
+/** One item that went on air, for the as-run log. */
+interface AsRunEntry {
+  startedAt: number;
+  endedAt: number;
+  /** Planned length, seconds. */
+  duration?: number;
+  source: 'player' | 'cart' | 'fallback' | 'voice';
+  player?: string;
+  artist?: string;
+  title: string;
+  album?: string;
+  year?: number;
+  genre?: string;
+  path?: string;
+  /** How it went off air. */
+  ended: 'end' | 'stop' | 'handover' | 'eject';
+}
+
+interface NowPlayingPayload {
+  text: string;
+  track: { artist?: string; title: string; album?: string; year?: number; genre?: string; duration?: number; kind?: string };
+  outputs: import('@/lib/playout/model').NowPlayingOutput;
+}
+
+type NowPlayingErrors = Partial<Record<'textFile' | 'webhook' | 'icecast', string>>;
+
+interface ElectronBroadcastAPI {
+  asRunAppend: (entry: AsRunEntry) => Promise<boolean>;
+  /** Days with a log ("YYYY-MM-DD"), newest first. */
+  asRunDays: () => Promise<string[]>;
+  /** Save dialog with the log of these days (inclusive). */
+  asRunExport: (from: string, to: string) => Promise<{ saved: boolean; rows: number }>;
+  asRunOpenFolder: () => Promise<string>;
+  publishNowPlaying: (payload: NowPlayingPayload) => Promise<NowPlayingErrors>;
+  pickNowPlayingFile: () => Promise<string | null>;
+  /** Saves a WAV recording in the app data folder; resolves with its path. */
+  saveVoiceTrack: (data: ArrayBuffer, name: string) => Promise<string>;
+  /** Every audio file under a folder. */
+  listFallback: (folder: string) => Promise<string[]>;
+  /** One channel of a multichannel PipeWire input (Linux), for voice tracks. */
+  voiceCapture: {
+    start: (options: { source: string; rate: number; channel: number }) =>
+      Promise<{ success: true; label: string; channelCount: number } | { success: false; message: string }>;
+    stop: () => Promise<void>;
+    onData: (callback: (samples: Float32Array) => void) => () => void;
+    onEnded: (callback: (reason: string) => void) => () => void;
+  };
+}
+
+type UpdateStatus = 'idle' | 'unsupported' | 'checking' | 'none' | 'available' | 'downloading' | 'downloaded' | 'error';
+
+interface UpdateState {
+  status: UpdateStatus;
+  /** The version on offer. */
+  version: string | null;
+  /** The version running now. */
+  current: string;
+  /** Download progress, percent. */
+  progress: number | null;
+  message: string | null;
+  notes: string | null;
+}
+
+interface ElectronUpdaterAPI {
+  getState: () => Promise<UpdateState>;
+  check: () => Promise<UpdateState>;
+  download: () => Promise<UpdateState>;
+  /** Quits and installs; false when nothing is downloaded. */
+  install: () => Promise<boolean>;
+  onState: (callback: (state: UpdateState) => void) => () => void;
+}
+
+interface ElectronWindowControlsAPI {
+  /** True when the app draws its own title bar (Linux on Wayland). */
+  customFrame: boolean;
+  minimize: () => Promise<void>;
+  toggleMaximize: () => Promise<boolean>;
+  isMaximized: () => Promise<boolean>;
+  close: () => Promise<void>;
+  onMaximized: (callback: (maximized: boolean) => void) => () => void;
+}
+
 interface ElectronAPI {
   fullscreen: ElectronFullscreenAPI;
+  windowControls?: ElectronWindowControlsAPI;
   nativeAudio?: ElectronNativeAudioAPI;
   playout?: ElectronPlayoutAPI;
+  broadcast?: ElectronBroadcastAPI;
+  updater?: ElectronUpdaterAPI;
 }
 
 interface Window {
