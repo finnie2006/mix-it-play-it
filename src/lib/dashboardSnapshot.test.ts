@@ -20,7 +20,8 @@ vi.mock('@/services/settingsService', () => ({
   SettingsService: { loadSettings: () => ({ speakerMute: { threshold: 10 } }), getChannelName: () => '' },
 }));
 vi.mock('@/lib/utils', () => ({ getTimeSettings: () => ({ use24Hour: true }) }));
-vi.mock('@/services/playout/playoutService', () => ({ playoutService: { dashboardPlayers: () => [] } }));
+vi.mock('@/services/playout/playoutService', () => ({ playoutService: { dashboardPlayers: () => [], inUse: () => false } }));
+vi.mock('@/services/serverPlayoutSync', () => ({ serverPlayoutSync: { followed: () => null } }));
 
 const { buildDashboardSnapshot } = await import('./dashboardSnapshot');
 

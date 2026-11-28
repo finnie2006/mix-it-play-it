@@ -5,7 +5,7 @@
 <h1 align="center">X-Air Radio Control</h1>
 
 <p align="center">
-  🎙️ Control and monitoring software for Behringer X-Air mixers, built for radio studios.
+  Control and monitoring software for Behringer X-Air mixers, built for radio studios.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   <img src="docs/screenshots/broadcast-dashboard.png" alt="Broadcasting dashboard: on-air bar, now playing, channel and microphone meters, studio clock and output meters" />
 </p>
 
-## 🎯 Overview
+## Overview
 
 X-Air Radio Control is a desktop app (Electron) for Behringer X-Air 16/18 digital mixers. It turns
 the mixer into the heart of a radio studio: faders start and stop the players, open microphones
@@ -28,30 +28,30 @@ through Bitfocus Companion.
 It has its own **playout** (players, playlist with automation, cartwall, voice tracks), and it can
 also drive mAirList, RadioDJ or anything with an HTTP API.
 
-## ✨ Features
+## Features
 
 ### Mixer
-- 🎛️ **Real-time control** of X-Air 16/18 over OSC
-- 📊 **VU meters** with peak hold, plus a configurable bus meter (e.g. CRM) and Main LR
-- 📈 **Dynamics meters**: live gate and compressor gain reduction
-- 🎬 **Scenes**: load, save and quick-switch mixer snapshots
-- 🎚️ **Processing**: view and edit channel EQ, dynamics and other processing
-- 📝 **Channel names and colours**, plus copying and swapping whole channels
-- 🎧 **Monitor control** for studio speakers and headphones
+- Real-time control of X-Air 16/18 over OSC
+- VU meters with peak hold, plus a configurable bus meter (e.g. CRM) and Main LR
+- Dynamics meters: live gate and compressor gain reduction
+- Scenes: load, save and quick-switch mixer snapshots
+- Processing: view and edit channel EQ, dynamics and other processing
+- Channel names and colours, plus copying and swapping whole channels
+- Monitor control for studio speakers and headphones
 
 ### Playout
-- ▶️ **Two or three players** plus a **cartwall**, each on its own audio output. On Linux that can
+- Two or three players plus a cartwall, each on its own audio output. On Linux that can
   be any channel pair of a multichannel interface such as the XR18's USB channels
-- 🎚️ **Fader start**: the players and the cartwall start and stop with their mixer fader, or with
+- Fader start: the players and the cartwall start and stop with their mixer fader, or with
   the channel's mute button (the START/STOP buttons of the Mixing Station layout). A player whose
   channel is closed keeps its track loaded; automation simply skips it
-- 🤖 **Automation**: the playlist runs by itself, alternating players or through one player,
+- Automation: the playlist runs by itself, alternating players or through one player,
   with mix points, loudness normalisation and a fade button
-- ✂️ **Mix editor** to set cue in/out, intro and start-next points on the waveform, with pre-listen
-- 🎙️ **Voice tracks**: record from any input (on Linux a single XR18 USB channel), then place the
+- Mix editor to set cue in/out, intro and start-next points on the waveform, with pre-listen
+- Voice tracks: record from any input (on Linux a single XR18 USB channel), then place the
   voice between the songs around it in the voice track editor. The music ducks underneath it
-- 🕒 **Fixed times** (24-hour clock), hard (the item on air fades out) or soft (it follows)
-- 📚 **Library** of your music folders with tags, search and drag & drop
+- Fixed times (24-hour clock), hard (the item on air fades out) or soft (it follows)
+- Library of your music folders with tags, search and drag & drop
 - Plays MP3, WAV, FLAC, OGG/Opus, M4A/AAC and WebM
 
 <p align="center">
@@ -59,39 +59,58 @@ also drive mAirList, RadioDJ or anything with an HTTP API.
 </p>
 
 ### On air
-- 🛟 **Dead-air protection**: when nothing plays (or the mixer output goes silent) the next item
-  starts, with a **fallback folder** for when the playlist runs out
-- 💥 **Crash recovery**: after a crash or forced restart, what was on air continues where it was
-- 📋 **As-run log**: every item that went on air, as a daily CSV for royalty reports
-- 📡 **Now playing**: to a text file (encoder, OBS), a webhook, or the Icecast/Shoutcast stream title
-- 🚨 **Connection alert** when the mixer or the bridge drops out
+- Dead-air protection: when nothing plays (or the mixer output goes silent) the next item
+  starts, with a fallback folder for when the playlist runs out
+- Crash recovery: after a crash or forced restart, what was on air continues where it was
+- As-run log: every item that went on air, as a daily CSV for royalty reports
+- Now playing: to a text file (encoder, OBS), a webhook, or the Icecast/Shoutcast stream title
+- Connection alert when the mixer or the bridge drops out
 
 ### Radio
-- 📻 **Fader start for other software**: a fader moving up or down (or a mute) sends a command to
+- Fader start for other software: a fader moving up or down (or a mute) sends a command to
   mAirList, RadioDJ or any HTTP endpoint
-- 🔇 **Speaker mute**: studio speakers mute while a microphone is open (bus, mute group, or indicator only)
-- 🔊 **Silence alarm** on Main LR, a bus or chosen channels
-- 🕐 **Broadcast clock** for on-air timing
-- 🧭 **Setup wizard** that configures software, microphones and players in a few steps
+- Speaker mute: studio speakers mute while a microphone is open (bus, mute group, or indicator only)
+- Silence alarm on Main LR, a bus or chosen channels
+- Broadcast clock for on-air timing
+- Setup wizard that configures software, microphones and players in a few steps
 
 ### Room analysis
-- 📐 **RTA analyzer** with pink noise, measurement-mic calibration and target curves
-- 🪄 **Mixer EQ suggestions** that can be applied to the X-Air and restored afterwards.
+- RTA analyzer with pink noise, measurement-mic calibration and target curves
+- Mixer EQ suggestions that can be applied to the X-Air and restored afterwards.
   See [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md).
 
 ### Studio operation
-- 🖥️ **Fullscreen mode** (F11) with optional password-protected exit
-- 🔐 **Password protection** for settings
-- 🎨 **Colour schemes**, including a Windows Classic theme
-- 🌐 **Cloud sync** of settings between studio computers
-- ⬆️ **Automatic updates** from GitHub releases (installer and AppImage). The app never restarts
+- Fullscreen mode (F11) with optional password-protected exit
+- Password protection for settings
+- Colour schemes, including a Windows Classic theme
+- Studio Sync between studio computers on the local network (see below)
+- Automatic updates from GitHub releases (installer and AppImage). The app never restarts
   for an update while something is on air
 
 <p align="center">
   <img src="docs/screenshots/mixer-dashboard.png" alt="Mixer dashboard with fader mappings" width="800" />
 </p>
 
-## 🔌 Integrations
+## Studio Sync
+
+Studio Sync connects studio computers on the same network. One computer runs as the server
+(**Studio Sync → Server**), the others connect to it as clients with the server's address and
+the same API key.
+
+- **Settings**: a client uploads its configuration to the server or downloads another studio's.
+  The end-user password always stays on its own computer, and a download keeps a backup you can
+  restore.
+- **Playout**: on a client the *Playout* tab shows the server's playout live: players,
+  playlist, cartwall and what is on air. The dashboard uses the server's player labels and
+  now-playing when the client has no playout of its own.
+- **Remote control**: with **Allow clients to control the playout** switched on at the server,
+  clients can start, stop and fade players, load and reorder the playlist, fire carts and switch
+  automation. It is off by default. The server shows a notice for every action a client takes.
+- The server's Studio Sync window lists the connected clients.
+
+Studio Sync works on the local network only; there is no cloud service involved.
+
+## Integrations
 
 ### Playout software
 
@@ -130,7 +149,7 @@ Set this up under **Settings → Companion**. It works in both directions:
 All endpoints, the access rules and remote use (with a token) are in
 [bridge-server/README.md](bridge-server/README.md#http-api-companion--stream-deck).
 
-## 🚀 Quick Start
+## Quick Start
 
 ### For end users
 
@@ -170,14 +189,14 @@ npm run check          # lint, typecheck, tests and production build
 On Linux under Wayland the window manager draws no title bar for Electron apps, so the app draws
 its own. `MIPI_OZONE_PLATFORM=x11 npm run electron:dev` runs it through XWayland instead.
 
-## ⌨️ Keyboard Shortcuts
+## ⌨Keyboard Shortcuts
 
 | Shortcut | Action |
 |----------|--------|
 | **F11** | Toggle fullscreen |
 | **Esc** | Exit fullscreen (asks for the password if one is set) |
 
-## 🖥️ System Requirements
+## System Requirements
 
 - **OS**: Windows 10/11 or Linux (AppImage). macOS builds are possible but untested.
 - **Audio**: any sound card or USB interface. Choosing single channel pairs of a multichannel
@@ -188,7 +207,7 @@ its own. `MIPI_OZONE_PLATFORM=x11 npm run electron:dev` runs it through XWayland
 
 **Compatible mixers:** Behringer X-Air 16 and X-Air 18. Other X-Air models are untested but should work.
 
-## 📖 Documentation
+## Documentation
 
 - [bridge-server/README.md](bridge-server/README.md): the OSC ↔ WebSocket bridge, its HTTP API and environment variables
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
@@ -205,7 +224,7 @@ computers must send. The change takes effect immediately, and turning it off or 
 token disconnects remote clients at once. For headless use, `BRIDGE_HOST` / `BRIDGE_TOKEN` still
 work and take precedence over the app setting. See [bridge-server/README.md](bridge-server/README.md).
 
-## 🏗️ Building from Source
+## Building from Source
 
 ```bash
 npm run electron:build:current   # current platform
@@ -232,14 +251,14 @@ python3 scripts/generate-icons.py   # needs Pillow
 This writes `assets/icon.svg`, `assets/icon.png` (1024 px, Linux/macOS/window),
 `assets/icon.ico` (16–256 px, Windows), and `public/favicon.svg` / `public/favicon.ico`.
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome:
 - Report bugs or request features via [GitHub Issues](https://github.com/finnie2006/mix-it-play-it/issues)
 - Submit pull requests (please run `npm run check` first)
 - Fork the project for your own use (attribution required per the MIT License)
 
-## 📝 License
+## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE).
 
@@ -248,13 +267,9 @@ Copyright (c) 2024 - 2025 Mix It Play It
 Behringer and X-Air are trademarks of their respective owner. This project is not affiliated
 with or endorsed by Behringer.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - Built with [Electron](https://www.electronjs.org/), [React](https://react.dev/) and [Vite](https://vite.dev/)
 - UI components from [Radix UI](https://www.radix-ui.com/), styled with [Tailwind CSS](https://tailwindcss.com/)
 - OSC communication via [osc](https://www.npmjs.com/package/osc)
 - Updates via [electron-updater](https://www.electron.build/auto-update)
-
----
-
-**Made with ❤️ for radio broadcasters by Mix It Play It**

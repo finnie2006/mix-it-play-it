@@ -18,6 +18,9 @@ import { useMixer } from '@/hooks/useMixer';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
+import { PlayoutTab } from '@/components/playout/ServerPlayout';
+import { serverPlayoutSync } from '@/services/serverPlayoutSync';
+import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
@@ -120,6 +123,14 @@ const Index = () => {
     mixerReady.current = isConnected && mixerValidated;
   }, [isConnected, mixerValidated]);
   useEffect(() => dashboardPublisher.start(() => mixerReady.current), []);
+
+  // Studio Sync: a server shares its playout with clients, a client follows (and may operate) the server's
+  useEffect(() => serverPlayoutSync.start(), []);
+  // On the server, say on screen what a client just did with the playout
+  const { toast } = useToast();
+  useEffect(() => serverPlayoutSync.onRemoteAction(({ client, text }) => {
+    toast({ title: `${client} (Studio Sync)`, description: text.charAt(0).toUpperCase() + text.slice(1) });
+  }), [toast]);
 
   // Reload mappings when returning to the dashboard to pick up new settings
   const handleTabChange = (value: string) => {
@@ -252,17 +263,21 @@ const Index = () => {
             </TabsContent>
             
             <TabsContent value="playout">
-              <PlayoutPanel
-                isConnected={isConnected && mixerValidated}
-                mixerModel={mixerModel}
-                channelNames={channelNames}
-                extraActions={
-                  playoutFocus ? (
-                    <>
-                      {compactHeader && <SceneQuickSwitcher isConnected />}
-                      <FullscreenButton className={HEADER_BUTTON_CLASS} />
-                    </>
-                  ) : undefined
+              <PlayoutTab
+                local={
+                  <PlayoutPanel
+                    isConnected={isConnected && mixerValidated}
+                    mixerModel={mixerModel}
+                    channelNames={channelNames}
+                    extraActions={
+                      playoutFocus ? (
+                        <>
+                          {compactHeader && <SceneQuickSwitcher isConnected />}
+                          <FullscreenButton className={HEADER_BUTTON_CLASS} />
+                        </>
+                      ) : undefined
+                    }
+                  />
                 }
               />
             </TabsContent>

@@ -1,4 +1,4 @@
-// Cloud Sync Server - Runs inside Electron app
+// Studio Sync server (named "cloud sync" in code and stored settings) - runs inside the Electron app
 // Provides HTTP API for other studio computers to sync configurations
 
 const http = require('http');
@@ -6,6 +6,10 @@ const crypto = require('crypto');
 
 const MIN_API_KEY_LENGTH = 16;
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
+/** A client counts as connected while it has asked something this recently (clients poll every second or two). */
+const CLIENT_TIMEOUT_MS = 10 * 1000;
+const MAX_NAME_LENGTH = 80;
+const MAX_COMMAND_BYTES = 16 * 1024;
 // Settings that must never leave the computer they were set on
 const PRIVATE_ADVANCED_KEYS = ['password', 'passwordHash', 'passwordSalt', 'passwordProtectionEnabled'];
 
@@ -36,12 +40,19 @@ class CloudSyncServer {
     this.port = port;
     this.server = null;
     this.configs = new Map(); // Store configs in memory
+    /** deviceId -> { id, name, address, firstSeen, lastSeen } */
+    this.clients = new Map();
+    /** The playout as this computer's app last published it (see setPlayoutState). */
+    this.playout = null;
+    this.serverName = '';
+    /** (command, client) => Promise<{ ok, error?, status? }>: carries out a playout command in the app. */
+    this.commandHandler = null;
     this.isRunning = false;
   }
 
   start() {
     if (this.isRunning) {
-      console.log(`☁️ Cloud sync server already running on port ${this.port}`);
+      console.log(`☁️ Studio Sync server already running on port ${this.port}`);
       return;
     }
 
@@ -56,7 +67,7 @@ class CloudSyncServer {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Device-Id, X-Device-Name');
       }
 
       // Handle preflight requests
@@ -72,6 +83,8 @@ class CloudSyncServer {
         console.warn(`☁️ Rejected unauthorized request from ${req.socket.remoteAddress}`);
         return;
       }
+
+      const client = this.recordClient(req);
 
       let pathname;
       try {
@@ -104,6 +117,14 @@ class CloudSyncServer {
         const configId = decodeURIComponent(pathname.split('/').pop());
         this.handleDeleteConfig(req, res, configId);
       }
+      // Route: GET /api/playout - The playout as it is on this computer now
+      else if (pathname === '/api/playout' && req.method === 'GET') {
+        this.handleGetPlayout(req, res);
+      }
+      // Route: POST /api/playout/command - Operate the playout on this computer
+      else if (pathname === '/api/playout/command' && req.method === 'POST') {
+        this.handlePlayoutCommand(req, res, client);
+      }
       // Route: GET /api/status - Server status
       else if (pathname === '/api/status' && req.method === 'GET') {
         this.handleStatus(req, res);
@@ -116,12 +137,12 @@ class CloudSyncServer {
 
     this.server.listen(this.port, () => {
       this.isRunning = true;
-      console.log(`☁️ Cloud sync server started on http://localhost:${this.port}`);
+      console.log(`☁️ Studio Sync server started on http://localhost:${this.port}`);
       console.log(`☁️ Other computers can connect to: http://<this-computer-ip>:${this.port}`);
     });
 
     this.server.on('error', (error) => {
-      console.error('☁️ Cloud sync server error:', error);
+      console.error('☁️ Studio Sync server error:', error);
       this.isRunning = false;
     });
   }
@@ -133,10 +154,101 @@ class CloudSyncServer {
     return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
   }
 
+  /** Remembers who asked: clients send their device id and name with every request. */
+  recordClient(req) {
+    // Values are URI-encoded by the client (header values must be ASCII)
+    const header = (name) => {
+      const value = req.headers[name];
+      if (typeof value !== 'string') return '';
+      let text = value;
+      try { text = decodeURIComponent(value); } catch { /* keep as sent */ }
+      return text.replace(/[\u0000-\u001f]/g, '').trim().slice(0, MAX_NAME_LENGTH);
+    };
+    const address = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const id = header('x-device-id') || `address:${address}`;
+    const now = Date.now();
+    const known = this.clients.get(id);
+    const client = {
+      id,
+      name: header('x-device-name') || known?.name || address || 'Unknown computer',
+      address,
+      firstSeen: known?.firstSeen ?? now,
+      lastSeen: now,
+    };
+    this.clients.set(id, client);
+    return client;
+  }
+
+  setCommandHandler(handler) {
+    this.commandHandler = typeof handler === 'function' ? handler : null;
+  }
+
+  handlePlayoutCommand(req, res, client) {
+    const reply = (status, body) => {
+      if (res.headersSent) return;
+      res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(body));
+    };
+    let body = '';
+    let tooLarge = false;
+    req.on('data', chunk => {
+      if (tooLarge) return;
+      body += chunk.toString();
+      if (body.length > MAX_COMMAND_BYTES) {
+        tooLarge = true;
+        reply(413, { ok: false, error: 'Command too large' });
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (tooLarge) return;
+      let command;
+      try {
+        command = JSON.parse(body).command;
+      } catch {
+        reply(400, { ok: false, error: 'Invalid JSON' });
+        return;
+      }
+      if (!this.commandHandler) {
+        reply(503, { ok: false, error: 'The app on the server is not ready' });
+        return;
+      }
+      const { id, name, address } = client;
+      Promise.resolve(this.commandHandler(command, { id, name, address }))
+        .then(result => {
+          const ok = !!result?.ok;
+          reply(ok ? 200 : (Number.isInteger(result?.status) ? result.status : 400), { ok, error: ok ? undefined : String(result?.error || 'Refused') });
+        })
+        .catch(error => {
+          console.error('☁️ Playout command failed:', error);
+          reply(500, { ok: false, error: 'The command failed on the server' });
+        });
+    });
+  }
+
+  /** Clients seen in the last few seconds, most recent first; older ones are forgotten. */
+  getClients(now = Date.now()) {
+    for (const [id, client] of this.clients) {
+      if (now - client.lastSeen > CLIENT_TIMEOUT_MS) this.clients.delete(id);
+    }
+    return Array.from(this.clients.values()).sort((a, b) => b.lastSeen - a.lastSeen);
+  }
+
+  /** The app on this computer hands over its playout state; clients read it with GET /api/playout. */
+  setPlayoutState(state, serverName) {
+    this.playout = state && typeof state === 'object' ? state : null;
+    if (typeof serverName === 'string') this.serverName = serverName.slice(0, MAX_NAME_LENGTH);
+  }
+
+  handleGetPlayout(req, res) {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ serverName: this.serverName, serverTime: Date.now(), playout: this.playout }));
+  }
+
   stop() {
     if (this.server && this.isRunning) {
       this.server.close(() => {
-        console.log('☁️ Cloud sync server stopped');
+        console.log('☁️ Studio Sync server stopped');
         this.isRunning = false;
       });
     }
@@ -250,6 +362,7 @@ class CloudSyncServer {
       status: 'running',
       port: this.port,
       configCount: this.configs.size,
+      clientCount: this.getClients().length,
       uptime: process.uptime()
     }));
   }

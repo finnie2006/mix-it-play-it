@@ -1,5 +1,6 @@
 import { BridgeClient, bridgeClient } from './bridgeClient';
 import { playoutService } from './playout/playoutService';
+import { serverPlayoutSync } from './serverPlayoutSync';
 import { buildDashboardSnapshot, DashboardSnapshot } from '@/lib/dashboardSnapshot';
 import { buildNowPlaying } from '@/lib/playout/nowPlaying';
 
@@ -9,7 +10,8 @@ const PUBLISH_INTERVAL_MS = 250;
 const defaultBuild = (mixerConnected: boolean): DashboardSnapshot =>
   buildDashboardSnapshot({
     mixerConnected,
-    nowPlaying: buildNowPlaying(playoutService.getSnapshot(), item => playoutService.getCues(item), Date.now()),
+    nowPlaying: buildNowPlaying(playoutService.getSnapshot(), item => playoutService.getCues(item), Date.now())
+      ?? serverPlayoutSync.followed()?.nowPlaying ?? null,
   });
 
 /**

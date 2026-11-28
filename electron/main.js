@@ -288,7 +288,38 @@ ipcMain.handle('voice-native-stop', async () => {
   voiceCapture.stop();
 });
 
-// Cloud Sync Server IPC handlers
+// Studio Sync: playout commands from clients are carried out by the app window, which answers with a result
+const pendingCommands = new Map();
+let nextCommandId = 1;
+const COMMAND_TIMEOUT_MS = 5000;
+
+function forwardPlayoutCommand(command, client) {
+  return new Promise(resolve => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      resolve({ ok: false, status: 503, error: 'The app on the server is not ready' });
+      return;
+    }
+    const id = nextCommandId++;
+    const timer = setTimeout(() => {
+      pendingCommands.delete(id);
+      resolve({ ok: false, status: 504, error: 'The app on the server did not answer' });
+    }, COMMAND_TIMEOUT_MS);
+    pendingCommands.set(id, result => {
+      clearTimeout(timer);
+      resolve(result);
+    });
+    mainWindow.webContents.send('cloud-sync-command', id, command, client);
+  });
+}
+
+ipcMain.on('cloud-sync-command-result', (_event, id, result) => {
+  const done = pendingCommands.get(id);
+  if (!done) return;
+  pendingCommands.delete(id);
+  done(result && typeof result === 'object' ? result : { ok: false, error: 'No answer' });
+});
+
+// Studio Sync server IPC handlers
 ipcMain.handle('cloud-sync-start-server', async (event, port = 8081, apiKey = '') => {
   try {
     if (cloudSyncServer) {
@@ -298,11 +329,12 @@ ipcMain.handle('cloud-sync-start-server', async (event, port = 8081, apiKey = ''
     const require = createRequire(import.meta.url);
     const CloudSyncServer = require(join(__dirname, 'cloudSyncServer.cjs'));
     cloudSyncServer = new CloudSyncServer(port, apiKey);
+    cloudSyncServer.setCommandHandler(forwardPlayoutCommand);
     cloudSyncServer.start();
 
-    return { success: true, message: `Cloud sync server started on port ${port}` };
+    return { success: true, message: `Studio Sync server started on port ${port}` };
   } catch (error) {
-    console.error('Failed to start cloud sync server:', error);
+    console.error('Failed to start Studio Sync server:', error);
     return { success: false, message: error.message };
   }
 });
@@ -312,11 +344,11 @@ ipcMain.handle('cloud-sync-stop-server', async () => {
     if (cloudSyncServer) {
       cloudSyncServer.stop();
       cloudSyncServer = null;
-      return { success: true, message: 'Cloud sync server stopped' };
+      return { success: true, message: 'Studio Sync server stopped' };
     }
     return { success: false, message: 'Server not running' };
   } catch (error) {
-    console.error('Failed to stop cloud sync server:', error);
+    console.error('Failed to stop Studio Sync server:', error);
     return { success: false, message: error.message };
   }
 });
@@ -326,10 +358,16 @@ ipcMain.handle('cloud-sync-server-status', async () => {
     return {
       running: true,
       port: cloudSyncServer.port,
-      configCount: cloudSyncServer.getConfigCount()
+      configCount: cloudSyncServer.getConfigCount(),
+      clients: cloudSyncServer.getClients().map(({ id, name, address, firstSeen, lastSeen }) => ({ id, name, address, firstSeen, lastSeen })),
     };
   }
   return { running: false };
+});
+
+// The app publishes its playout here (a few times a second) so sync clients can follow it
+ipcMain.on('cloud-sync-playout', (_event, state, serverName) => {
+  cloudSyncServer?.setPlayoutState(state, serverName);
 });
 
 app.whenReady().then(() => {
@@ -386,7 +424,7 @@ app.on('before-quit', () => {
   nativeCapture.stop();
   voiceCapture.stop();
   stopPlayout();
-  // Stop cloud sync server
+  // Stop Studio Sync server
   if (cloudSyncServer) {
     cloudSyncServer.stop();
   }

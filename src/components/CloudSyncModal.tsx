@@ -1,14 +1,85 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Cloud, Upload, Download, RefreshCw, Server, Check, KeyRound, History } from 'lucide-react';
+import { Cloud, Upload, Download, RefreshCw, Server, Check, KeyRound, History, Monitor, Users } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/hooks/use-toast';
-import { cloudSyncService, CloudSyncSettings, SyncConfig, MIN_API_KEY_LENGTH, generateApiKey } from '@/services/cloudSyncService';
+import { cloudSyncService, CloudSyncSettings, SyncConfig, SyncServerStatus, MIN_API_KEY_LENGTH, generateApiKey } from '@/services/cloudSyncService';
+import { useServerPlayout } from '@/hooks/useServerPlayout';
+
+const STATUS_POLL_MS = 2000;
+
+const secondsAgo = (time: number) => {
+  const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
+  return seconds < 2 ? 'just now' : `${seconds}s ago`;
+};
+
+/** Server mode: whether the sync server runs and which studio computers are connected to it. */
+const ServerConnections: React.FC<{ status: SyncServerStatus | null }> = ({ status }) => {
+  if (!status) return null;
+  if (!status.running) {
+    return (
+      <div className="rounded-md border border-rule bg-paper-3 p-3 text-sm text-muted">
+        The sync server is not running. Save the settings to start it (desktop app only).
+      </div>
+    );
+  }
+  const clients = status.clients ?? [];
+  return (
+    <div className="space-y-2 rounded-md border border-rule bg-paper-3 p-3">
+      <div className="flex items-center justify-between text-sm">
+        <span className="flex items-center gap-2 text-ink">
+          <span className="h-2 w-2 rounded-full bg-ok" />
+          Server running on port {status.port}
+        </span>
+        <span className="flex items-center gap-1.5 font-medium text-ink">
+          <Users size={14} className="text-muted" />
+          {clients.length} {clients.length === 1 ? 'client' : 'clients'} connected
+        </span>
+      </div>
+      {clients.length > 0 ? (
+        <ul className="space-y-1">
+          {clients.map(client => (
+            <li key={client.id} className="flex items-center justify-between gap-2 rounded bg-raise px-2 py-1.5 text-xs">
+              <span className="flex min-w-0 items-center gap-2 text-ink">
+                <Monitor size={12} className="shrink-0 text-muted" />
+                <span className="truncate">{client.name}</span>
+              </span>
+              <span className="shrink-0 font-mono text-muted">{client.address} · {secondsAgo(client.lastSeen)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs text-muted">No clients yet. Clients show up here as soon as they connect with the same API key.</p>
+      )}
+      <p className="text-xs text-muted">Connected clients can follow this computer's playout in their Playout tab.</p>
+    </div>
+  );
+};
+
+/** Client mode: whether the server answers. */
+const ClientConnection: React.FC = () => {
+  const view = useServerPlayout();
+  if (!view.active) {
+    return <div className="rounded-md border border-rule bg-paper-3 p-3 text-sm text-muted">Save the settings to connect to the server.</div>;
+  }
+  return (
+    <div className={`rounded-md border p-3 text-sm ${view.connected ? 'border-ok bg-ok-soft' : 'border-bad bg-bad-soft'}`}>
+      <div className="flex items-center gap-2 text-ink">
+        <span className={`h-2 w-2 rounded-full ${view.connected ? 'bg-ok' : 'bg-bad'}`} />
+        {view.connected
+          ? <>Connected to <strong>{view.serverName || 'the server'}</strong></>
+          : 'Not connected to the server'}
+      </div>
+      {!view.connected && view.error && <p className="mt-1 text-xs text-ink-2">{view.error}</p>}
+      {view.connected && <p className="mt-1 text-xs text-ink-2">The server's playout is shown in the Playout tab.</p>}
+    </div>
+  );
+};
 
 export const CloudSyncModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -20,7 +91,22 @@ export const CloudSyncModal: React.FC = () => {
   const [pendingDownload, setPendingDownload] = useState<string | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [backupInfo, setBackupInfo] = useState(() => cloudSyncService.getBackupInfo());
+  const [serverStatus, setServerStatus] = useState<SyncServerStatus | null>(null);
   const { toast } = useToast();
+
+  // While the menu is open in server mode, keep the list of connected clients fresh
+  const savedServerMode = isOpen && cloudSyncService.getSettings().enabled && cloudSyncService.getSettings().mode === 'server';
+  useEffect(() => {
+    if (!savedServerMode) return;
+    let cancelled = false;
+    const refresh = () => cloudSyncService.getServerStatus().then(status => { if (!cancelled) setServerStatus(status); });
+    refresh();
+    const timer = setInterval(refresh, STATUS_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [savedServerMode]);
 
   const loadAvailableConfigs = async () => {
     const configs = await cloudSyncService.listAvailableConfigs();
@@ -33,6 +119,7 @@ export const CloudSyncModal: React.FC = () => {
       setDeviceName(localStorage.getItem('device-name') || '');
       setSettings(cloudSyncService.getSettings());
       setBackupInfo(cloudSyncService.getBackupInfo());
+      setServerStatus(null);
       loadAvailableConfigs();
     }
   };
@@ -55,7 +142,7 @@ export const CloudSyncModal: React.FC = () => {
 
     toast({
       title: 'Settings Saved',
-      description: 'Cloud sync settings have been saved.',
+      description: 'Studio Sync settings have been saved.',
     });
 
     setIsOpen(false);
@@ -68,7 +155,7 @@ export const CloudSyncModal: React.FC = () => {
 
     if (success) {
       toast({
-        title: 'Synced to Cloud',
+        title: 'Uploaded to the server',
         description: 'Your configuration has been uploaded successfully.',
       });
       loadAvailableConfigs();
@@ -91,7 +178,7 @@ export const CloudSyncModal: React.FC = () => {
 
     if (success) {
       toast({
-        title: 'Synced from Cloud',
+        title: 'Downloaded from the server',
         description: 'Configuration downloaded. Page will reload to apply changes.',
       });
       
@@ -120,7 +207,7 @@ export const CloudSyncModal: React.FC = () => {
           className="flex items-center gap-2 border-rule bg-paper-2 hover:bg-raise text-ink"
         >
           <Cloud size={16} />
-          Cloud Sync
+          Studio Sync
         </Button>
       </DialogTrigger>
 
@@ -128,7 +215,7 @@ export const CloudSyncModal: React.FC = () => {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-ink">
             <Cloud size={20} />
-            Cloud Sync Configuration
+            Studio Sync
           </DialogTitle>
         </DialogHeader>
 
@@ -150,12 +237,12 @@ export const CloudSyncModal: React.FC = () => {
             </p>
           </div>
 
-          {/* Enable Cloud Sync */}
+          {/* Enable Studio Sync */}
           <div className="flex items-center justify-between">
             <div>
-              <Label className="text-ink">Enable Cloud Sync</Label>
+              <Label className="text-ink">Enable Studio Sync</Label>
               <p className="text-xs text-muted">
-                Share configurations between studio computers
+                Share settings and the playout between studio computers on this network
               </p>
             </div>
             <Switch
@@ -234,6 +321,20 @@ export const CloudSyncModal: React.FC = () => {
               {/* Server Mode Settings */}
               {settings.mode === 'server' && (
                 <>
+                  {savedServerMode && <ServerConnections status={serverStatus} />}
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <Label className="text-ink">Allow clients to control the playout</Label>
+                      <p className="text-xs text-muted">
+                        Clients can then start, stop and fade players, load and reorder the playlist, fire carts and switch automation.
+                        What they do goes on air from this computer.
+                      </p>
+                    </div>
+                    <Switch
+                      checked={settings.allowRemoteControl}
+                      onCheckedChange={(allowRemoteControl) => setSettings({ ...settings, allowRemoteControl })}
+                    />
+                  </div>
                   <div className="space-y-2">
                     <Label htmlFor="serverPort" className="text-ink">
                       Server Port
@@ -256,6 +357,7 @@ export const CloudSyncModal: React.FC = () => {
               {/* Client Mode Settings */}
               {settings.mode === 'client' && (
                 <>
+                  {cloudSyncService.getSettings().mode === 'client' && <ClientConnection />}
                   <div className="space-y-2">
                     <Label htmlFor="syncUrl" className="text-ink">
                       Server Address

@@ -84,10 +84,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     onState: (callback) => subscribe('updater-state', (_event, state) => callback(state)),
   },
 
-  // Cloud Sync Server
+  // Studio Sync server (stored as "cloud sync" for older settings)
   cloudSync: {
     startServer: (port, apiKey) => ipcRenderer.invoke('cloud-sync-start-server', port, apiKey),
     stopServer: () => ipcRenderer.invoke('cloud-sync-stop-server'),
-    getStatus: () => ipcRenderer.invoke('cloud-sync-server-status')
+    getStatus: () => ipcRenderer.invoke('cloud-sync-server-status'),
+    publishPlayout: (state, serverName) => ipcRenderer.send('cloud-sync-playout', state, serverName),
+    onCommand: (callback) => subscribe('cloud-sync-command', (_event, id, command, client) => callback(id, command, client)),
+    commandResult: (id, result) => ipcRenderer.send('cloud-sync-command-result', id, result)
   }
 });

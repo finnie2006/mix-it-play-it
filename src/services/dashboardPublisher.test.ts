@@ -6,6 +6,7 @@ import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
 // The real builder reads the app's services and the DOM; these tests pass their own
 vi.mock('@/lib/dashboardSnapshot', () => ({ buildDashboardSnapshot: vi.fn() }));
 vi.mock('./playout/playoutService', () => ({ playoutService: {} }));
+vi.mock('./serverPlayoutSync', () => ({ serverPlayoutSync: { followed: () => null } }));
 
 /** Bridge double: records what is sent and lets the test (re)open the connection. */
 function fakeBridge() {

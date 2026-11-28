@@ -1,3 +1,6 @@
+import type { RemotePlayoutState } from '@/lib/playout/remotePlayout';
+import type { RemoteCommand, RemoteCommandResult } from '@/lib/playout/remoteCommands';
+
 export interface SyncConfig {
   id: string;
   name: string;
@@ -25,7 +28,48 @@ export interface CloudSyncSettings {
   apiKey: string;
   autoSync: boolean; // Auto sync on changes
   syncInterval: number; // Minutes between syncs
+  /** Server mode: clients may operate this computer's playout (off unless switched on). */
+  allowRemoteControl: boolean;
 }
+
+/** A studio computer that recently talked to this sync server. */
+export interface SyncClient {
+  id: string;
+  name: string;
+  address: string;
+  firstSeen: number;
+  lastSeen: number;
+}
+
+export interface SyncServerStatus {
+  running: boolean;
+  port?: number;
+  configCount?: number;
+  /** Clients seen in the last few seconds. */
+  clients?: SyncClient[];
+}
+
+/** What GET /api/playout answers: the server's playout (null until its app has published it). */
+export interface ServerPlayoutResponse {
+  serverName: string;
+  serverTime: number;
+  playout: RemotePlayoutState | null;
+}
+
+type CloudSyncElectronAPI = {
+  startServer: (port: number, apiKey: string) => Promise<{ success: boolean; message: string }>;
+  stopServer: () => Promise<{ success: boolean; message: string }>;
+  getStatus: () => Promise<SyncServerStatus>;
+  publishPlayout?: (state: RemotePlayoutState | null, serverName: string) => void;
+  onCommand?: (callback: (id: number, command: unknown, client: { id: string; name: string; address: string }) => void) => () => void;
+  commandResult?: (id: number, result: RemoteCommandResult & { status?: number }) => void;
+};
+
+/** The Electron side of Studio Sync; undefined in a plain browser. */
+export const cloudSyncApi = (): CloudSyncElectronAPI | undefined =>
+  typeof window === 'undefined'
+    ? undefined
+    : (window as Window & { electronAPI?: { cloudSync?: CloudSyncElectronAPI } }).electronAPI?.cloudSync;
 
 const STORAGE_KEY = 'cloud-sync-settings';
 const SYNC_DATA_KEY = 'cloud-sync-data';
@@ -63,12 +107,14 @@ const DEFAULT_SETTINGS: CloudSyncSettings = {
   apiKey: '',
   autoSync: false,
   syncInterval: 5,
+  allowRemoteControl: false,
 };
 
 export class CloudSyncService {
   private settings: CloudSyncSettings;
   private syncInterval: ReturnType<typeof setTimeout> | null = null;
   private listeners: Array<(synced: boolean) => void> = [];
+  private settingsListeners = new Set<(settings: CloudSyncSettings) => void>();
 
   constructor() {
     this.settings = this.loadSettings();
@@ -110,18 +156,83 @@ export class CloudSyncService {
       this.stopAutoSync();
     }
 
+    this.settingsListeners.forEach(listener => listener(this.getSettings()));
     console.log('☁️ Cloud sync settings saved');
   }
 
+  /** Called with the new settings after every save. */
+  public onSettingsChange(listener: (settings: CloudSyncSettings) => void): () => void {
+    this.settingsListeners.add(listener);
+    return () => this.settingsListeners.delete(listener);
+  }
+
+  /** Client mode with everything needed to reach a server. */
+  public isClientReady(): boolean {
+    const { enabled, mode, syncUrl, apiKey } = this.settings;
+    return enabled && mode === 'client' && !!syncUrl.trim() && apiKey.length >= MIN_API_KEY_LENGTH;
+  }
+
+  /** Key plus who is asking: the server lists its clients by these. */
+  private requestHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      ...extra,
+      'Authorization': `Bearer ${this.settings.apiKey}`,
+      'X-Device-Id': this.getDeviceId(),
+      // Header values must be plain ASCII; the server decodes this
+      'X-Device-Name': encodeURIComponent(this.getDeviceName()),
+    };
+  }
+
+  private serverUrl(path: string): string {
+    return `${this.settings.syncUrl.trim().replace(/\/+$/, '')}${path}`;
+  }
+
+  /** Asks the server to do something with its playout; resolves with what it answered. */
+  public async sendPlayoutCommand(command: RemoteCommand): Promise<RemoteCommandResult> {
+    if (!this.isClientReady()) return { ok: false, error: 'Studio Sync is not set up as a client' };
+    try {
+      const response = await fetch(this.serverUrl('/api/playout/command'), {
+        method: 'POST',
+        headers: this.requestHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ command }),
+      });
+      if (response.status === 404) return { ok: false, error: 'The server runs an older version without remote control' };
+      const body = await response.json().catch(() => null) as RemoteCommandResult | null;
+      if (response.ok && body?.ok) return { ok: true };
+      return { ok: false, error: body?.error || `Server answered ${response.status}` };
+    } catch {
+      return { ok: false, error: 'The server cannot be reached' };
+    }
+  }
+
+  /** The server's playout right now; also tells the server this client is connected. */
+  public async fetchServerPlayout(signal?: AbortSignal): Promise<ServerPlayoutResponse> {
+    if (!this.isClientReady()) throw new Error('Studio Sync is not set up as a client');
+    const response = await fetch(this.serverUrl('/api/playout'), {
+      method: 'GET',
+      headers: this.requestHeaders(),
+      cache: 'no-store',
+      signal,
+    });
+    if (response.status === 401) throw new Error('The server refused the API key');
+    if (response.status === 404) throw new Error('The server runs an older version without playout sharing');
+    if (!response.ok) throw new Error(`Server answered ${response.status} ${response.statusText}`);
+    const body = await response.json() as ServerPlayoutResponse;
+    if (!body || typeof body !== 'object' || typeof body.serverTime !== 'number') {
+      throw new Error('Server returned an invalid answer');
+    }
+    return { serverName: typeof body.serverName === 'string' ? body.serverName : '', serverTime: body.serverTime, playout: body.playout ?? null };
+  }
+
   private async startServer(port: number): Promise<void> {
-    const electronAPI = (window as Window & { electronAPI?: { cloudSync?: { startServer: (port: number, apiKey: string) => Promise<{ success: boolean; message: string }> } } }).electronAPI;
-    if (!electronAPI?.cloudSync) {
+    const api = cloudSyncApi();
+    if (!api) {
       console.warn('☁️ Electron API not available - server mode requires desktop app');
       return;
     }
 
     try {
-      const result = await electronAPI.cloudSync.startServer(port, this.settings.apiKey);
+      const result = await api.startServer(port, this.settings.apiKey);
       if (result.success) {
         console.log(`☁️ ${result.message}`);
       } else {
@@ -133,13 +244,13 @@ export class CloudSyncService {
   }
 
   private async stopServer(): Promise<void> {
-    const electronAPI = (window as Window & { electronAPI?: { cloudSync?: { stopServer: () => Promise<{ success: boolean; message: string }> } } }).electronAPI;
-    if (!electronAPI?.cloudSync) {
+    const api = cloudSyncApi();
+    if (!api) {
       return;
     }
 
     try {
-      const result = await electronAPI.cloudSync.stopServer();
+      const result = await api.stopServer();
       if (result.success) {
         console.log(`☁️ ${result.message}`);
       }
@@ -148,14 +259,14 @@ export class CloudSyncService {
     }
   }
 
-  public async getServerStatus(): Promise<{ running: boolean; port?: number; configCount?: number }> {
-    const electronAPI = (window as Window & { electronAPI?: { cloudSync?: { getStatus: () => Promise<{ running: boolean; port?: number; configCount?: number }> } } }).electronAPI;
-    if (!electronAPI?.cloudSync) {
+  public async getServerStatus(): Promise<SyncServerStatus> {
+    const api = cloudSyncApi();
+    if (!api) {
       return { running: false };
     }
 
     try {
-      return await electronAPI.cloudSync.getStatus();
+      return await api.getStatus();
     } catch (error) {
       console.error('☁️ Error getting server status:', error);
       return { running: false };
@@ -215,10 +326,7 @@ export class CloudSyncService {
       // Upload to sync server
       const response = await fetch(`${this.settings.syncUrl}/api/configs`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.settings.apiKey}`,
-        },
+        headers: this.requestHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(syncData),
       });
 
@@ -260,9 +368,7 @@ export class CloudSyncService {
       
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${this.settings.apiKey}`,
-        },
+        headers: this.requestHeaders(),
       });
 
       if (!response.ok) {
@@ -303,9 +409,7 @@ export class CloudSyncService {
     try {
       const response = await fetch(`${this.settings.syncUrl}/api/configs`, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${this.settings.apiKey}`,
-        },
+        headers: this.requestHeaders(),
       });
 
       if (!response.ok) {
@@ -423,7 +527,7 @@ export class CloudSyncService {
     return deviceId;
   }
 
-  private getDeviceName(): string {
+  public getDeviceName(): string {
     return localStorage.getItem('device-name') || `Studio Computer ${this.getDeviceId().substr(-4)}`;
   }
 

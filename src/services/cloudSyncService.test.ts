@@ -84,3 +84,27 @@ describe('API key', () => {
     await expect(service.saveSettings({ ...service.getSettings(), enabled: true, apiKey: 'short' })).rejects.toThrow('at least 16');
   });
 });
+
+describe('server playout for clients', () => {
+  it('asks with the key and says which computer is asking', async () => {
+    localStorage.setItem('device-name', 'Studio 2 – Nieuws');
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true, status: 200, json: async () => ({ serverName: 'Studio 1', serverTime: 5, playout: null }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const answer = await clientService().fetchServerPlayout();
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://studio2:8081/api/playout');
+    expect(init.headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(init.headers['X-Device-Id']).toBeTruthy();
+    expect(decodeURIComponent(init.headers['X-Device-Name'])).toBe('Studio 2 – Nieuws');
+    expect(answer).toEqual({ serverName: 'Studio 1', serverTime: 5, playout: null });
+  });
+
+  it('reports a wrong key plainly', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, statusText: 'Unauthorized' }));
+    await expect(clientService().fetchServerPlayout()).rejects.toThrow('API key');
+  });
+});

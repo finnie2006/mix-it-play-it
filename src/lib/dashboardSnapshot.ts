@@ -9,6 +9,7 @@ import { getTimeSettings } from '@/lib/utils';
 import type { NowPlayingView } from '@/lib/playout/nowPlaying';
 import { faderMappingService } from '@/services/faderMappingService';
 import { playoutService } from '@/services/playout/playoutService';
+import { serverPlayoutSync } from '@/services/serverPlayoutSync';
 import { sceneService } from '@/services/sceneService';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { BusMeterConfig, SettingsService } from '@/services/settingsService';
@@ -107,7 +108,9 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
   const mappings = faderMappingService.getAllMappings();
 
   // Playout players first (while the playout is in use), on the channel their fader start uses
-  const players = inputs.players ?? playoutService.dashboardPlayers();
+  // A sync client without a playout of its own shows the server's players
+  const players = inputs.players
+    ?? (playoutService.inUse() ? playoutService.dashboardPlayers() : serverPlayoutSync.followed()?.dashboardPlayers ?? []);
   const playerChannels: DashboardChannel[] = players.map(player => {
     const index = player.channel - 1;
     const label = `PLAYER ${player.id}`;
