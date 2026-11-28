@@ -51,7 +51,8 @@ also drive mAirList, RadioDJ or anything with an HTTP API.
 - Voice tracks: record from any input (on Linux a single XR18 USB channel), then place the
   voice between the songs around it in the voice track editor. The music ducks underneath it
 - Fixed times (24-hour clock), hard (the item on air fades out) or soft (it follows)
-- Library of your music folders with tags, search and drag & drop
+- Library of your music folders with tags, search and drag & drop; Ctrl+click or Shift+click
+  selects several tracks to drag at once
 - Plays MP3, WAV, FLAC, OGG/Opus, M4A/AAC and WebM
 
 <p align="center">
@@ -195,6 +196,15 @@ its own. `MIPI_OZONE_PLATFORM=x11 npm run electron:dev` runs it through XWayland
 |----------|--------|
 | **F11** | Toggle fullscreen |
 | **Esc** | Exit fullscreen (asks for the password if one is set) |
+
+Reload and close shortcuts (Ctrl+R, Ctrl+Shift+R, F5, Ctrl+W, Ctrl+Q) are switched off in the
+installed app, so a stray key press cannot stop what is on air. Close the app with the window's
+close button; while a player or cart is playing it asks first.
+
+| In the library | |
+|----------|--------|
+| **Ctrl+click** | Add a track to the selection, or take it out |
+| **Shift+click** | Select every track between the last click and this one |
 
 ## System Requirements
 

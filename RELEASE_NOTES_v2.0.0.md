@@ -17,7 +17,8 @@ network.
 - Mix editor for cue in/out, intro and start-next points on the waveform, with pre-listen.
 - Voice tracks: record from any input, place the voice between the songs around it, and the
   music ducks underneath.
-- A library of your music folders with tags, search and drag & drop.
+- A library of your music folders with tags, search and drag & drop. Ctrl+click or Shift+click
+  selects several tracks to drag into the playlist at once.
 
 ### On air
 
@@ -64,6 +65,8 @@ existing sync settings are kept.
 ### Also new
 
 - Setup wizard that configures playout software, microphones and players in a few steps.
+- Ctrl+R, F5, Ctrl+W and Ctrl+Q no longer reload or close the app, so a stray key press cannot
+  stop what is on air. Closing the window while a player or cart plays asks first.
 - Automatic updates from GitHub releases. The app never restarts for an update while something
   is on air.
 - Windows Classic theme and a refreshed look across the app.

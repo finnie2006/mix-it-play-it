@@ -10,6 +10,19 @@ import { FolderNode, LibrarySort, LibrarySortKey, buildFolderTree, folderTrail, 
 import type { AnalysisProgress, LibraryState, PreviewSnapshot } from '@/services/playout/playoutService';
 import { playoutService, trackFromEntry } from '@/services/playout/playoutService';
 import { startTrackDrag } from '@/services/playout/pickAudio';
+import { clickSelection, dragKeys, EMPTY_SELECTION, ListSelection } from '@/lib/playout/selection';
+
+/** Shown under the pointer while several tracks are dragged. */
+const setCountDragImage = (event: React.DragEvent, count: number) => {
+  const badge = document.createElement('div');
+  badge.textContent = `${count} tracks`;
+  badge.style.cssText = 'position:fixed;top:-100px;left:0;padding:4px 10px;border-radius:6px;font:600 13px system-ui,sans-serif;'
+    + 'background:var(--color-raise,#333);color:var(--color-ink,#fff);border:1px solid var(--color-rule,#555)';
+  document.body.appendChild(badge);
+  event.dataTransfer.setDragImage(badge, 12, 12);
+  // The browser copies the image at drag start, so it can go right away
+  setTimeout(() => badge.remove(), 0);
+};
 import { Artwork } from './Artwork';
 
 const ROW_HEIGHT = 36;
@@ -77,7 +90,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
   const [scrollTop, setScrollTop] = useState(0);
   const [size, setSize] = useState({ width: 600, height: 480 });
   const [foldersOpen, setFoldersOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selection, setSelection] = useState<ListSelection>(EMPTY_SELECTION);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -113,6 +126,28 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
 
   const first = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
   const last = Math.min(rows.length, Math.ceil((scrollTop + size.height) / ROW_HEIGHT) + OVERSCAN);
+
+  const order = useMemo(() => rows.map(entry => entry.path), [rows]);
+  // Only the selected tracks that are in the list now (search and folder narrow it)
+  const selectedRows = selection.keys.size ? rows.filter(entry => selection.keys.has(entry.path)) : [];
+
+  const select = (entry: LibraryEntry, event: React.MouseEvent) =>
+    setSelection(current => clickSelection(current, entry.path, order, {
+      toggle: event.ctrlKey || event.metaKey,
+      range: event.shiftKey,
+    }));
+
+  const startDrag = (entry: LibraryEntry, event: React.DragEvent) => {
+    const paths = dragKeys(selection, entry.path, order);
+    // Dragging a row outside the selection drags (and selects) just that row
+    if (paths.length === 1 && !selection.keys.has(entry.path)) setSelection({ keys: new Set([entry.path]), anchor: entry.path });
+    const byPath = new Map(rows.map(row => [row.path, row]));
+    startTrackDrag(event, paths.flatMap(path => (byPath.has(path) ? [trackFromEntry(byPath.get(path)!)] : [])));
+    if (paths.length > 1) setCountDragImage(event, paths.length);
+  };
+
+  const addSelected = (next = false) =>
+    playoutService.addToPlaylist(selectedRows.map(trackFromEntry), next ? playoutService.nextInsertIndex() : undefined);
 
   const add = (entry: LibraryEntry, next = false) =>
     playoutService.addToPlaylist([trackFromEntry(entry)], next ? playoutService.nextInsertIndex() : undefined);
@@ -162,6 +197,22 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
         </div>
       )}
 
+      {selectedRows.length > 1 && (
+        <div className="flex min-h-9 items-center gap-2 border-b border-rule bg-raise/50 px-3 py-1 text-sm">
+          <span className="text-ink">{selectedRows.length} selected</span>
+          <span className="text-xs text-muted">Drag them together, or</span>
+          <button type="button" onClick={() => addSelected(true)} className="flex items-center gap-1 rounded px-2 py-0.5 text-ink-2 hover:bg-raise-2 hover:text-ink" title="Add the selected tracks after the loaded items, in this order">
+            <ListPlus size={14} /> Play next
+          </button>
+          <button type="button" onClick={() => addSelected()} className="flex items-center gap-1 rounded px-2 py-0.5 text-ink-2 hover:bg-raise-2 hover:text-ink" title="Add the selected tracks to the end of the playlist, in this order">
+            <ListEnd size={14} /> Add to end
+          </button>
+          <button type="button" onClick={() => setSelection(EMPTY_SELECTION)} className="ml-auto rounded px-2 py-0.5 text-xs text-muted hover:bg-raise-2 hover:text-ink">
+            Clear
+          </button>
+        </div>
+      )}
+
       <div
         className="grid gap-2 border-b border-rule px-3 py-1.5 text-xs uppercase tracking-wide text-muted"
         style={{ gridTemplateColumns: template }}
@@ -184,12 +235,13 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
               <div
                 key={entry.path}
                 draggable
-                onDragStart={event => startTrackDrag(event, [trackFromEntry(entry)])}
-                onClick={() => setSelected(entry.path)}
+                onDragStart={event => startDrag(entry, event)}
+                onClick={event => select(entry, event)}
                 onDoubleClick={() => add(entry)}
-                title={`${entry.path}${entry.album ? `\n${entry.album}` : ''}${entry.genre ? ` · ${entry.genre}` : ''}${entry.year ? ` · ${entry.year}` : ''}${entry.bpm ? ` · ${entry.bpm} BPM` : ''}\nDouble-click to add to the playlist, or drag to a player, the playlist or a cart.`}
-                className={`group absolute inset-x-0 grid cursor-grab items-center gap-2 border-b border-rule/50 px-3 text-sm ${
-                  selected === entry.path ? 'bg-raise' : 'hover:bg-raise/60'
+                aria-selected={selection.keys.has(entry.path)}
+                title={`${entry.path}${entry.album ? `\n${entry.album}` : ''}${entry.genre ? ` · ${entry.genre}` : ''}${entry.year ? ` · ${entry.year}` : ''}${entry.bpm ? ` · ${entry.bpm} BPM` : ''}\nDouble-click to add to the playlist, or drag to a player, the playlist or a cart.\nCtrl+click or Shift+click selects several tracks to drag together.`}
+                className={`group absolute inset-x-0 grid cursor-grab select-none items-center gap-2 border-b border-rule/50 px-3 text-sm ${
+                  selection.keys.has(entry.path) ? 'bg-raise' : 'hover:bg-raise/60'
                 } ${pre ? 'bg-info-soft' : ''}`}
                 style={{ top: index * ROW_HEIGHT, height: ROW_HEIGHT, gridTemplateColumns: template }}
               >

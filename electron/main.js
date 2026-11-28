@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, globalShortcut, ipcMain } from 'electron';
+import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, join } from 'path';
 import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
@@ -112,6 +112,76 @@ function watchWindow(window) {
   });
 }
 
+/**
+ * The application menu. Electron's default menu reloads the page on Ctrl+R / Ctrl+Shift+R and
+ * closes the app on Ctrl+W / Ctrl+Q: on air that stops the playout mid-song. Here those exist
+ * only in development; zoom and copy/paste stay. F11 is left out on purpose: it is handled
+ * below so the fullscreen password still applies.
+ */
+function buildAppMenu() {
+  const template = [
+    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
+    { role: 'editMenu' },
+    {
+      label: 'View',
+      submenu: [
+        ...(isDev ? [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }, { type: 'separator' }] : []),
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+      ],
+    },
+    { label: 'Window', submenu: [{ role: 'minimize' }] },
+  ];
+  return Menu.buildFromTemplate(template);
+}
+
+// What the page last reported: a player or cart is on air. Closing then asks first.
+let onAir = false;
+let closeConfirmed = false;
+let closeDialogOpen = false;
+ipcMain.on('playout-on-air', (_event, value) => {
+  onAir = value === true;
+});
+// Windows is shutting down or logging off: no question, or it would hold up the shutdown
+app.on('session-end', () => {
+  closeConfirmed = true;
+});
+
+/** Asks before the window closes while something is on air (the close waits for the answer). */
+function confirmCloseOnAir(window, event) {
+  if (!onAir || closeConfirmed) return;
+  event.preventDefault();
+  if (closeDialogOpen) return;
+  closeDialogOpen = true;
+  dialog.showMessageBox(window, {
+    type: 'warning',
+    title: 'Something is on air',
+    message: 'Something is on air',
+    detail: 'Closing X-Air Radio Control stops the players and carts that are playing now.',
+    buttons: ['Keep running', 'Close anyway'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  }).then(({ response }) => {
+    closeDialogOpen = false;
+    if (response === 1 && !window.isDestroyed()) {
+      closeConfirmed = true;
+      window.close();
+    }
+  }).catch(() => {
+    closeDialogOpen = false;
+  });
+}
+
+/** Keys that would reload or close the app window (outside development). */
+function isDangerousShortcut(input) {
+  if (isDev || input.type !== 'keyDown') return false;
+  const key = input.key.toLowerCase();
+  const ctrl = input.control || input.meta;
+  return key === 'f5' || (ctrl && (key === 'r' || key === 'w' || key === 'q'));
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -144,6 +214,9 @@ function createWindow() {
   }
 
   watchWindow(mainWindow);
+
+  const window = mainWindow;
+  window.on('close', event => confirmCloseOnAir(window, event));
 
   mainWindow.once('ready-to-show', () => {
     mainWindow?.show();
@@ -374,6 +447,7 @@ app.whenReady().then(() => {
   registerPlayout();
   registerBroadcast();
   registerUpdater();
+  Menu.setApplicationMenu(buildAppMenu());
   createWindow();
   startBridgeServer();
 
@@ -381,6 +455,12 @@ app.whenReady().then(() => {
   // Using 'before-input-event' ensures keys only trigger when the app window is focused
   // This prevents interference with other applications on multi-monitor setups
   mainWindow.webContents.on('before-input-event', (event, input) => {
+    // Reloading or closing by a stray key press would stop what is on air
+    if (isDangerousShortcut(input)) {
+      event.preventDefault();
+      return;
+    }
+
     // F11 for fullscreen toggle
     if (input.key === 'F11' && input.type === 'keyDown') {
       event.preventDefault();

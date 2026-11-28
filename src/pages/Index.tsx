@@ -20,6 +20,7 @@ import { useFullscreen } from '@/hooks/useFullscreen';
 import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
 import { PlayoutTab } from '@/components/playout/ServerPlayout';
 import { serverPlayoutSync } from '@/services/serverPlayoutSync';
+import { startOnAirReporter } from '@/services/onAirReporter';
 import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
@@ -107,6 +108,9 @@ const Index = () => {
 
   // Players and carts are preloaded at startup so fader start works before the Playout tab is opened
   useEffect(() => playoutService.warmUp(), []);
+
+  // While something is on air, closing the window asks first
+  useEffect(() => startOnAirReporter(), []);
 
   // Silence detection runs from startup (not only after its settings are saved); with
   // automation, a silence alarm can also start the next item

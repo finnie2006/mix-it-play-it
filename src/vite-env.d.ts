@@ -36,6 +36,8 @@ interface ElectronNativeAudioAPI {
 }
 
 interface ElectronPlayoutAPI {
+  /** Whether a player or cart is on air; closing the window then asks first. */
+  reportOnAir?: (onAir: boolean) => void;
   /** Opens a file dialog; resolves with the chosen absolute paths (empty when cancelled). */
   pickFiles: (multiple?: boolean) => Promise<string[]>;
   /** Absolute path of a dropped File ('' when it has none). */

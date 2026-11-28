@@ -41,6 +41,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Built-in playout: pick audio files, and get the path of a dropped file
   playout: {
+    /** Tells the app whether a player or cart is on air, so closing the window asks first. */
+    reportOnAir: (onAir) => ipcRenderer.send('playout-on-air', onAir),
     pickFiles: (multiple) => ipcRenderer.invoke('playout-pick-files', multiple),
     getPathForFile: (file) => webUtils.getPathForFile(file),
     pickFolder: () => ipcRenderer.invoke('playout-pick-folder'),
