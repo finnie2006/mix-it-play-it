@@ -236,25 +236,40 @@ describe('PlayoutService', () => {
     service.processFaderUpdate(9, 80);
     service.processFaderUpdate(11, 0); // player B closed
     service.setAutomation(true);
-    // B gives its waiting item back
-    expect(service.getSnapshot().decks.B.item).toBeNull();
+    // B keeps what was loaded in it
+    expect(service.getSnapshot().decks.B.item?.id).toBe('two');
     service.setCues(service.getSnapshot().decks.A.item!, { startNext: 30 }, 180);
     await service.playDeck('A');
     const a = voices.find(v => v.url === 'media:/m/one.mp3')!;
     a.position = 30;
     service.checkAutomation();
-    expect(service.getSnapshot().decks.B.status).toBe('empty');
-    // At the end A takes the next item itself
+    expect(service.getSnapshot().decks.B.status).toBe('ready');
+    // At the end A takes the next item itself; B still has its item
     a.end();
     await vi.waitFor(() => expect(service.getSnapshot().decks.A.status).toBe('playing'));
-    expect(service.getSnapshot().decks.A.item?.id).toBe('two');
+    expect(service.getSnapshot().decks.A.item?.id).toBe('three');
+    expect(service.getSnapshot().decks.B.item?.id).toBe('two');
   });
 
-  it('automation does not start a muted player, and loads it again once it opens', async () => {
+  it('closing the fader or pressing STOP keeps a waiting item in the player, also in automation', async () => {
+    const service = makeService();
+    service.setAutomation(true);
+    service.processFaderUpdate(11, 80);
+    service.processFaderUpdate(11, 0);
+    expect(service.getSnapshot().decks.B.item?.id).toBe('two');
+    service.processMuteUpdate(11, false);
+    service.processMuteUpdate(11, true);
+    expect(service.getSnapshot().decks.B.item?.id).toBe('two');
+    await service.stopDeck('B');
+    expect(service.getSnapshot().decks.B.item?.id).toBe('two');
+  });
+
+  it('automation does not start a muted player, and an empty one is loaded once it opens', async () => {
     const service = makeService();
     service.processFaderUpdate(9, 80);
     service.processFaderUpdate(11, 80);
     service.processMuteUpdate(11, false);
+    service.ejectDeck('B');
     service.processMuteUpdate(11, true); // STOP: B closed
     service.setAutomation(true);
     await service.playDeck('A');

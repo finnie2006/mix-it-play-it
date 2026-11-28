@@ -783,22 +783,13 @@ export class PlayoutService {
     return isChannelClosed(this.faderValues.get(channel), this.muteStates.get(channel), link);
   }
 
-  /** Player channels open or close: automation moves waiting items to the open players. */
+  /**
+   * Player channels open or close: an empty player that opens gets the next item.
+   * A player that closes keeps what is loaded in it; automation just does not start it.
+   */
   private onDeckChannelsChanged(changed: DeckId[]) {
     if (!this.settings.automation || changed.length === 0) return;
-    this.releaseClosedDecks();
     this.fillEmptyDecks();
-  }
-
-  /** Closed players give back an item they only have waiting (playing or paused ones stay). */
-  private releaseClosedDecks() {
-    if (!this.settings.automation) return;
-    for (const id of this.deckIds()) {
-      if (this.deckClosed(id) && this.deckSnapshot(id).status === 'ready' && !this.decks[id].started && this.deckItem(id)) {
-        console.log(`🤖 Automation: player ${id} is closed, its waiting item goes back to the playlist`);
-        this.setDeckItem(id, null);
-      }
-    }
   }
 
   private fadeDownAction(id: DeckId, link: FaderStartLink) {
@@ -1063,7 +1054,6 @@ export class PlayoutService {
         this.decks[id].handedOver = snap.status === 'playing' && point !== undefined && snap.position >= point;
       }
       this.clearOtherDecks();
-      this.releaseClosedDecks();
       this.fillEmptyDecks();
     }
     this.ensureAutomationTimer();
