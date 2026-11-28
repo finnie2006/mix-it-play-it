@@ -1285,6 +1285,28 @@ function broadcastMixerStatus(connected, message = '') {
     });
 }
 
+// Current mixer status to one client (broadcastMixerStatus only fires on a change)
+function sendMixerStatus(ws) {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({
+        type: 'mixer_status',
+        connected: mixerConnected,
+        mixerIP: MIXER_IP,
+        mixerPort: MIXER_PORT,
+        message: mixerConnected ? 'Mixer responding' : 'Validating mixer connection...',
+        timestamp: Date.now()
+    }));
+}
+
+// A connected mixer streams meters about every 50 ms, so a short silence already means trouble:
+// ask /info, and with no answer in time it counts as lost (about 3.5 s from cable to red bar).
+const MIXER_SILENCE_MS = 2000;
+const MIXER_ANSWER_TIMEOUT_MS = 1500;
+setInterval(() => {
+    if (!mixerConnected || validationTimer || !oscPort || !oscPort.socket) return;
+    if (Date.now() - (lastMixerResponse || 0) > MIXER_SILENCE_MS) validateMixerConnection();
+}, 500);
+
 // Validate mixer connectivity
 function validateMixerConnection() {
     // Send /info command to test mixer response
@@ -1295,13 +1317,15 @@ function validateMixerConnection() {
         });
     }
 
-    // Set timeout for validation
+    // No answer since this request: the mixer is gone (or was never there)
+    const sentAt = Date.now();
     const validationTimeout = setTimeout(() => {
-        if (!mixerConnected) {
+        validationTimer = null;
+        if ((lastMixerResponse || 0) < sentAt) {
             mixerConnected = false;
             broadcastMixerStatus(false, `No response from mixer at ${MIXER_IP}:${MIXER_PORT}`);
         }
-    }, 3000);
+    }, MIXER_ANSWER_TIMEOUT_MS);
 
     // Clear any existing validation timer
     if (validationTimer) {
@@ -1783,10 +1807,13 @@ wss.on('connection', (ws, req) => {
         subscribeToDynamics();
       } else if (message.type === 'validate_mixer') {
         // Manual mixer validation request
+        sendMixerStatus(ws);
         validateMixerConnection();
       } else if (message.type === 'update_mixer_ip' && message.mixerIP) {
         // Handle mixer IP update from client
         updateMixerIP(message.mixerIP);
+        // The app resets its status when it (re)connects; an unchanged IP broadcasts nothing
+        sendMixerStatus(ws);
       } else if (message.type === 'radio_config' && message.config) {
         // Update radio software configuration
         radioConfig = message.config;
