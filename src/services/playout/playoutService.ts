@@ -39,6 +39,7 @@ import {
 import { SettingsService } from '@/services/settingsService';
 import { DEFAULT_NORMALIZE, normalizeGain } from '@/lib/playout/loudness';
 import { SILENT, TrackAnalysis } from '@/lib/playout/analyze';
+import { AUTO_CUE_VERSION } from '@/lib/playout/waveform';
 import { Voice, VoiceEvents, createVoice, probeDuration, trackUrl } from './audioEngine';
 import { analyzeTrack } from './analysis';
 
@@ -736,7 +737,7 @@ export class PlayoutService {
     const libraryState = new Map(this.library.entries.map(e => [e.path, e]));
     const stale = (path: string) => {
       const a = this.analysis[path];
-      if (!a) return true;
+      if (!a || (a.cueVersion ?? 1) < AUTO_CUE_VERSION) return true;
       const entry = libraryState.get(path);
       return !!entry && (a.mtimeMs !== entry.mtimeMs || a.size !== entry.size);
     };
@@ -768,7 +769,7 @@ export class PlayoutService {
         // Unreadable or undecodable: remember as silent so it is not tried on every start
         console.warn('Analysis failed for', path, error);
         const entry = libraryState.get(path);
-        this.analysis = { ...this.analysis, [path]: { lufs: SILENT, peakDb: SILENT, cues: {}, mtimeMs: entry?.mtimeMs, size: entry?.size } };
+        this.analysis = { ...this.analysis, [path]: { lufs: SILENT, peakDb: SILENT, cues: {}, cueVersion: AUTO_CUE_VERSION, mtimeMs: entry?.mtimeMs, size: entry?.size } };
       }
       this.analysisProgress = {
         ...this.analysisProgress,

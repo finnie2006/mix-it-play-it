@@ -40,8 +40,15 @@ export const computeEnvelope = (channels: Float32Array[], sampleRate: number, bl
 export const dbToLinear = (db: number) => Math.pow(10, db / 20);
 
 export interface AutoCueOptions {
-  /** Below this the track counts as silent (cue in / cue out). */
+  /** Below this the track counts as silent (cue in). */
   silenceDb: number;
+  /**
+   * Cue out: the last sound above this level, plus cueOutPadSeconds. Lower than silenceDb and
+   * padded, because a fade or reverb tail is still audible far below -40 dB, and cutting a
+   * tail off is worse than a second of near-silence.
+   */
+  cueOutDb: number;
+  cueOutPadSeconds: number;
   /**
    * Start next where the level falls this far below the track's typical loudness
    * for good near the end. Relative, so quiet and loud masters behave the same.
@@ -49,7 +56,10 @@ export interface AutoCueOptions {
   startNextDb: number;
 }
 
-export const DEFAULT_AUTO_CUE: AutoCueOptions = { silenceDb: -40, startNextDb: -10 };
+export const DEFAULT_AUTO_CUE: AutoCueOptions = { silenceDb: -40, cueOutDb: -55, cueOutPadSeconds: 1, startNextDb: -10 };
+
+/** Raised when autoCues changes, so stored analyses are made again. */
+export const AUTO_CUE_VERSION = 2;
 
 /** Typical loudness of the sounding part: the 75th percentile of the block RMS. */
 const typicalRms = (rms: Float32Array, from: number, to: number) => {
@@ -69,12 +79,16 @@ export const autoCues = (env: Envelope, options: AutoCueOptions = DEFAULT_AUTO_C
   for (let i = 0; i < n; i++) if (env.peak[i] >= silence) { first = i; break; }
   for (let i = n - 1; i >= 0; i--) if (env.peak[i] >= silence) { last = i; break; }
   if (first < 0) return {};
+  const tail = dbToLinear(options.cueOutDb);
+  let lastHeard = last;
+  for (let i = n - 1; i > last; i--) if (env.peak[i] >= tail) { lastHeard = i; break; }
 
   const loud = typicalRms(env.rms, first, last) * dbToLinear(options.startNextDb);
   const cues: TrackCues = {};
   const t = (block: number) => Math.round(block * env.blockSeconds * 100) / 100;
   if (first > 0) cues.cueIn = t(first);
-  if (last < n - 1) cues.cueOut = Math.min(env.duration, t(last + 1));
+  const cueOut = t(lastHeard + 1) + options.cueOutPadSeconds;
+  if (cueOut < env.duration) cues.cueOut = Math.round(cueOut * 100) / 100;
 
   // Last moment the music is still at full level, smoothed over 300 ms so a single quiet block does not count
   const window = Math.max(1, Math.round(0.3 / env.blockSeconds));

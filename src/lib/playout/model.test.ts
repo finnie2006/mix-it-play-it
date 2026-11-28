@@ -115,8 +115,20 @@ describe('autoCues', () => {
   it('finds first sound, last sound and the start of the quiet ending', () => {
     const cues = autoCues(computeEnvelope([samples], rate));
     expect(cues.cueIn).toBeCloseTo(1, 1);
-    expect(cues.cueOut).toBeCloseTo(9, 1);
+    // Last sound at 9 s plus a second of margin reaches the end of the file: plays to the end
+    expect(cues.cueOut).toBeUndefined();
     expect(Math.abs(cues.startNext! - 7)).toBeLessThan(0.15);
+  });
+  it('keeps a soft tail below -40 dB audible', () => {
+    // 6 s loud, then a -50 dB tail until 8 s, then 12 s silence
+    const tailed = new Float32Array(20 * rate);
+    for (let i = 0; i < tailed.length; i++) {
+      const t = i / rate;
+      tailed[i] = (t < 6 ? 0.5 : t < 8 ? 0.0032 : 0) * Math.sin(i * 0.7);
+    }
+    const cues = autoCues(computeEnvelope([tailed], rate));
+    expect(cues.cueOut).toBeGreaterThanOrEqual(8);
+    expect(cues.cueOut).toBeLessThanOrEqual(9.1);
   });
   it('returns nothing for silence', () => {
     expect(autoCues(computeEnvelope([new Float32Array(1000)], rate))).toEqual({});
