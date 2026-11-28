@@ -64,6 +64,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.59.0",
+    "music-metadata": "^13.0.2",
     "osc": "^2.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

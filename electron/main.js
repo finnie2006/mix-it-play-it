@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, globalShortcut, ipcMain } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, join } from 'path';
+import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
 import { spawn } from 'child_process';
 import { createRequire } from 'module';
 
@@ -16,6 +17,11 @@ const nativeCapture = new nativeAudio.NativeCapture();
 
 const isDev = !app.isPackaged;
 
+// Playout: fader start plays audio without a click in the window
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+registerMediaScheme();
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -27,6 +33,8 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      // Keep timers exact while minimised: playout cue points and fader start depend on them
+      backgroundThrottling: false,
       preload: join(__dirname, 'preload.js')
     },
     show: false,
@@ -184,6 +192,7 @@ ipcMain.handle('cloud-sync-server-status', async () => {
 });
 
 app.whenReady().then(() => {
+  registerPlayout();
   createWindow();
   startBridgeServer();
 
@@ -232,6 +241,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   nativeCapture.stop();
+  stopPlayout();
   // Stop cloud sync server
   if (cloudSyncServer) {
     cloudSyncServer.stop();

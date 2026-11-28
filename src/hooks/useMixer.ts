@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { XAirWebSocket, FaderData, MuteData, OSCBridgeConfig } from '@/services/xairWebSocket';
 import { faderMappingService } from '@/services/faderMappingService';
+import { playoutService } from '@/services/playout/playoutService';
 import { vuMeterService, VUMeterData } from '@/services/vuMeterService';
 import { SettingsService, ChannelNameMap } from '@/services/settingsService';
 
@@ -49,6 +50,8 @@ export const useMixer = (config: MixerConfig) => {
 
       // Process fader update through mapping service
       faderMappingService.processFaderUpdate(data.channel, data.value);
+      // Fader start for the built-in players and cartwall
+      playoutService.processFaderUpdate(data.channel, data.value);
     });
 
     // Subscribe to mute updates
@@ -84,6 +87,7 @@ export const useMixer = (config: MixerConfig) => {
       unsubscribeMute();
       unsubscribeChannelNames();
       xairMixer.disconnect();
+      playoutService.resetFaderReadings();
 
       // Reset connection state so a new mixer instance starts clean
       setIsConnected(false);
@@ -151,6 +155,7 @@ export const useMixer = (config: MixerConfig) => {
       setMuteStates({});
       setFaderStates({});
       setVuLevels({});
+      playoutService.resetFaderReadings();
     }
     // Also disconnect VU meter service
     vuMeterService.disconnect();

@@ -5,6 +5,7 @@ import { VUMeter } from '@/components/VUMeter';
 import { AnalogClock } from '@/components/AnalogClock';
 import { OnAirBar } from '@/components/OnAirBar';
 import { DashboardStatusBar } from '@/components/DashboardStatusBar';
+import { NowPlayingBar } from '@/components/NowPlayingBar';
 import { sceneService, Scene } from '@/services/sceneService';
 import { ChannelStatus, channelLabelClass, channelStatus } from '@/lib/broadcastStatus';
 import { PasswordUnlockModal } from '@/components/PasswordUnlockModal';
@@ -870,6 +871,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           </button>
         ))}
 
+        <NowPlayingBar size="large" />
         {renderMeterGrid(true)}
         {renderStatusBar(true)}
 
@@ -928,6 +930,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       </div>
 
       {renderOnAirBar(false)}
+      <NowPlayingBar />
       {renderMeterGrid(false)}
       {renderStatusBar(false)}
 

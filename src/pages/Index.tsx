@@ -11,10 +11,12 @@ import { shouldAutoOpenWizard } from '@/services/setupWizardService';
 import type { WizardState } from '@/services/setupWizardService';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { AudioLines, Gauge, Radio, Settings, Shield, ShieldOff, SlidersHorizontal, Wand2 } from 'lucide-react';
+import { AudioLines, Disc3, Gauge, Radio, Settings, Shield, ShieldOff, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useMixer } from '@/hooks/useMixer';
 import { FullscreenButton } from '@/components/FullscreenButton';
 import { useFullscreen } from '@/hooks/useFullscreen';
+import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
+import { playoutService } from '@/services/playout/playoutService';
 
 // Loaded on first use: keeps the startup bundle small
 const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').then(m => ({ default: m.ConfigurationPanel })));
@@ -27,6 +29,7 @@ const HEADER_BUTTON_CLASS = 'gap-2 border-rule bg-paper-2 text-ink hover:bg-rais
 
 const MAIN_TABS = [
   { value: 'dashboard', label: 'Mixer Dashboard', icon: SlidersHorizontal },
+  { value: 'playout', label: 'Playout', icon: Disc3 },
   { value: 'meters', label: 'VU Meters & Clock', icon: Gauge },
   { value: 'rta', label: 'RTA Analyzer', icon: AudioLines },
   { value: 'config', label: 'Configuration', icon: Settings },
@@ -80,6 +83,11 @@ const Index = () => {
     reloadMappings
   } = useMixer({ ip: mixerIP, port: 10024, model: mixerModel });
 
+  // In fullscreen the connection card is hidden while all is well; it comes back when the mixer drops
+  const compactHeader = isFullscreen && isConnected && mixerValidated;
+  // Fullscreen playout: the app header and the tab bar make room; fullscreen (and the scene switcher) move into the playout toolbar
+  const playoutFocus = isFullscreen && currentTab === 'playout';
+
   // Auto-connect once on startup when enabled in advanced settings.
   // `connect` changes identity once the mixer instance exists, which re-runs this effect.
   useEffect(() => {
@@ -89,6 +97,9 @@ const Index = () => {
     }, AUTO_CONNECT_DELAY_MS);
     return () => clearTimeout(timer);
   }, [autoConnect, connect]);
+
+  // Players and carts are preloaded at startup so fader start works before the Playout tab is opened
+  useEffect(() => playoutService.warmUp(), []);
 
   // Reload mappings when returning to the dashboard to pick up new settings
   const handleTabChange = (value: string) => {
@@ -127,9 +138,9 @@ const Index = () => {
       {/* Silence Alarm - Global overlay */}
       <SilenceAlarm />
       
-      {/* The broadcasting dashboard needs room for five meter columns; other tabs keep the reading width */}
-      <div className={`container mx-auto p-6 ${currentTab === 'meters' ? 'max-w-[120rem]!' : ''}`}>
-        <div className="mb-8 app-header-window p-px md:p-0">
+      {/* The broadcasting dashboard and the playout use the full width; other tabs keep the reading width */}
+      <div className={`container mx-auto ${playoutFocus ? 'p-4' : 'p-6'} ${currentTab === 'meters' || currentTab === 'playout' ? 'max-w-none!' : ''}`}>
+        <div className={`mb-8 app-header-window p-px md:p-0 ${playoutFocus ? 'hidden' : ''}`}>
           {/* Classic Window Titlebar (Only visible in WinClassic via CSS) */}
           <div className="classic-titlebar hidden">
             <div className="flex items-center gap-1.5 pl-1 classic-title-text">
@@ -153,7 +164,8 @@ const Index = () => {
               </h1>
               <p className="text-muted app-header-subtitle text-sm">Professional X-Air 16/18 control for radio broadcasting</p>
             </div>
-            <div className="flex flex-wrap gap-2 app-header-actions w-full md:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 app-header-actions w-full md:w-auto justify-end">
+              {compactHeader && <SceneQuickSwitcher isConnected />}
               <Button variant="outline" className={HEADER_BUTTON_CLASS} onClick={() => setIsWizardOpen(true)}>
                 <Wand2 size={16} />
                 Setup Wizard
@@ -168,6 +180,9 @@ const Index = () => {
           </div>
         </div>
 
+        {/* Fullscreen and connected: the connection card and scene row make room (the scene switcher moves up) */}
+        {!compactHeader && (
+        <>
         <ConnectionStatus 
           isConnected={isConnected}
           mixerValidated={mixerValidated}
@@ -187,10 +202,12 @@ const Index = () => {
         <div className="mt-4 flex justify-end">
           <SceneQuickSwitcher isConnected={isConnected && mixerValidated} />
         </div>
+        </>
+        )}
 
-        <div className="mt-8">
+        <div className={compactHeader ? '' : 'mt-8'}>
           <Tabs value={currentTab} className="w-full" onValueChange={handleTabChange}>
-            <TabsList className="mb-6 grid h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 md:grid-cols-4">
+            <TabsList className={`mb-6 grid ${playoutFocus ? 'hidden!' : ''} h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 md:grid-cols-5`}>
               {MAIN_TABS.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
                   <Icon size={16} />
@@ -212,6 +229,22 @@ const Index = () => {
               />
             </TabsContent>
             
+            <TabsContent value="playout">
+              <PlayoutPanel
+                isConnected={isConnected && mixerValidated}
+                mixerModel={mixerModel}
+                channelNames={channelNames}
+                extraActions={
+                  playoutFocus ? (
+                    <>
+                      {compactHeader && <SceneQuickSwitcher isConnected />}
+                      <FullscreenButton className={HEADER_BUTTON_CLASS} />
+                    </>
+                  ) : undefined
+                }
+              />
+            </TabsContent>
+
             <TabsContent value="meters">
               <div className="space-y-4">
                 {/* Mode Toggle */}
