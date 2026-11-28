@@ -1,0 +1,2341 @@
+{
+	"chStripSettings": [
+		{
+			"name": "Radio Player",
+			"uuid": "a42f1121-72d1-409e-a2aa-40d0d3b1e103",
+			"settings": {
+				"autoResizeHiddenItems": false,
+				"autoLayout": false,
+				"items": [
+					{
+						"id": "peq",
+						"heightP": 0.12,
+						"height": 78.0,
+						"extra": {},
+						"disableFill": false
+					},
+					{
+						"id": "dynDiag",
+						"heightP": 0.12,
+						"height": 78.0,
+						"extra": {},
+						"disableFill": false
+					},
+					{
+						"id": "chBtn",
+						"heightP": 0.08,
+						"height": 57.0,
+						"extra": {
+							"c": -1,
+							"lc": -1
+						},
+						"disableFill": false
+					},
+					{
+						"id": "pan",
+						"heightP": 0.04,
+						"height": 30.0,
+						"extra": {
+							"knobDoubleClick": -1,
+							"knobLongClick": -1,
+							"knobRatios": -1,
+							"knobClick": -1
+						},
+						"disableFill": false
+					},
+					{
+						"id": "fader",
+						"heightP": 0.64,
+						"height": 160.0,
+						"disableFill": false,
+						"extra": {
+							"faderDoubleTap": -1,
+							"faderTouch": -1,
+							"grp": false,
+							"mPos": 0,
+							"grD": false,
+							"grG": false
+						}
+					}
+				]
+			}
+		}
+	],
+	"modelVersion": 2,
+	"layouts": [
+		{
+			"orientation": 0,
+			"modelVersion": 0,
+			"pItems": [],
+			"tid": -1,
+			"lItems": [
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "meterbar",
+						"lx": 0,
+						"uuid": "5599cf0c-36c2-4c84-8efe-59a9a98dc6df",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.1,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "[label]",
+						"posX": 0.0,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.8,
+						"pwidthP": 0.0
+					},
+					"actionSlots": []
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "06fcb11a-c594-4e7c-b072-78fc3ee3840d",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.1,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "MIXER",
+						"posX": 0.8,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 14
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "98f1d088-579f-4cf4-8767-23fd9c46c4ff",
+										"key": "openLayout",
+										"col": -1,
+										"lo": null,
+										"id": "0edc53a5-c453-4c19-bb3a-cf6314d1a4be",
+										"windowId": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "7211db24-cd51-4e76-9a69-0ee036bce7b2",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.1,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "LOCK",
+						"posX": 0.9,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 14
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "f107c243-b992-41b9-b091-1c2655e567c4",
+										"key": "openLayout",
+										"col": -1,
+										"lo": null,
+										"id": "acc245f7-2443-4b19-b9cb-dcb888c63d28",
+										"windowId": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "lbl",
+						"lx": 0,
+						"uuid": "c95c7773-8caa-4a0e-aa52-fd4655927f19",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.05,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "MICROFOONS",
+						"posX": 0.0,
+						"posY": 0.1,
+						"v": 2,
+						"width": 0.29090909090909095,
+						"pwidthP": 0.0,
+						"tpos": 0,
+						"colorMode": 0,
+						"textFormat": 0,
+						"tSizeDp": 14,
+						"style": 0
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "main"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "lbl",
+						"lx": 0,
+						"uuid": "007f532b-597e-41fa-9f77-f80e2d64011f",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.05,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "BRONNEN",
+						"posX": 0.29090909090909095,
+						"posY": 0.1,
+						"v": 2,
+						"width": 0.5090909090909091,
+						"pwidthP": 0.0,
+						"tpos": 0,
+						"colorMode": 0,
+						"textFormat": 0,
+						"tSizeDp": 14,
+						"style": 0
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "main"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "70e80589-85b4-436b-a4cc-fa656d0bfff8",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.0,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "9d9043f8-dc79-4c6a-b1c9-a6e5920b9122",
+										"key": "chSelect",
+										"offset": 8,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "329d2984-2eb1-44d3-b6e7-ecd77308356f",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.07272727272727274,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "dfc2a2cd-e652-4e10-a15c-ed513d7f4e6e",
+										"key": "chSelect",
+										"offset": 9,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "bd1b707c-c163-41fa-adef-e15356d5dbda",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.14545454545454548,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "3743839c-c1c5-41fe-bb4a-3a8a4a3559e7",
+										"key": "chSelect",
+										"offset": 10,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "59b756dd-5768-4112-a08a-bb4af48d0f93",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.2181818181818182,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "1b824200-94ac-42cb-a5e9-7ccabf80b3b7",
+										"key": "chSelect",
+										"offset": 11,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "c5f595bb-aca5-4d3c-ba45-1f2d2f8edc4f",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.73,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.29090909090909095,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": "a42f1121-72d1-409e-a2aa-40d0d3b1e103"
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "92150755-e08b-4b51-a8ab-792f9537d637",
+										"key": "chSelect",
+										"offset": 0,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "e2e6cd36-98d8-4285-a928-b768955ce424",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.12,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "START\nSTOP",
+						"posX": 0.29090909090909095,
+						"posY": 0.88,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "01debe0f-58cc-40c3-bc87-2caa467305c6",
+										"key": "fixedCH",
+										"path": "mix.on",
+										"offset": 0,
+										"SoF": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "cf3574ed-3e32-47bb-b375-40eb613c4f97",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.73,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.3636363636363637,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": "a42f1121-72d1-409e-a2aa-40d0d3b1e103"
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "a610ebde-95da-437d-878e-fabeea6dddeb",
+										"key": "chSelect",
+										"offset": 2,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "5785a1f6-de50-42ce-b687-85f6e4d0dcd8",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.12,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "START\nSTOP",
+						"posX": 0.3636363636363637,
+						"posY": 0.88,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "88a51c54-5512-43d3-90e2-1d4be8df42e5",
+										"key": "fixedCH",
+										"path": "mix.on",
+										"offset": 2,
+										"SoF": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "2d16abb3-de26-4b74-a6ec-c57cda2e5335",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.73,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.4363636363636364,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": "a42f1121-72d1-409e-a2aa-40d0d3b1e103"
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "724caf2b-6807-469e-b1ab-90288ec14be8",
+										"key": "chSelect",
+										"offset": 4,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "40b6df83-34f5-4bb8-93f8-49c134607a49",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.12,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "START\nSTOP",
+						"posX": 0.4363636363636364,
+						"posY": 0.88,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "99ed5831-ec71-49d4-8a49-8bb3991a4768",
+										"key": "fixedCH",
+										"path": "mix.on",
+										"offset": 4,
+										"SoF": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "eacce05b-cd08-42de-925a-2cf66939ee43",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.73,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.5090909090909091,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": "a42f1121-72d1-409e-a2aa-40d0d3b1e103"
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "4625c496-1767-472e-b852-6a01c9b5ad02",
+										"key": "chSelect",
+										"offset": 6,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "b31ca9fb-6ed6-49b7-a5ef-2493a504b409",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.12,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "START\nSTOP",
+						"posX": 0.5090909090909091,
+						"posY": 0.88,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "03682184-5bd0-4819-8fbe-296d93b0d6b5",
+										"key": "fixedCH",
+										"path": "mix.on",
+										"offset": 6,
+										"SoF": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "29aa11f5-a57c-4ed7-9339-2f7353f00b63",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.5818181818181819,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "54563f42-0e7f-4e78-a3c0-a71c79d9d6c8",
+										"key": "chSelect",
+										"offset": 12,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "18d8f241-16a0-4566-ae60-887b464ef2b3",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.6545454545454547,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "8a82c06c-8739-4c50-8ab2-cd20e2d38289",
+										"key": "chSelect",
+										"offset": 14,
+										"sof": false,
+										"type": 0
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "1bf146b6-fa76-417c-96ef-c3e54b45f11b",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.85,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.7272727272727274,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.07272727272727274,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "3311add8-3ce9-45f9-b23c-e0f5b5c42b6e",
+										"key": "chSelect",
+										"offset": 0,
+										"sof": false,
+										"type": 1
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "lbl",
+						"lx": 0,
+						"uuid": "c3eff4da-4f9c-465d-96f5-1704d3a7036b",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.05,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "SPEAKER MUTE",
+						"posX": 0.8,
+						"posY": 0.1,
+						"v": 2,
+						"width": 0.2,
+						"pwidthP": 0.0,
+						"tpos": 0,
+						"colorMode": 0,
+						"textFormat": 0,
+						"tSizeDp": 14,
+						"style": 0
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "main"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "cb87716a-29a3-428e-9822-5440cae85307",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.13,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "red",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "SPEAKERS\nMG 1",
+						"posX": 0.8,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "9280d69c-e819-4cab-a809-ca6767b056ee",
+										"key": "mutegroup",
+										"col": -1,
+										"lo": null,
+										"mgrp": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "480198fe-4a39-4187-9822-d7d61c40c77e",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.13,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "red",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "MG 2",
+						"posX": 0.9,
+						"posY": 0.15000000000000002,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "c0562bee-1e19-49e7-aec5-aeaa11fc9fef",
+										"key": "mutegroup",
+										"col": -1,
+										"lo": null,
+										"mgrp": 1
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "89bf4354-b816-4a24-9f36-2b94bed3efc6",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.13,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "red",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "MG 3",
+						"posX": 0.8,
+						"posY": 0.28,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "59b588f1-664b-4987-93ed-90ccecb4affc",
+										"key": "mutegroup",
+										"col": -1,
+										"lo": null,
+										"mgrp": 2
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "368d3ee8-378e-404b-b496-e0d947e3cb23",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.13,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "red",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "MG 4",
+						"posX": 0.9,
+						"posY": 0.28,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 16
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "1102d7c9-43a3-4ab7-a9d8-f72bdec63851",
+										"key": "mutegroup",
+										"col": -1,
+										"lo": null,
+										"mgrp": 3
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "lbl",
+						"lx": 0,
+						"uuid": "03e5157d-cb1d-49bc-8893-7a55f83004ed",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.05,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "MAIN LR",
+						"posX": 0.8,
+						"posY": 0.41000000000000003,
+						"v": 2,
+						"width": 0.2,
+						"pwidthP": 0.0,
+						"tpos": 0,
+						"colorMode": 0,
+						"textFormat": 0,
+						"tSizeDp": 14,
+						"style": 0
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "main"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "b48e528b-5fd3-4746-8d90-555671d605ef",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.5399999999999999,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.85,
+						"posY": 0.46,
+						"v": 2,
+						"width": 0.1,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "5673d3e2-e1fa-4830-ad17-acaba5596001",
+										"key": "chSelect",
+										"offset": 0,
+										"sof": false,
+										"type": 6
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				}
+			],
+			"gridSize": 4,
+			"readonly": false,
+			"name": "Radio Studio",
+			"id": "ffb022ca-8472-4e7f-bb8f-530dd18878b7",
+			"behavior": 0,
+			"showMixerMenu": false,
+			"snap": true
+		},
+		{
+			"orientation": 0,
+			"modelVersion": 0,
+			"pItems": [],
+			"tid": -1,
+			"lItems": [
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "8831f5e3-7dd6-4503-bea2-6b0e8eef363a",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.1,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "TERUG",
+						"posX": 0.0,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.075,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 14
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "317c8454-ee45-4b93-bd4e-f21fbc803bfb",
+										"key": "openLayout",
+										"col": -1,
+										"lo": null,
+										"id": "ffb022ca-8472-4e7f-bb8f-530dd18878b7",
+										"windowId": 0
+									}
+								]
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "meterbar",
+						"lx": 0,
+						"uuid": "7f3ee69f-038d-42c1-9ea6-f96d8dbc12f3",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.1,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "[label]",
+						"posX": 0.075,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.775,
+						"pwidthP": 0.0
+					},
+					"actionSlots": []
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "mixer",
+						"lx": 0,
+						"uuid": "853ee354-b3a3-4bf0-82f9-840b7b9808cf",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.9,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.0,
+						"posY": 0.1,
+						"v": 2,
+						"width": 0.85,
+						"pwidthP": 0.0,
+						"chStripSetting": null,
+						"chOffset": 0,
+						"layerOffset": 0,
+						"visibleChannels": -1
+					},
+					"actionSlots": []
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "layerBar",
+						"lx": 0,
+						"uuid": "2e75bf09-009e-4764-a3f1-0dbcaa844c4d",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.45,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.85,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.075,
+						"pwidthP": 0.0
+					},
+					"actionSlots": []
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "sofBar",
+						"lx": 0,
+						"uuid": "fa675971-5bb1-4824-8028-3c6597fc7eff",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.55,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.85,
+						"posY": 0.45,
+						"v": 2,
+						"width": 0.075,
+						"pwidthP": 0.0
+					},
+					"actionSlots": []
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "2c86861e-d526-4492-8cb2-9572cd400374",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.45,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.925,
+						"posY": 0.0,
+						"v": 2,
+						"width": 0.075,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "4bf95c08-425a-40af-a1eb-871201bf65b7",
+										"key": "chSelect",
+										"offset": 0,
+										"sof": false,
+										"type": 6
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "chStrip",
+						"lx": 0,
+						"uuid": "0734c037-1fde-4df1-b58f-4ebac0a08c81",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.55,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "",
+						"posX": 0.925,
+						"posY": 0.45,
+						"v": 2,
+						"width": 0.075,
+						"pwidthP": 0.0,
+						"chStripSetting": null
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "7779107b-979f-4849-a190-1419095aea6c",
+										"key": "dynChSelect",
+										"offset": 0,
+										"offset2": 0,
+										"SoF": false,
+										"chSrc": 1
+									}
+								]
+							},
+							"key": "main"
+						}
+					]
+				}
+			],
+			"gridSize": 4,
+			"readonly": false,
+			"name": "Volledige mixer",
+			"id": "0edc53a5-c453-4c19-bb3a-cf6314d1a4be",
+			"behavior": 0,
+			"showMixerMenu": false,
+			"snap": true
+		},
+		{
+			"orientation": 0,
+			"modelVersion": 0,
+			"pItems": [],
+			"tid": -1,
+			"lItems": [
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "lbl",
+						"lx": 0,
+						"uuid": "2e905563-1a04-4d34-a690-a7165dad228f",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.3,
+						"lyP": 0.0,
+						"margin": 0,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "STUDIO VERGRENDELD",
+						"posX": 0.15,
+						"posY": 0.2,
+						"v": 2,
+						"width": 0.7,
+						"pwidthP": 0.0,
+						"tpos": 0,
+						"colorMode": 0,
+						"textFormat": 0,
+						"tSizeDp": 60,
+						"style": 0
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "main"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				},
+				{
+					"ui": {
+						"pheightP": 0.0,
+						"lxP": 0.0,
+						"lheightP": 0.0,
+						"vsc": 0,
+						"px": 0,
+						"pxP": 0.0,
+						"py": 0,
+						"pwidth": 0,
+						"lheight": 0,
+						"type": "btn",
+						"lx": 0,
+						"uuid": "e5991197-64d7-4c56-889c-cd3a1bf91fd5",
+						"ly": 0,
+						"minValue": 0.0,
+						"lwidth": 0,
+						"locked": false,
+						"lwidthP": 0.0,
+						"height": 0.15,
+						"lyP": 0.0,
+						"margin": 1,
+						"pheight": 0,
+						"sClass": "",
+						"pyP": 0.0,
+						"maxValue": 1.0,
+						"label": "Lang indrukken\nom te ontgrendelen",
+						"posX": 0.35,
+						"posY": 0.6,
+						"v": 2,
+						"width": 0.3,
+						"pwidthP": 0.0,
+						"img": false,
+						"showLabel": true,
+						"behave": 0,
+						"tpos": 0,
+						"onImg": null,
+						"textFormat": 0,
+						"OffImg": null,
+						"tSizeDp": 18
+					},
+					"actionSlots": [
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "click"
+						},
+						{
+							"actions": {
+								"actions": [
+									{
+										"enable": true,
+										"boolMode": 0,
+										"invertOutput": false,
+										"uuid": "6d823540-9634-4345-b066-85691363280f",
+										"key": "openLayout",
+										"col": -1,
+										"lo": null,
+										"id": "ffb022ca-8472-4e7f-bb8f-530dd18878b7",
+										"windowId": 0
+									}
+								]
+							},
+							"key": "longClick"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "touch"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "momentary"
+						},
+						{
+							"actions": {
+								"actions": []
+							},
+							"key": "color"
+						}
+					]
+				}
+			],
+			"gridSize": 4,
+			"readonly": false,
+			"name": "Vergrendeld",
+			"id": "acc245f7-2443-4b19-b9cb-dcb888c63d28",
+			"behavior": 0,
+			"showMixerMenu": false,
+			"snap": true
+		}
+	]
+}

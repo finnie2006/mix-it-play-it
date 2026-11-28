@@ -1,0 +1,435 @@
+{
+	"intDcas": [],
+	"modelVersion": 3,
+	"layers": [
+		{
+			"layerType": 0,
+			"visible": true,
+			"color": 0,
+			"name": "Radio",
+			"colorMode": 0,
+			"items": [
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 8,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 9,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 10,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 11,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 2,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 4,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 6,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 12,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 14,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 1
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 6
+					},
+					"type": 0
+				}
+			]
+		},
+		{
+			"layerType": 0,
+			"visible": true,
+			"color": 0,
+			"name": "Ch 1-16",
+			"colorMode": 0,
+			"items": [
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 1,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 2,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 3,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 4,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 5,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 6,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 7,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 8,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 9,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 10,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 11,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 12,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 13,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 14,
+						"type": 0
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 15,
+						"type": 0
+					},
+					"type": 0
+				}
+			]
+		},
+		{
+			"layerType": 0,
+			"visible": true,
+			"color": 0,
+			"name": "Aux/FxRet",
+			"colorMode": 0,
+			"items": [
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 1
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 3
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 1,
+						"type": 3
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 2,
+						"type": 3
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 3,
+						"type": 3
+					},
+					"type": 0
+				}
+			]
+		},
+		{
+			"layerType": 0,
+			"visible": true,
+			"color": 0,
+			"name": "Bus/FxSnd",
+			"colorMode": 0,
+			"items": [
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 4
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 1,
+						"type": 4
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 2,
+						"type": 4
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 3,
+						"type": 4
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 4,
+						"type": 4
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 5,
+						"type": 4
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 2
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 1,
+						"type": 2
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 2,
+						"type": 2
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 3,
+						"type": 2
+					},
+					"type": 0
+				}
+			]
+		},
+		{
+			"layerType": 0,
+			"visible": true,
+			"color": 0,
+			"name": "Main/DCA",
+			"colorMode": 0,
+			"items": [
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 6
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 0,
+						"type": 8
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 1,
+						"type": 8
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 2,
+						"type": 8
+					},
+					"type": 0
+				},
+				{
+					"mixID": -99,
+					"channel": {
+						"offset": 3,
+						"type": 8
+					},
+					"type": 0
+				}
+			]
+		}
+	]
+}
