@@ -5,7 +5,8 @@
 <h1 align="center">X-Air Radio Control</h1>
 
 <p align="center">
-  Control and monitoring software for Behringer X-Air mixers, built for radio studios.
+  Turn a Behringer X-Air mixer into a complete radio studio: broadcast console logic and a full
+  playout in one app.
 </p>
 
 <p align="center">
@@ -20,24 +21,45 @@
 
 ## Overview
 
-X-Air Radio Control is a desktop app (Electron) for Behringer X-Air 16/18 digital mixers. It turns
-the mixer into the heart of a radio studio: faders start and stop the players, open microphones
-mute the studio speakers, a silence alarm watches the output, and a Stream Deck can drive it all
-through Bitfocus Companion.
+A Behringer X18/XR18 is a great-sounding, affordable mixer, but on its own it is a live-sound
+desk. A radio studio needs more: faders that start the music, microphones that mute the speakers
+and light the on-air sign, and a playout that keeps the station running, also when nobody touches
+it.
 
-It has its own **playout** (players, playlist with automation, cartwall, voice tracks), and it can
-also drive mAirList, RadioDJ or anything with an HTTP API.
+X-Air Radio Control is a desktop app (Windows, Linux, macOS) that adds both halves. With the mixer
+and one PC you get what usually takes a dedicated broadcast console **and** a separate playout
+system:
+
+- **A broadcast console.** The X-Air's faders start and stop the players, open microphones mute
+  the studio speakers and switch the on-air state, and a silence alarm watches the output.
+- **A full playout.** Players and a cartwall on the mixer's own USB channels, a playlist with
+  automation, fixed times and fill blocks, voice tracks, internet streams, hourly news,
+  dead-air protection and an as-run log for royalty reports.
+
+| On its own, an X-Air mixer… | With X-Air Radio Control… |
+|---|---|
+| Faders only change levels | Faders start and stop the players and the cartwall |
+| Opening a mic does nothing else | Open mics mute the studio speakers, show ON AIR with a mic timer, and can switch an on-air light |
+| Needs separate playout software | Built-in playout: automation, fixed times, fill blocks, voice tracks, streams, news and cartwall |
+| Does not know what goes on air | A silence alarm watches the output, and dead-air protection starts the next item |
+| Generic mixer software | A broadcasting dashboard with studio clock, meters and now playing, also on a second screen |
+
+Built for local and community radio, school and web radio: everything a presenter needs is on the
+mixer, a Stream Deck (via Bitfocus Companion) or one screen. Prefer your own playout? The app also
+drives mAirList, RadioDJ or anything with an HTTP API.
 
 ## Features
 
-### Mixer
-- Real-time control of X-Air 16/18 over OSC
-- VU meters with peak hold, plus a configurable bus meter (e.g. CRM) and Main LR
-- Dynamics meters: live gate and compressor gain reduction
-- Scenes: load, save and quick-switch mixer snapshots
-- Processing: view and edit channel EQ, dynamics and other processing
-- Channel names and colours, plus copying and swapping whole channels
-- Monitor control for studio speakers and headphones
+### Broadcast console
+- Fader start: the players and the cartwall start and stop with their mixer fader (see
+  [Playout](#playout)); for other software a fader moving up or down (or a mute) sends a command
+  to mAirList, RadioDJ or any HTTP endpoint
+- Speaker mute: studio speakers mute while a microphone is open (bus, mute group, or indicator only)
+- On air: a red ON AIR bar with the open microphones and a running mic timer; Companion and
+  webhooks can follow it to switch an on-air light
+- Silence alarm on Main LR, a bus or chosen channels
+- Broadcast clock for on-air timing
+- Setup wizard that configures software, microphones and players in a few steps
 
 ### Playout
 - Two or three players plus a cartwall, each on its own audio output. On Linux that can
@@ -80,13 +102,14 @@ also drive mAirList, RadioDJ or anything with an HTTP API.
 - One app per computer: starting it again brings the running app to the front, and a bridge
   port taken by another program is reported instead of failing silently
 
-### Radio
-- Fader start for other software: a fader moving up or down (or a mute) sends a command to
-  mAirList, RadioDJ or any HTTP endpoint
-- Speaker mute: studio speakers mute while a microphone is open (bus, mute group, or indicator only)
-- Silence alarm on Main LR, a bus or chosen channels
-- Broadcast clock for on-air timing
-- Setup wizard that configures software, microphones and players in a few steps
+### Mixer
+- Real-time control of X-Air 16/18 over OSC
+- VU meters with peak hold, plus a configurable bus meter (e.g. CRM) and Main LR
+- Dynamics meters: live gate and compressor gain reduction
+- Scenes: load, save and quick-switch mixer snapshots
+- Processing: view and edit channel EQ, dynamics and other processing
+- Channel names and colours, plus copying and swapping whole channels
+- Monitor control for studio speakers and headphones
 
 ### Room analysis
 - RTA analyzer with pink noise, measurement-mic calibration and target curves
