@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useT } from '@/i18n/useT';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -32,6 +33,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
   busy = false,
 }) => {
+  const t = useT();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   return (
@@ -60,14 +62,14 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             variant="outline"
             className="border-rule text-ink-2 hover:bg-raise"
           >
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={onConfirm}
             disabled={busy}
             className="bg-warn hover:bg-warn/85 text-on-fill"
           >
-            {busy ? 'Working...' : confirmLabel}
+            {busy ? t('common.working') : confirmLabel}
           </Button>
         </div>
       </DialogContent>

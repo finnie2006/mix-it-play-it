@@ -1,12 +1,16 @@
-import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain } from 'electron';
+import { app, BrowserWindow, Menu, dialog, globalShortcut, ipcMain, powerSaveBlocker, shell } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, join } from 'path';
 import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
 import { registerBroadcast } from './broadcastMain.js';
 import { registerUpdater } from './updater.js';
+import { registerDashboardWindow } from './dashboardWindow.js';
+import { mainText, setMainLanguage } from './mainText.js';
 import { appendFileSync, mkdirSync } from 'fs';
 import { spawn } from 'child_process';
 import { createRequire } from 'module';
+import { promises as fsp } from 'fs';
+import { chooseBridgePort, DEFAULT_BRIDGE_PORT, FALLBACK_PORTS } from './bridgePort.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -21,6 +25,20 @@ const nativeCapture = new nativeAudio.NativeCapture();
 const voiceCapture = new nativeAudio.NativeCapture();
 
 const isDev = !app.isPackaged;
+
+// One app per computer: a second one would start a second playout and fight over the
+// bridge port. Starting the app again brings the running one to the front instead.
+const isFirstInstance = app.requestSingleInstanceLock();
+if (!isFirstInstance) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  });
+}
 
 // Linux on Wayland: without this GNOME (Zorin, Ubuntu) shows the window without a title bar
 // and window buttons, because Wayland leaves drawing them to the app. Forcing XWayland
@@ -143,6 +161,21 @@ let closeDialogOpen = false;
 ipcMain.on('playout-on-air', (_event, value) => {
   onAir = value === true;
 });
+
+// While something is on air or automation runs, the computer must not go to sleep:
+// that would stop the audio, or miss a fixed time. The screen may still turn off.
+let keepAwakeBlocker = null;
+ipcMain.on('playout-keep-awake', (_event, value) => {
+  if (value === true && keepAwakeBlocker === null) {
+    keepAwakeBlocker = powerSaveBlocker.start('prevent-app-suspension');
+  } else if (value !== true && keepAwakeBlocker !== null) {
+    powerSaveBlocker.stop(keepAwakeBlocker);
+    keepAwakeBlocker = null;
+  }
+});
+
+// The language the page shows, for the few dialogs the main process opens itself
+ipcMain.on('ui-language', (_event, language) => setMainLanguage(language));
 // Windows is shutting down or logging off: no question, or it would hold up the shutdown
 app.on('session-end', () => {
   closeConfirmed = true;
@@ -156,10 +189,10 @@ function confirmCloseOnAir(window, event) {
   closeDialogOpen = true;
   dialog.showMessageBox(window, {
     type: 'warning',
-    title: 'Something is on air',
-    message: 'Something is on air',
-    detail: 'Closing X-Air Radio Control stops the players and carts that are playing now.',
-    buttons: ['Keep running', 'Close anyway'],
+    title: mainText('onAirTitle'),
+    message: mainText('onAirTitle'),
+    detail: mainText('onAirDetail'),
+    buttons: [mainText('keepRunning'), mainText('closeAnyway')],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
@@ -196,8 +229,12 @@ function createWindow() {
       // Keep timers exact while minimised: playout cue points and fader start depend on them
       backgroundThrottling: false,
       preload: join(__dirname, 'preload.js'),
-      // Tells the page to draw its own title bar
-      additionalArguments: customFrame ? ['--mipi-custom-frame'] : []
+      // Tells the page to draw its own title bar, and where the bridge is
+      additionalArguments: [
+        ...(customFrame ? ['--mipi-custom-frame'] : []),
+        `--mipi-bridge-port=${bridgePort}`,
+        ...(bridgePortMoved ? ['--mipi-bridge-port-moved'] : []),
+      ]
     },
     frame: !customFrame,
     show: false,
@@ -214,6 +251,7 @@ function createWindow() {
   }
 
   watchWindow(mainWindow);
+  registerDashboardWindow(mainWindow, { isDev, appDir: __dirname, bridgePort });
 
   const window = mainWindow;
   window.on('close', event => confirmCloseOnAir(window, event));
@@ -244,6 +282,104 @@ function createWindow() {
   mainWindow.on('leave-full-screen', () => {
     console.log('Left fullscreen mode');
   });
+}
+
+// ---------------------------------------------------------------- navigation
+
+/** The app's own pages: the dev server, or the built files. */
+function isAppUrl(url) {
+  if (isDev) return url.startsWith('http://localhost:5173/');
+  return url.startsWith(`${pathToFileURL(join(__dirname, '../dist')).href}/`);
+}
+
+/**
+ * No window ever leaves the app's own pages: a link or a page that redirects would replace
+ * the playout mid-broadcast. Web links open in the browser instead; new windows are refused.
+ */
+app.on('web-contents-created', (_event, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (event, url) => {
+    if (isAppUrl(url)) return;
+    event.preventDefault();
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+  });
+  contents.on('will-attach-webview', event => event.preventDefault());
+});
+
+// ---------------------------------------------------------------- bridge
+
+/** Port chosen at start (see chooseBridgePort); the page and the dashboard window get it too. */
+let bridgePort = DEFAULT_BRIDGE_PORT;
+/** The bridge is not on 8080 because another program holds that port. */
+let bridgePortMoved = false;
+
+const bridgePortFile = () => join(app.getPath('userData'), 'bridge-port.json');
+
+async function loadRememberedPort() {
+  try {
+    const { port } = JSON.parse(await fsp.readFile(bridgePortFile(), 'utf8'));
+    return Number.isInteger(port) ? port : null;
+  } catch {
+    return null;
+  }
+}
+
+async function rememberPort(port) {
+  try {
+    await fsp.mkdir(app.getPath('userData'), { recursive: true });
+    await fsp.writeFile(bridgePortFile(), JSON.stringify({ port }));
+  } catch (error) {
+    console.error('Could not remember the bridge port:', error);
+  }
+}
+
+/**
+ * Picks the bridge port before the window opens. When another program holds 8080 the bridge
+ * moves to a free port nearby (remembered for next time); only when none is free, or a port
+ * set with BRIDGE_PORT is taken, the user is asked: try again, carry on without the mixer, or quit.
+ * Resolves with whether the bridge must be started (false: one runs already, or none can).
+ */
+async function settleBridgePort() {
+  const fixed = parseInt(process.env.BRIDGE_PORT, 10) || null;
+  const remembered = fixed ? null : await loadRememberedPort();
+  for (;;) {
+    const choice = await chooseBridgePort({ fixed, remembered });
+    if (choice.port !== null) {
+      bridgePort = choice.port;
+      // Only worth a notice when it changed now; a port remembered from before is known already
+      bridgePortMoved = choice.moved && choice.port !== remembered;
+      // Set before the bridge module loads: it reads its port from here
+      process.env.BRIDGE_PORT = String(choice.port);
+      if (choice.start && !fixed && choice.port !== remembered) await rememberPort(choice.port);
+      if (choice.moved) logCrash(`Bridge port ${DEFAULT_BRIDGE_PORT} is in use by another program; the bridge uses ${choice.port}`);
+      if (!choice.start) console.log(`🔌 An X-Air bridge already runs on port ${choice.port}; the app uses that one`);
+      return choice.start;
+    }
+    const port = fixed ?? DEFAULT_BRIDGE_PORT;
+    logCrash(`No free port for the bridge (${fixed ? `BRIDGE_PORT=${fixed}` : `${DEFAULT_BRIDGE_PORT} and ${FALLBACK_PORTS[0]}-${FALLBACK_PORTS.at(-1)}`} in use)`);
+    const { response } = await dialog.showMessageBox({
+      type: 'error',
+      title: mainText('portBusyTitle'),
+      message: mainText('portBusyTitle'),
+      detail: mainText(fixed ? 'portBusyDetail' : 'noFreePortDetail', { port, from: FALLBACK_PORTS[0], to: FALLBACK_PORTS.at(-1) }),
+      buttons: [mainText('tryAgain'), mainText('continueWithoutMixer'), mainText('quit')],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response === 1) {
+      bridgePort = port;
+      return false;
+    }
+    if (response === 2) {
+      closeConfirmed = true;
+      app.quit();
+      return false;
+    }
+  }
 }
 
 function startBridgeServer() {
@@ -403,12 +539,16 @@ ipcMain.handle('cloud-sync-start-server', async (event, port = 8081, apiKey = ''
     const CloudSyncServer = require(join(__dirname, 'cloudSyncServer.cjs'));
     cloudSyncServer = new CloudSyncServer(port, apiKey);
     cloudSyncServer.setCommandHandler(forwardPlayoutCommand);
-    cloudSyncServer.start();
+    await cloudSyncServer.start();
 
     return { success: true, message: `Studio Sync server started on port ${port}` };
   } catch (error) {
     console.error('Failed to start Studio Sync server:', error);
-    return { success: false, message: error.message };
+    cloudSyncServer = null;
+    const message = error.code === 'EADDRINUSE'
+      ? `Port ${port} is already in use by another program. Choose another port for Studio Sync.`
+      : error.message;
+    return { success: false, message };
   }
 });
 
@@ -443,13 +583,18 @@ ipcMain.on('cloud-sync-playout', (_event, state, serverName) => {
   cloudSyncServer?.setPlayoutState(state, serverName);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // A second start only wakes the first one (see second-instance above)
+  if (!isFirstInstance) return;
   registerPlayout();
   registerBroadcast();
   registerUpdater();
   Menu.setApplicationMenu(buildAppMenu());
+  // The port first: the window is told where the bridge is
+  const startBridge = await settleBridgePort();
+  if (!isFirstInstance || closeConfirmed) return;
   createWindow();
-  startBridgeServer();
+  if (startBridge) startBridgeServer();
 
   // Handle keyboard shortcuts only when window has focus
   // Using 'before-input-event' ensures keys only trigger when the app window is focused
@@ -494,13 +639,14 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   // Unregister all shortcuts
   globalShortcut.unregisterAll();
-  
+
   if (process.platform !== 'darwin') {
     app.quit();
   }
 });
 
 app.on('before-quit', () => {
+  if (keepAwakeBlocker !== null) powerSaveBlocker.stop(keepAwakeBlocker);
   nativeCapture.stop();
   voiceCapture.stop();
   stopPlayout();

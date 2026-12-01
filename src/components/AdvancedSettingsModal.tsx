@@ -15,6 +15,8 @@ import { silenceDetectionService, SilenceDetectionConfig } from '@/services/sile
 import { colorSchemeService } from '@/services/colorSchemeService';
 import { bridgeAccessService, validateBridgeAccess } from '@/services/bridgeAccessService';
 import { BridgeNetworkAccess } from '@/components/BridgeNetworkAccess';
+import { useT } from '@/i18n/useT';
+import { LanguageSetting } from '@/components/LanguageSetting';
 
 interface AdvancedSettingsModalProps {
   onPasswordProtectionChange?: (enabled: boolean, password: string) => void;
@@ -42,6 +44,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   onAutoConnectChange,
   onTimeSettingsChange
 }) => {
+  const t = useT();
   // Lazy initializers read persisted settings once on mount.
   const [stored] = useState(loadStoredAdvancedSettings);
   const [initialSilenceConfig] = useState(() => silenceDetectionService.getConfig());
@@ -241,7 +244,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
         onClick={handleOpenModal}
       >
         <Settings size={16} />
-        Advanced
+        {t('advanced.button')}
       </Button>
 
       {/* Password unlock modal - separate from settings modal */}
@@ -260,11 +263,13 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-ink">
               <Settings size={20} />
-              Advanced Settings
+              {t('advanced.title')}
             </DialogTitle>
           </DialogHeader>
           
           <div className="space-y-6 py-4 overflow-y-auto pr-2 -mr-2">
+            <LanguageSetting />
+
             {/* Color Scheme Section */}
             <div className="space-y-4">
               <div className="flex items-center justify-between">

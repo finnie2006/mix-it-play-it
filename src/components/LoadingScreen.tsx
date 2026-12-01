@@ -1,12 +1,14 @@
 import React from 'react';
 import { Radio } from 'lucide-react';
 import packageJson from '../../package.json';
+import { useT } from '@/i18n/useT';
 
 interface LoadingScreenProps {
   isVisible: boolean;
 }
 
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
+  const t = useT();
   if (!isVisible) return null;
 
   return (
@@ -21,7 +23,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
             X-Air Radio Control
           </h1>
           <p className="text-muted">
-            X-Air Radio broadcasting engine
+            {t('loading.subtitle')}
           </p>
         </div>
 
@@ -30,7 +32,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
           <div className="w-64 h-1 bg-raise rounded-full overflow-hidden">
             <div className="h-full w-full bg-ink-2 origin-left animate-loading-bar"></div>
           </div>
-          <p className="text-muted text-sm">Initializing...</p>
+          <p className="text-muted text-sm">{t('loading.initializing')}</p>
         </div>
 
         {/* Audio visualization bars */}

@@ -1,6 +1,7 @@
 
 import { XAirMessage } from './xairWebSocket';
 import { BridgeClient, bridgeClient } from './bridgeClient';
+import { localBridgePort } from '@/lib/bridgePort';
 
 export interface BridgeConfig {
   mixerIP: string;
@@ -22,7 +23,7 @@ export class IntegratedOSCBridge {
     private mixerIP: string,
     private mixerPort: number,
     bridgeHost: string = 'localhost',
-    bridgePort: number = 8080,
+    bridgePort: number = localBridgePort(),
     private readonly bridge: BridgeClient = bridgeClient
   ) {
     this.bridge.configure({ host: bridgeHost, port: bridgePort });

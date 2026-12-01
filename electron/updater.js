@@ -14,6 +14,8 @@ const unsupportedReason = () => {
   if (!app.isPackaged) return 'Updates work in the installed app, not in development.';
   if (process.env.PORTABLE_EXECUTABLE_DIR) return 'The portable version cannot update itself. Download the new version from GitHub.';
   if (process.platform === 'linux' && !process.env.APPIMAGE) return 'Only the AppImage can update itself.';
+  // macOS only installs updates of a signed app; the builds are not signed (yet)
+  if (process.platform === 'darwin') return 'On macOS, download the new version from GitHub.';
   return null;
 };
 

@@ -1,4 +1,5 @@
 import { IntegratedOSCBridge } from './integratedBridge';
+import { localBridgePort } from '@/lib/bridgePort';
 
 export interface XAirMessage {
   type: 'osc' | 'status' | 'subscribe' | 'mixer_status';
@@ -43,7 +44,7 @@ export class XAirWebSocket {
   private maxChannels: number;
   private integratedBridge: IntegratedOSCBridge | null = null;
   private isConnectedState = false;
-  private bridgeConfig: { host: string; port: number } = { host: 'localhost', port: 8080 };
+  private bridgeConfig: { host: string; port: number } = { host: 'localhost', port: localBridgePort() };
   private lastFaderLog: Record<number, number> = {};
 
   constructor(
@@ -128,7 +129,7 @@ export class XAirWebSocket {
 
         } catch (error) {
           console.error('❌ Failed to connect to OSC bridge:', error);
-          console.error('Make sure the bridge server is running on ws://localhost:8080');
+          console.error(`Make sure the bridge server is running on ws://localhost:${localBridgePort()}`);
           this.isConnecting = false;
           this.isConnectedState = false;
           this.notifyStatusSubscribers(false);

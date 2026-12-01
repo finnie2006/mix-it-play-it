@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Mic, MicOff, VolumeX, Volume2 } from 'lucide-react';
 import { formatDuration, nextOnAirSince } from '@/lib/broadcastStatus';
+import { useT } from '@/i18n/useT';
 
 interface OnAirBarProps {
   /** Names of the microphones that are open right now. */
@@ -19,6 +20,7 @@ interface OnAirBarProps {
  * Red with the open mics and a running timer while on air; quiet grey otherwise.
  */
 export const OnAirBar: React.FC<OnAirBarProps> = ({ openMics, configured, speakersMuted, size = 'normal', children }) => {
+  const t = useT();
   const onAir = openMics.length > 0;
   const [since, setSince] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -46,18 +48,18 @@ export const OnAirBar: React.FC<OnAirBarProps> = ({ openMics, configured, speake
       <div className="flex items-center gap-3 shrink-0">
         {onAir ? <Mic size={large ? 32 : 22} /> : <MicOff size={large ? 32 : 22} className="text-muted" />}
         <span className={`font-bold tracking-widest ${large ? 'text-4xl' : 'text-2xl'}`}>
-          {onAir ? 'ON AIR' : 'OFF AIR'}
+          {onAir ? t('onAir.onAir') : t('onAir.offAir')}
         </span>
       </div>
 
       <div className={`min-w-0 flex-1 truncate ${large ? 'text-2xl' : 'text-lg'} ${onAir ? 'font-semibold' : 'text-muted'}`}>
-        {onAir ? openMics.join(' · ') : configured ? 'All microphones closed' : 'No microphone channels set up'}
+        {onAir ? openMics.join(' · ') : configured ? t('onAir.allClosed') : t('onAir.noMics')}
       </div>
 
       {onAir && (
         <div className="shrink-0 text-right">
           <div className={`font-mono font-bold tabular-nums ${large ? 'text-4xl' : 'text-2xl'}`}>{formatDuration(elapsed)}</div>
-          <div className="text-xs uppercase tracking-wide opacity-80">mic open</div>
+          <div className="text-xs uppercase tracking-wide opacity-80">{t('onAir.micOpen')}</div>
         </div>
       )}
 
@@ -66,10 +68,10 @@ export const OnAirBar: React.FC<OnAirBarProps> = ({ openMics, configured, speake
           className={`shrink-0 flex items-center gap-2 rounded px-2 py-1 text-sm ${
             onAir ? 'bg-on-fill/15' : speakersMuted ? 'bg-bad-soft text-bad' : 'bg-ok-soft text-ok'
           }`}
-          title="Studio speakers"
+          title={t('onAir.studioSpeakers')}
         >
           {speakersMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          {speakersMuted ? 'Speakers muted' : 'Speakers on'}
+          {speakersMuted ? t('onAir.speakersMuted') : t('onAir.speakersOn')}
         </div>
       )}
 

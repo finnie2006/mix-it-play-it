@@ -19,4 +19,8 @@ describe('bridgeAddress', () => {
   it('uses the local bridge from the dev server', () => {
     expect(bridgeAddress(at('http://localhost:5173/dashboard.html'), true)).toEqual({ host: 'localhost', port: 8080, token: '' });
   });
+
+  it('uses the local bridge from the desktop app\'s own dashboard window', () => {
+    expect(bridgeAddress(at('file:///opt/app/dist/dashboard.html'), false)).toEqual({ host: 'localhost', port: 8080, token: '' });
+  });
 });

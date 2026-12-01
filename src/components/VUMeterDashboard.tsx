@@ -11,6 +11,7 @@ import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { SettingsService, BusMeterConfig, MainLRConfig } from '@/services/settingsService';
 import { buildDashboardSnapshot, loadMicChannels, loadShowStereoMappings, MIC_CHANNELS_KEY, SHOW_STEREO_KEY } from '@/lib/dashboardSnapshot';
 import { Activity, Maximize, Minimize, Mic, Settings } from 'lucide-react';
+import { useT } from '@/i18n/useT';
 
 /** Fader states change without events; re-read them this often. */
 const FADER_REFRESH_MS = 100;
@@ -21,6 +22,7 @@ interface VUMeterDashboardProps {
 }
 
 export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected = false, endUserMode = false }) => {
+  const t = useT();
   const [meterData, setMeterData] = useState<VUMeterData | null>(null);
   const [serviceConnected, setServiceConnected] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -313,13 +315,13 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const renderMicSettings = () => (
     <div className="absolute top-full right-0 mt-2 p-4 bg-paper-2 border border-rule rounded-lg shadow-lg z-20 min-w-[280px] max-h-96 overflow-y-auto">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-ink font-semibold">Mic Channel Settings</h4>
+        <h4 className="text-ink font-semibold">{t('meters.micSettingsTitle')}</h4>
       </div>
       
       <div className="space-y-3">
         <div>
           <label className="block text-sm text-ink-2 mb-2">
-            Select Mic Channels (multiple allowed):
+            {t('meters.selectMics')}
           </label>
           <div className="grid grid-cols-4 gap-2">
             {Array.from({ length: 16 }, (_, i) => {
@@ -351,13 +353,13 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         {micChannels.length > 0 && (
           <div className="pt-2 border-t border-rule">
             <span className="text-sm text-muted">
-              Selected: {micChannels.join(', ')}
+              {t('meters.selected', { list: micChannels.join(', ') })}
             </span>
             <button
               onClick={() => updateMicChannels([])}
               className="ml-2 px-2 py-1 bg-bad hover:bg-bad/85 text-on-fill rounded text-xs"
             >
-              Clear All
+              {t('meters.clearAll')}
             </button>
           </div>
         )}
@@ -367,7 +369,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         onClick={() => setShowMicSettings(false)}
         className="mt-3 w-full px-3 py-2 bg-raise-2 hover:bg-rule-2 text-ink rounded text-sm"
       >
-        Close
+        {t('common.close')}
       </button>
     </div>
   );
@@ -376,7 +378,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
   const renderBusSettings = () => (
     <div className="absolute top-full right-0 mt-2 p-4 bg-paper-2 border border-rule rounded-lg shadow-lg z-20 min-w-[320px] max-h-96 overflow-y-auto">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-ink font-semibold">Bus & Main Meter Settings</h4>
+        <h4 className="text-ink font-semibold">{t('meters.busSettingsTitle')}</h4>
       </div>
       
       <div className="space-y-4">
@@ -393,17 +395,17 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               }}
               className="w-4 h-4"
             />
-            Show Stereo Meters for Stereo Mappings
+            {t('meters.showStereo')}
           </label>
           <p className="text-xs text-muted mt-1">
-            Display stereo fader mappings as L/R meters (uses channel + next channel)
+            {t('meters.showStereoHelp')}
           </p>
         </div>
 
         {/* Main LR Label */}
         <div className="pt-3 border-t border-rule">
           <label className="block text-sm text-ink-2 mb-2">
-            Main LR Label:
+            {t('meters.mainLabel')}
           </label>
           <input
             type="text"
@@ -414,7 +416,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               SettingsService.updateMainLR(newConfig);
             }}
             className="w-full px-3 py-2 bg-raise border border-rule rounded text-ink text-sm"
-            placeholder="e.g., PGM"
+            placeholder={t('meters.examplePgm')}
           />
         </div>
 
@@ -431,7 +433,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               }}
               className="w-4 h-4"
             />
-            Enable Bus Meter
+            {t('meters.enableBus')}
           </label>
 
           {busMeterConfig.enabled && (
@@ -439,7 +441,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               {/* Bus Number */}
               <div>
                 <label className="block text-sm text-ink-2 mb-2">
-                  Bus Number (1-6):
+                  {t('meters.busNumber')}
                 </label>
                 <select
                   value={busMeterConfig.busNumber}
@@ -451,7 +453,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                   className="w-full px-3 py-2 bg-raise border border-rule rounded text-ink text-sm"
                 >
                   {[1, 2, 3, 4, 5, 6].map(num => (
-                    <option key={num} value={num}>Bus {num}</option>
+                    <option key={num} value={num}>{t('meters.bus', { number: num })}</option>
                   ))}
                 </select>
               </div>
@@ -459,7 +461,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
               {/* Bus Label */}
               <div>
                 <label className="block text-sm text-ink-2 mb-2">
-                  Bus Label:
+                  {t('meters.busLabel')}
                 </label>
                 <input
                   type="text"
@@ -470,7 +472,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                     SettingsService.updateBusMeter(newConfig);
                   }}
                   className="w-full px-3 py-2 bg-raise border border-rule rounded text-ink text-sm"
-                  placeholder="e.g., CRM"
+                  placeholder={t('meters.exampleCrm')}
                 />
               </div>
 
@@ -487,10 +489,10 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
                     }}
                     className="w-4 h-4"
                   />
-                  Display as Stereo (L/R)
+                  {t('meters.displayStereo')}
                 </label>
                 <p className="text-xs text-muted mt-1 ml-6">
-                  Note: Buses are mono, but this will show two identical meters
+                  {t('meters.monoNote')}
                 </p>
               </div>
             </div>
@@ -502,7 +504,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         onClick={() => setShowBusSettings(false)}
         className="mt-4 w-full px-3 py-2 bg-raise-2 hover:bg-rule-2 text-ink rounded text-sm"
       >
-        Close
+        {t('common.close')}
       </button>
     </div>
   );
@@ -512,8 +514,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       <Card className="p-8 bg-paper-2 border-rule text-center">
         <div className="text-muted">
           <Activity className="mx-auto mb-4" size={48} />
-          <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
-          <p>Connect to your X-Air mixer to see live VU meters.</p>
+          <h3 className="text-xl font-semibold mb-2">{t('meters.notConnected')}</h3>
+          <p>{t('meters.connectHint')}</p>
         </div>
       </Card>
     );
@@ -524,8 +526,8 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
       <Card className="p-8 bg-paper-2 border-rule text-center">
         <div className="text-muted">
           <Activity className="mx-auto mb-4 animate-pulse" size={48} />
-          <h3 className="text-xl font-semibold mb-2">Connecting to VU Meters</h3>
-          <p>Establishing connection to meter bridge service...</p>
+          <h3 className="text-xl font-semibold mb-2">{t('meters.connecting')}</h3>
+          <p>{t('meters.connectingHint')}</p>
         </div>
       </Card>
     );
@@ -557,7 +559,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           <button
             onClick={toggleFullscreen}
             className={`rounded-lg border p-2 transition-colors ${snapshot.onAir.openMics.length > 0 ? 'border-on-fill/40 hover:bg-on-fill/15' : 'border-rule bg-paper-2 text-ink hover:bg-raise'}`}
-            title="Exit Fullscreen (F11)"
+            title={t('meters.exitFullscreen')}
           >
             <Minimize size={20} />
           </button>
@@ -580,9 +582,9 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
         <div>
           <h2 className="text-2xl font-semibold text-ink flex items-center gap-3">
             <Activity className="text-muted" size={32} />
-            Broadcasting Dashboard
+            {t('meters.dashboardTitle')}
           </h2>
-          <p className="text-muted mt-1">Live mics, levels and time for the studio</p>
+          <p className="text-muted mt-1">{t('meters.dashboardSubtitle')}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -590,7 +592,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             <button
               onClick={() => setShowMicSettings(!showMicSettings)}
               className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors"
-              title="Mic Settings"
+              title={t('meters.micSettings')}
             >
               <Mic size={20} />
             </button>
@@ -601,7 +603,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
             <button
               onClick={() => setShowBusSettings(!showBusSettings)}
               className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors"
-              title="Bus & Main Meter Settings"
+              title={t('meters.busSettingsTitle')}
             >
               <Settings size={20} />
             </button>
@@ -611,7 +613,7 @@ export const VUMeterDashboard: React.FC<VUMeterDashboardProps> = ({ isConnected 
           <button
             onClick={toggleFullscreen}
             className="p-2 bg-paper-2 hover:bg-raise rounded-lg text-ink transition-colors"
-            title="Enter Fullscreen (F11)"
+            title={t('meters.enterFullscreen')}
           >
             <Maximize size={20} />
           </button>

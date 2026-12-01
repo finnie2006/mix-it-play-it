@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { formatTime, getTimeSettings, TimeSettings } from '@/lib/utils';
 import { formatDuration, secondsToNextHour } from '@/lib/broadcastStatus';
+import { useLanguage, useT } from '@/i18n/useT';
 
 /** Last stretch before the top of the hour that is marked on the face and in the countdown. */
 const FINAL_MINUTE = 60;
@@ -20,6 +21,8 @@ interface AnalogClockProps {
 }
 
 export const AnalogClock: React.FC<AnalogClockProps> = ({ use24Hour }) => {
+  const t = useT();
+  const language = useLanguage();
   const [time, setTime] = useState(new Date());
   const [timeSettings, setTimeSettings] = useState<TimeSettings>(getTimeSettings);
 
@@ -46,7 +49,7 @@ export const AnalogClock: React.FC<AnalogClockProps> = ({ use24Hour }) => {
   }, []);
 
   const formatDate = (date: Date) => {
-    return date.toLocaleDateString('en-US', {
+    return date.toLocaleDateString(language === 'nl' ? 'nl-NL' : 'en-US', {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
@@ -178,9 +181,9 @@ export const AnalogClock: React.FC<AnalogClockProps> = ({ use24Hour }) => {
           className={`mt-2 inline-flex items-center gap-2 rounded px-2 py-1 text-sm font-mono tabular-nums ${
             finalMinute ? 'bg-bad text-on-fill' : untilHour <= 5 * 60 ? 'bg-warn-soft text-warn' : 'text-ink-2'
           }`}
-          title="Time left until the top of the hour"
+          title={t('clock.untilHourTitle')}
         >
-          <span className="font-sans text-xs uppercase tracking-wide opacity-80">Top of hour</span>
+          <span className="font-sans text-xs uppercase tracking-wide opacity-80">{t('clock.topOfHour')}</span>
           {formatDuration(untilHour)}
         </div>
       </div>

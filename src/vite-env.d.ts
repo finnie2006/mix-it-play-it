@@ -38,6 +38,8 @@ interface ElectronNativeAudioAPI {
 interface ElectronPlayoutAPI {
   /** Whether a player or cart is on air; closing the window then asks first. */
   reportOnAir?: (onAir: boolean) => void;
+  /** On air or automation running: keeps the computer from going to sleep. */
+  reportKeepAwake?: (keepAwake: boolean) => void;
   /** Opens a file dialog; resolves with the chosen absolute paths (empty when cancelled). */
   pickFiles: (multiple?: boolean) => Promise<string[]>;
   /** Absolute path of a dropped File ('' when it has none). */
@@ -167,8 +169,32 @@ interface ElectronWindowControlsAPI {
   onMaximized: (callback: (maximized: boolean) => void) => () => void;
 }
 
+interface DashboardDisplay {
+  id: number;
+  label: string;
+  width: number;
+  height: number;
+  primary: boolean;
+  /** The dashboard window is on this screen now. */
+  current: boolean;
+}
+
+interface ElectronDashboardWindowAPI {
+  /** Opens (or moves to the given screen, or brings forward) the dashboard window. */
+  open: (displayId?: number) => Promise<boolean>;
+  close: () => Promise<boolean>;
+  getState: () => Promise<{ open: boolean; displays: DashboardDisplay[] }>;
+  onChanged: (callback: (open: boolean) => void) => () => void;
+}
+
 interface ElectronAPI {
+  /** Port of the built-in bridge (8080 unless another program holds it). */
+  bridgePort?: number;
+  /** The bridge moved off 8080 at this start. */
+  bridgePortMoved?: boolean;
   fullscreen: ElectronFullscreenAPI;
+  dashboardWindow?: ElectronDashboardWindowAPI;
+  setLanguage?: (language: string) => void;
   windowControls?: ElectronWindowControlsAPI;
   nativeAudio?: ElectronNativeAudioAPI;
   playout?: ElectronPlayoutAPI;

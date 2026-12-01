@@ -10,12 +10,14 @@ import {
 import { Film } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { useT } from '@/i18n/useT';
 
 interface SceneQuickSwitcherProps {
   isConnected?: boolean;
 }
 
 export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnected = false }) => {
+  const t = useT();
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [currentSceneId, setCurrentSceneId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -60,13 +62,13 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
     try {
       await sceneService.loadScene(sceneId);
       toast({
-        title: "Scene Loaded",
-        description: `Switched to: ${scene?.name || `Scene ${sceneId + 1}`}`,
+        title: t('scene.loaded'),
+        description: t('scene.switchedTo', { name: scene?.name || t('scene.fallbackName', { number: sceneId + 1 }) }),
       });
     } catch (error) {
       toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to load scene",
+        title: t('common.error'),
+        description: error instanceof Error ? error.message : t('scene.loadFailed'),
         variant: "destructive",
       });
     } finally {
@@ -84,14 +86,14 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
   return (
     <div className="flex items-center gap-2 bg-paper-2 border border-rule rounded-lg px-3 py-2">
       <Film className="text-muted" size={16} />
-      <span className="text-sm text-ink-2">Scene:</span>
+      <span className="text-sm text-ink-2">{t('scene.label')}</span>
       <Select
         value={currentSceneId?.toString() || ''}
         onValueChange={handleSceneChange}
         disabled={isLoading}
       >
         <SelectTrigger className="w-[200px] bg-raise border-rule text-ink h-8">
-          <SelectValue placeholder="Select scene..." />
+          <SelectValue placeholder={t('scene.select')} />
         </SelectTrigger>
         <SelectContent className="bg-paper-2 border-rule">
           {scenes.map((scene) => (
@@ -111,16 +113,16 @@ export const SceneQuickSwitcher: React.FC<SceneQuickSwitcherProps> = ({ isConnec
 
       <ConfirmDialog
         open={pendingSceneId !== null}
-        title="Load scene?"
+        title={t('scene.confirmTitle')}
         description={
           <>
             <p>
-              Load <strong className="text-ink">{pendingScene?.name || `Scene ${(pendingSceneId ?? 0) + 1}`}</strong> (#{(pendingSceneId ?? 0) + 1}) on the mixer?
+              {t('scene.confirmLoad')} <strong className="text-ink">{pendingScene?.name || t('scene.fallbackName', { number: (pendingSceneId ?? 0) + 1 })}</strong> (#{(pendingSceneId ?? 0) + 1}) {t('scene.confirmOnMixer')}
             </p>
-            <p>All current mixer settings that are not saved in a scene will be replaced.</p>
+            <p>{t('scene.replaceWarning')}</p>
           </>
         }
-        confirmLabel="Load scene"
+        confirmLabel={t('scene.loadButton')}
         onConfirm={confirmLoad}
         onCancel={() => setPendingSceneId(null)}
         busy={isLoading}

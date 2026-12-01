@@ -5,7 +5,15 @@ const subscribe = (channel, callback) => {
   return () => ipcRenderer.removeListener(channel, callback);
 };
 
+// Where the built-in bridge listens: 8080, or a free port nearby when another program has 8080
+const argValue = (name) => process.argv.find(arg => arg.startsWith(`${name}=`))?.slice(name.length + 1);
+const bridgePort = Number(argValue('--mipi-bridge-port')) || 8080;
+
 contextBridge.exposeInMainWorld('electronAPI', {
+  bridgePort,
+  /** True when the bridge moved off 8080 at this start (another program holds it). */
+  bridgePortMoved: process.argv.includes('--mipi-bridge-port-moved'),
+
   getBridgeStatus: () => ipcRenderer.invoke('bridge-status'),
   onBridgeMessage: (callback) => ipcRenderer.on('bridge-message', callback),
   removeBridgeListener: (callback) => ipcRenderer.removeListener('bridge-message', callback),
@@ -19,6 +27,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     close: () => ipcRenderer.invoke('window-close'),
     onMaximized: (callback) => subscribe('window-maximized', (_event, maximized) => callback(maximized)),
   },
+
+  // The broadcasting dashboard in a window of its own, for a second screen
+  dashboardWindow: {
+    open: (displayId) => ipcRenderer.invoke('dashboard-window-open', displayId),
+    close: () => ipcRenderer.invoke('dashboard-window-close'),
+    getState: () => ipcRenderer.invoke('dashboard-window-state'),
+    onChanged: (callback) => subscribe('dashboard-window-changed', (_event, open) => callback(open)),
+  },
+
+  /** Tells the main process which language the page shows, for its own dialogs. */
+  setLanguage: (language) => ipcRenderer.send('ui-language', language),
 
   // Fullscreen control (for password protection)
   fullscreen: {
@@ -43,6 +62,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   playout: {
     /** Tells the app whether a player or cart is on air, so closing the window asks first. */
     reportOnAir: (onAir) => ipcRenderer.send('playout-on-air', onAir),
+    /** On air or automation running: the computer must not go to sleep. */
+    reportKeepAwake: (keepAwake) => ipcRenderer.send('playout-keep-awake', keepAwake),
     pickFiles: (multiple) => ipcRenderer.invoke('playout-pick-files', multiple),
     getPathForFile: (file) => webUtils.getPathForFile(file),
     pickFolder: () => ipcRenderer.invoke('playout-pick-folder'),

@@ -2,13 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, LayoutDashboard, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PlayoutLayout } from './layout';
+import { useT } from '@/i18n/useT';
+import type { MessageKey } from '@/i18n/i18n';
 
-const CARTWALL_PLACES: Array<[PlayoutLayout['cartwall'], string]> = [
-  ['bottom', 'Full width'],
-  ['under-left', 'Under left'],
-  ['under-right', 'Under right'],
-  ['right', 'Right side'],
-  ['hidden', 'Hidden'],
+const CARTWALL_PLACES: Array<[PlayoutLayout['cartwall'], MessageKey]> = [
+  ['bottom', 'layout.fullWidth'],
+  ['under-left', 'layout.underLeft'],
+  ['under-right', 'layout.underRight'],
+  ['right', 'layout.rightSide'],
+  ['hidden', 'layout.hidden'],
 ];
 
 /** Arrange the playout tab: cartwall position, panel order. Sizes are set by dragging the dividers. */
@@ -17,6 +19,7 @@ export const LayoutMenu: React.FC<{
   onChange: (change: Partial<PlayoutLayout>) => void;
   onReset: () => void;
 }> = ({ layout, onChange, onReset }) => {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -44,17 +47,17 @@ export const LayoutMenu: React.FC<{
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <LayoutDashboard size={16} /> Layout
+        <LayoutDashboard size={16} /> {t('layout.button')}
       </Button>
       {open && (
         <div
           role="dialog"
-          aria-label="Layout"
+          aria-label={t('layout.button')}
           className="absolute right-0 top-full z-50 mt-2 w-72 space-y-4 rounded-lg border border-rule bg-paper-2 p-4 text-ink shadow-xl"
         >
           <div className="space-y-2">
-            <div className="text-sm font-semibold">Cartwall</div>
-            <div className="grid grid-cols-2 gap-0.5 rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label="Cartwall position">
+            <div className="text-sm font-semibold">{t('cart.title')}</div>
+            <div className="grid grid-cols-2 gap-0.5 rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label={t('layout.cartwallPosition')}>
               {CARTWALL_PLACES.map(([place, label]) => (
                 <button
                   key={place}
@@ -64,12 +67,12 @@ export const LayoutMenu: React.FC<{
                   onClick={() => onChange({ cartwall: place, cartwallSize: null })}
                   className={`rounded px-2 py-1 text-sm ${place === 'hidden' ? 'col-span-2' : ''} ${layout.cartwall === place ? 'bg-primary text-on-fill' : 'text-ink-2 hover:text-ink'}`}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
             {layout.cartwall === 'hidden' && (
-              <p className="text-xs text-muted">Carts keep working: hotkeys stay off while the cartwall is hidden, fader stop still works.</p>
+              <p className="text-xs text-muted">{t('layout.hiddenNote')}</p>
             )}
           </div>
 
@@ -79,16 +82,15 @@ export const LayoutMenu: React.FC<{
             className="flex w-full items-center gap-2 rounded-md border border-rule bg-raise px-3 py-2 text-sm hover:bg-raise-2"
           >
             <ArrowLeftRight size={14} />
-            {layout.libraryFirst ? 'Playlist left, library right' : 'Library left, playlist right'}
+            {layout.libraryFirst ? t('layout.playlistLeft') : t('layout.libraryLeft')}
           </button>
 
           <p className="text-xs text-muted">
-            Drag the dividers between the panels to resize them; double-click a divider to reset it. You can also drag the
-            cartwall by the grip next to its title to another spot. Remembered on this computer.
+            {t('layout.help')}
           </p>
 
           <button type="button" onClick={onReset} className="flex items-center gap-1.5 text-sm text-muted hover:text-ink">
-            <RotateCcw size={13} /> Reset layout
+            <RotateCcw size={13} /> {t('layout.reset')}
           </button>
         </div>
       )}

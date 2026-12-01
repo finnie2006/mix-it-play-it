@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import type { DeckId } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
+import { useT } from '@/i18n/useT';
 
 const FLOOR_DB = -48;
 /** How fast the bars fall back, dB per second (peak hold is quicker to read than raw peaks). */
@@ -14,6 +15,7 @@ const fraction = (db: number) => Math.max(0, Math.min(1, (db - FLOOR_DB) / -FLOO
  * Draws itself every frame without re-rendering React.
  */
 export const DeckMeter: React.FC<{ deckId: DeckId; active: boolean }> = ({ deckId, active }) => {
+  const t = useT();
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export const DeckMeter: React.FC<{ deckId: DeckId; active: boolean }> = ({ deckI
   }, [active, deckId]);
 
   return (
-    <div ref={root} className="space-y-0.5" role="img" aria-label={`Player ${deckId} output level`}>
+    <div ref={root} className="space-y-0.5" role="img" aria-label={t('deck.outputLevel', { id: deckId })}>
       {[0, 1].map(i => (
         <div key={i} className="relative h-1.5 overflow-hidden rounded-full bg-paper-3">
           <div

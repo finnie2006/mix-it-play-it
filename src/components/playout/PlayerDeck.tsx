@@ -6,6 +6,7 @@ import { playoutService } from '@/services/playout/playoutService';
 import { FaderBadge } from './FaderBadge';
 import { Artwork } from './Artwork';
 import { DeckMeter } from './DeckMeter';
+import { useT } from '@/i18n/useT';
 
 /** Seconds before the end (or start next) at which the countdown turns red. */
 const END_WARNING_SECONDS = 10;
@@ -21,6 +22,7 @@ interface PlayerDeckProps {
 const CONTROL = 'flex h-12 flex-1 items-center justify-center gap-2 rounded-md border text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40';
 
 export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDropItem, onDropFiles, onEditMix }) => {
+  const t = useT();
   const { id, item, status, position, start, end, cues } = deck;
   const length = end !== undefined ? end - start : undefined;
   const elapsed = Math.max(0, position - start);
@@ -49,11 +51,11 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
     playoutService.seekDeck(id, start + ((event.clientX - rect.left) / rect.width) * length);
   };
 
-  const mark = (t: number | undefined) => (t !== undefined && length ? `${((t - start) / length) * 100}%` : undefined);
+  const mark = (time: number | undefined) => (time !== undefined && length ? `${((time - start) / length) * 100}%` : undefined);
 
   return (
     <section
-      aria-label={`Player ${id}`}
+      aria-label={t('deck.player', { id })}
       className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors ${frame}`}
       onDragOver={event => event.preventDefault()}
       onDrop={event => {
@@ -66,16 +68,16 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className={`rounded px-2 py-0.5 font-mono text-sm font-bold ${playing ? 'bg-ok text-on-fill' : 'bg-raise text-ink'}`}>
-            PLAYER {id}
+            {t('deck.playerTag', { id })}
           </span>
           <span className="text-xs uppercase tracking-wide text-muted">
-            {status === 'empty' ? 'empty' : status === 'ready' ? 'cued' : status}
+            {t(`deck.status.${status}`)}
           </span>
         </div>
         <div className="flex min-w-0 items-center gap-3">
           {deck.next && (
-            <span className="min-w-0 truncate text-xs text-muted" title="Automation through this player: preloaded, takes over at start next">
-              Next: <span className="text-ink-2">{displayTitle(deck.next)}</span>
+            <span className="min-w-0 truncate text-xs text-muted" title={t('deck.nextTitle')}>
+              {t('deck.nextLabel')} <span className="text-ink-2">{displayTitle(deck.next)}</span>
             </span>
           )}
           <FaderBadge channel={deck.faderChannel} open={deck.faderOpen} label={channelLabel} />
@@ -86,7 +88,7 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
         <Artwork key={item?.path} path={item?.path} className="h-16 w-16 rounded-md" iconSize={22} />
         <div className="min-w-0 flex-1">
           <div className={`truncate text-xl font-semibold ${hasItem ? 'text-ink' : 'text-muted'}`} title={item ? displayTitle(item) : undefined}>
-            {item ? item.title : 'Nothing loaded'}
+            {item ? item.title : t('deck.nothingLoaded')}
           </div>
           {deck.error ? (
             <div className="mt-0.5 flex items-center gap-1 text-sm text-warn">
@@ -98,18 +100,18 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
               <div className="truncate text-xs text-muted" title={item.album}>
                 {[
                   formatTime(length),
-                  cues.introEnd !== undefined ? `intro ${formatTime(cues.introEnd - start)}` : null,
+                  cues.introEnd !== undefined ? t('deck.intro', { time: formatTime(cues.introEnd - start) }) : null,
                   item.year,
                   item.genre,
                   item.bpm ? `${item.bpm} BPM` : null,
                   deck.gainDb ? `${deck.gainDb > 0 ? '+' : ''}${deck.gainDb.toFixed(1)} dB` : null,
-                  deck.cueSource === 'auto' ? 'auto cues' : null,
+                  deck.cueSource === 'auto' ? t('deck.autoCues') : null,
                   item.album,
                 ].filter(Boolean).join(' · ')}
               </div>
             </>
           ) : (
-            <div className="mt-0.5 text-sm text-muted">Drag a playlist item, library track or audio file here</div>
+            <div className="mt-0.5 text-sm text-muted">{t('deck.dropHint')}</div>
           )}
         </div>
       </div>
@@ -121,7 +123,7 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
         aria-valuemin={0}
         aria-valuemax={Math.round(length ?? 0)}
         aria-valuenow={Math.round(elapsed)}
-        title={length && !playing ? 'Click to set the start position' : undefined}
+        title={length && !playing ? t('deck.seekHint') : undefined}
       >
         {mark(cues.introEnd) && <div className="absolute inset-y-0 left-0 bg-info/25" style={{ width: mark(cues.introEnd) }} />}
         {mark(cues.startNext) && <div className="absolute inset-y-0 right-0 bg-warn/25" style={{ left: mark(cues.startNext) }} />}
@@ -135,23 +137,23 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
 
       <div className="flex items-end justify-between gap-3 font-mono tabular-nums">
         <div>
-          <div className="font-body text-xs uppercase tracking-wide text-muted">Elapsed</div>
+          <div className="font-body text-xs uppercase tracking-wide text-muted">{t('deck.elapsed')}</div>
           <div className="text-xl text-ink-2">{hasItem ? formatTime(elapsed) : '--:--'}</div>
         </div>
         {hasItem && introLeft !== undefined && (
           <div className="text-center">
-            <div className="font-body text-xs uppercase tracking-wide text-info">Intro</div>
+            <div className="font-body text-xs uppercase tracking-wide text-info">{t('nowPlaying.intro')}</div>
             <div className="text-2xl font-bold text-info">{formatTime(introLeft, true)}</div>
           </div>
         )}
         {hasItem && introLeft === undefined && nextLeft !== undefined && cues.startNext !== undefined && (
           <div className="text-center">
-            <div className="font-body text-xs uppercase tracking-wide text-warn">Next in</div>
+            <div className="font-body text-xs uppercase tracking-wide text-warn">{t('nowPlaying.nextIn')}</div>
             <div className={`text-2xl font-bold ${ending ? 'text-bad' : 'text-warn'}`}>{formatTime(nextLeft, true)}</div>
           </div>
         )}
         <div className="text-right">
-          <div className="font-body text-xs uppercase tracking-wide text-muted">Remaining</div>
+          <div className="font-body text-xs uppercase tracking-wide text-muted">{t('nowPlaying.remaining')}</div>
           <div className={`text-4xl font-bold ${ending ? 'animate-pulse text-bad' : playing ? 'text-ok' : 'text-ink'}`}>
             {hasItem ? `-${formatTime(remaining, true)}` : '--:--'}
           </div>
@@ -164,37 +166,37 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
           className={`${CONTROL} ${playing ? 'border-ok bg-ok text-on-fill' : 'border-rule bg-raise text-ink hover:bg-raise-2'}`}
           onClick={() => void playoutService.togglePlayDeck(id)}
           disabled={!hasItem || status === 'error'}
-          aria-label={playing ? `Pause player ${id}` : `Play player ${id}`}
+          aria-label={playing ? t('deck.pauseAria', { id }) : t('deck.playAria', { id })}
         >
           {playing ? <Pause size={18} /> : <Play size={18} />}
-          {playing ? 'Pause' : status === 'paused' ? 'Resume' : 'Play'}
+          {playing ? t('deck.pause') : status === 'paused' ? t('deck.resume') : t('deck.play')}
         </button>
         <button
           type="button"
           className={`${CONTROL} border-rule bg-raise text-ink hover:bg-raise-2`}
           onClick={() => void playoutService.stopDeck(id)}
           disabled={!hasItem}
-          aria-label={`Stop player ${id}`}
+          aria-label={t('deck.stopAria', { id })}
         >
-          <Square size={16} /> Stop
+          <Square size={16} /> {t('deck.stop')}
         </button>
         <button
           type="button"
           className={`${CONTROL} ${deck.fading ? 'animate-pulse border-warn bg-warn-soft text-warn' : 'border-rule bg-raise text-ink hover:bg-raise-2'}`}
           onClick={() => void playoutService.fadeOutDeck(id)}
           disabled={!playing}
-          aria-label={deck.fading ? `Stop player ${id} now` : `Fade out player ${id}`}
-          title={deck.fading ? 'Fading out; click to stop now' : 'Fade out, then stop'}
+          aria-label={deck.fading ? t('deck.stopNowAria', { id }) : t('deck.fadeAria', { id })}
+          title={deck.fading ? t('deck.fadingTitle') : t('deck.fadeTitle')}
         >
-          <TrendingDown size={16} /> {deck.fading ? 'Fading…' : 'Fade'}
+          <TrendingDown size={16} /> {deck.fading ? t('deck.fading') : t('deck.fade')}
         </button>
         <button
           type="button"
           className={`${CONTROL} max-w-14 border-rule bg-raise text-ink hover:bg-raise-2`}
           onClick={onEditMix}
           disabled={!hasItem}
-          aria-label={`Mix editor for player ${id}`}
-          title="Mix editor"
+          aria-label={t('deck.mixEditorAria', { id })}
+          title={t('deck.mixEditor')}
         >
           <SlidersHorizontal size={16} />
         </button>
@@ -203,8 +205,8 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
           className={`${CONTROL} max-w-14 border-rule bg-raise text-ink hover:bg-raise-2`}
           onClick={() => playoutService.ejectDeck(id)}
           disabled={!hasItem || playing}
-          aria-label={`Unload player ${id}`}
-          title="Unload"
+          aria-label={t('deck.unloadAria', { id })}
+          title={t('deck.unload')}
         >
           <Eject size={16} />
         </button>

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Terminal, Info, CheckCircle } from 'lucide-react';
+import { localBridgePort } from '@/lib/bridgePort';
 
 interface OSCBridgeInfoProps {
   mixerIP: string;
@@ -21,7 +22,7 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
     if (onBridgeConfigured) {
       onBridgeConfigured({
         bridgeHost: 'localhost',
-        bridgePort: 8080
+        bridgePort: localBridgePort()
       });
     }
   };
@@ -70,7 +71,7 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
                   MIXER_IP={mixerIP} npm start
                 </code>
                 <p className="text-xs text-muted mt-1">
-                  The bridge will run on localhost:8080 and connect to your mixer at {mixerIP}:10024
+                  The bridge will run on localhost:{localBridgePort()} and connect to your mixer at {mixerIP}:10024
                 </p>
               </div>
             </div>
@@ -88,7 +89,7 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
                   size="sm"
                 >
                   <CheckCircle size={16} className="mr-2" />
-                  Use Bridge (localhost:8080)
+                  Use Bridge (localhost:{localBridgePort()})
                 </Button>
               </div>
             </div>

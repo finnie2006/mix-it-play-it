@@ -170,7 +170,18 @@
     },
     "mac": {
       "icon": "assets/icon.png",
-      "target": "dmg"
+      "category": "public.app-category.music",
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
+      ],
+      "artifactName": "X-Air-Radio-Control-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "X-Air Radio Control records voice tracks and measures the room with the RTA analyzer."
+      }
+    },
+    "dmg": {
+      "artifactName": "X-Air-Radio-Control-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "icon": "assets/icon.png",

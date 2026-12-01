@@ -24,6 +24,8 @@ const setCountDragImage = (event: React.DragEvent, count: number) => {
   setTimeout(() => badge.remove(), 0);
 };
 import { Artwork } from './Artwork';
+import { useT } from '@/i18n/useT';
+import type { MessageKey } from '@/i18n/i18n';
 
 const ROW_HEIGHT = 36;
 const OVERSCAN = 8;
@@ -35,7 +37,7 @@ type ViewMode = 'list' | 'folders';
 
 interface Column {
   key: LibrarySortKey;
-  label: string;
+  label: MessageKey;
   width: string;
   /** List width (px) from which the column shows. */
   minWidth: number;
@@ -43,13 +45,13 @@ interface Column {
 }
 
 const COLUMNS: Column[] = [
-  { key: 'artist', label: 'Artist', width: 'minmax(0,1fr)', minWidth: 0 },
-  { key: 'title', label: 'Title', width: 'minmax(0,1.3fr)', minWidth: 0 },
-  { key: 'album', label: 'Album', width: 'minmax(0,1fr)', minWidth: 720 },
-  { key: 'genre', label: 'Genre', width: '6.5rem', minWidth: 880 },
-  { key: 'year', label: 'Year', width: '3.25rem', minWidth: 0, align: 'right' },
-  { key: 'bpm', label: 'BPM', width: '2.75rem', minWidth: 1000, align: 'right' },
-  { key: 'duration', label: 'Time', width: '3.25rem', minWidth: 0, align: 'right' },
+  { key: 'artist', label: 'lib.col.artist', width: 'minmax(0,1fr)', minWidth: 0 },
+  { key: 'title', label: 'lib.col.title', width: 'minmax(0,1.3fr)', minWidth: 0 },
+  { key: 'album', label: 'lib.col.album', width: 'minmax(0,1fr)', minWidth: 720 },
+  { key: 'genre', label: 'lib.col.genre', width: '6.5rem', minWidth: 880 },
+  { key: 'year', label: 'lib.col.year', width: '3.25rem', minWidth: 0, align: 'right' },
+  { key: 'bpm', label: 'lib.col.bpm', width: '2.75rem', minWidth: 1000, align: 'right' },
+  { key: 'duration', label: 'lib.col.duration', width: '3.25rem', minWidth: 0, align: 'right' },
 ];
 
 const ACTIONS_WIDTH = '7.25rem';
@@ -83,6 +85,7 @@ const cellText = (entry: LibraryEntry, key: LibrarySortKey) => {
 };
 
 export const Library: React.FC<LibraryProps> = ({ library, folders, preview, analysis, onEditMix }) => {
+  const t = useT();
   const desktop = !!window.electronAPI?.playout;
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<LibrarySort>({ key: 'artist', asc: true });
@@ -153,7 +156,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
     playoutService.addToPlaylist([trackFromEntry(entry)], next ? playoutService.nextInsertIndex() : undefined);
 
   const addAll = () => {
-    if (rows.length > CONFIRM_ADD && !window.confirm(`Add ${rows.length} tracks to the playlist?`)) return;
+    if (rows.length > CONFIRM_ADD && !window.confirm(t('lib.confirmAddAll', { count: rows.length }))) return;
     playoutService.addToPlaylist(rows.map(trackFromEntry));
   };
 
@@ -168,17 +171,19 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
       type="button"
       onClick={() => setSort(s => ({ key: column.key, asc: s.key === column.key ? !s.asc : column.key !== 'year' }))}
       className={`truncate hover:text-ink ${column.align === 'right' ? 'text-right' : 'text-left'} ${sort.key === column.key ? 'text-ink' : ''}`}
-      title={`Sort on ${column.label.toLowerCase()}${sort.key === column.key ? (sort.asc ? ', now ascending' : ', now descending') : ''}`}
+      title={`${t('lib.sortOn', { column: t(column.label).toLowerCase() })}${sort.key === column.key ? (sort.asc ? t('lib.sortAsc') : t('lib.sortDesc')) : ''}`}
     >
-      {column.label}{sort.key === column.key ? (sort.asc ? ' ↑' : ' ↓') : ''}
+      {t(column.label)}{sort.key === column.key ? (sort.asc ? ' ↑' : ' ↓') : ''}
     </button>
   );
 
   const count = library.scanning
     ? library.progress
-      ? `Scanning ${library.progress.done} / ${library.progress.total}…`
-      : 'Scanning…'
-    : `${rows.length === library.entries.length ? library.entries.length : `${rows.length} of ${library.entries.length}`} tracks`;
+      ? t('lib.scanningProgress', { done: library.progress.done, total: library.progress.total })
+      : t('lib.scanning')
+    : rows.length === library.entries.length
+      ? t('lib.tracks', { count: library.entries.length })
+      : t('lib.tracksOf', { count: rows.length, total: library.entries.length });
 
   const list = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -190,25 +195,25 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
             onClick={addAll}
             disabled={rows.length === 0}
             className="ml-auto flex shrink-0 items-center gap-1 rounded px-2 py-1 text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
-            title="Add these tracks to the end of the playlist, in this order"
+            title={t('lib.addAllTitle')}
           >
-            <ListEnd size={14} /> Add {rows.length}
+            <ListEnd size={14} /> {t('lib.addCount', { count: rows.length })}
           </button>
         </div>
       )}
 
       {selectedRows.length > 1 && (
         <div className="flex min-h-9 items-center gap-2 border-b border-rule bg-raise/50 px-3 py-1 text-sm">
-          <span className="text-ink">{selectedRows.length} selected</span>
-          <span className="text-xs text-muted">Drag them together, or</span>
-          <button type="button" onClick={() => addSelected(true)} className="flex items-center gap-1 rounded px-2 py-0.5 text-ink-2 hover:bg-raise-2 hover:text-ink" title="Add the selected tracks after the loaded items, in this order">
-            <ListPlus size={14} /> Play next
+          <span className="text-ink">{t('lib.selected', { count: selectedRows.length })}</span>
+          <span className="text-xs text-muted">{t('lib.dragTogether')}</span>
+          <button type="button" onClick={() => addSelected(true)} className="flex items-center gap-1 rounded px-2 py-0.5 text-ink-2 hover:bg-raise-2 hover:text-ink" title={t('lib.playNextSelectedTitle')}>
+            <ListPlus size={14} /> {t('lib.playNext')}
           </button>
-          <button type="button" onClick={() => addSelected()} className="flex items-center gap-1 rounded px-2 py-0.5 text-ink-2 hover:bg-raise-2 hover:text-ink" title="Add the selected tracks to the end of the playlist, in this order">
-            <ListEnd size={14} /> Add to end
+          <button type="button" onClick={() => addSelected()} className="flex items-center gap-1 rounded px-2 py-0.5 text-ink-2 hover:bg-raise-2 hover:text-ink" title={t('lib.addEndSelectedTitle')}>
+            <ListEnd size={14} /> {t('lib.addEnd')}
           </button>
           <button type="button" onClick={() => setSelection(EMPTY_SELECTION)} className="ml-auto rounded px-2 py-0.5 text-xs text-muted hover:bg-raise-2 hover:text-ink">
-            Clear
+            {t('lib.clear')}
           </button>
         </div>
       )}
@@ -225,7 +230,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
       <div ref={scroller} className="relative min-h-0 flex-1 overflow-y-auto" onScroll={e => setScrollTop(e.currentTarget.scrollTop)}>
         {library.error && <div className="px-4 py-2 text-sm text-warn">{library.error}</div>}
         {rows.length === 0 && !library.scanning && (
-          <Empty>{query ? 'Nothing matches your search' : folder ? 'No audio in this folder' : 'No audio files found in these folders'}</Empty>
+          <Empty>{query ? t('lib.noMatch') : folder ? t('lib.noAudioFolder') : t('lib.noAudio')}</Empty>
         )}
         <div style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}>
           {rows.slice(first, last).map((entry, i) => {
@@ -239,7 +244,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
                 onClick={event => select(entry, event)}
                 onDoubleClick={() => add(entry)}
                 aria-selected={selection.keys.has(entry.path)}
-                title={`${entry.path}${entry.album ? `\n${entry.album}` : ''}${entry.genre ? ` · ${entry.genre}` : ''}${entry.year ? ` · ${entry.year}` : ''}${entry.bpm ? ` · ${entry.bpm} BPM` : ''}\nDouble-click to add to the playlist, or drag to a player, the playlist or a cart.\nCtrl+click or Shift+click selects several tracks to drag together.`}
+                title={`${entry.path}${entry.album ? `\n${entry.album}` : ''}${entry.genre ? ` · ${entry.genre}` : ''}${entry.year ? ` · ${entry.year}` : ''}${entry.bpm ? ` · ${entry.bpm} BPM` : ''}\n${t('lib.rowHint')}`}
                 className={`group absolute inset-x-0 grid cursor-grab select-none items-center gap-2 border-b border-rule/50 px-3 text-sm ${
                   selection.keys.has(entry.path) ? 'bg-raise' : 'hover:bg-raise/60'
                 } ${pre ? 'bg-info-soft' : ''}`}
@@ -261,17 +266,17 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
                     type="button"
                     className={ICON_BUTTON}
                     onClick={() => (pre ? void playoutService.previewStop() : void playoutService.previewPlay(trackFromEntry(entry), 0))}
-                    title={pre ? 'Stop pre-listen' : 'Pre-listen on the preview output'}
+                    title={pre ? t('lib.stopPrelisten') : t('lib.prelisten')}
                   >
                     {pre ? <Square size={14} /> : <Headphones size={14} />}
                   </button>
-                  <button type="button" className={ICON_BUTTON} onClick={() => onEditMix(trackFromEntry(entry))} title="Mix editor">
+                  <button type="button" className={ICON_BUTTON} onClick={() => onEditMix(trackFromEntry(entry))} title={t('deck.mixEditor')}>
                     <SlidersHorizontal size={14} />
                   </button>
-                  <button type="button" className={ICON_BUTTON} onClick={() => add(entry, true)} title="Play next (after the loaded items)">
+                  <button type="button" className={ICON_BUTTON} onClick={() => add(entry, true)} title={t('lib.playNextTitle')}>
                     <ListPlus size={14} />
                   </button>
-                  <button type="button" className={ICON_BUTTON} onClick={() => add(entry)} title="Add to the end of the playlist">
+                  <button type="button" className={ICON_BUTTON} onClick={() => add(entry)} title={t('lib.addEndTitle')}>
                     <ListEnd size={14} />
                   </button>
                 </span>
@@ -284,21 +289,21 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
   );
 
   return (
-    <section aria-label="Library" className="flex h-full min-h-[20rem] flex-col rounded-lg border border-rule bg-paper-2">
+    <section aria-label={t('lib.title')} className="flex h-full min-h-[20rem] flex-col rounded-lg border border-rule bg-paper-2">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="flex items-center gap-2">
           <LibraryIcon size={18} className="text-muted" />
-          <h3 className="font-semibold text-ink">Library</h3>
+          <h3 className="font-semibold text-ink">{t('lib.title')}</h3>
           <span className="text-sm text-muted">{count}</span>
           {analysis.running && analysis.total > 0 && (
-            <span className="flex items-center gap-1 text-xs text-muted" title="Measuring loudness and finding mix points in the background">
-              <Loader2 size={12} className="animate-spin" /> Analysing {analysis.done}/{analysis.total}
+            <span className="flex items-center gap-1 text-xs text-muted" title={t('lib.analysingTitle')}>
+              <Loader2 size={12} className="animate-spin" /> {t('lib.analysing', { done: analysis.done, total: analysis.total })}
             </span>
           )}
         </div>
         <div className="flex items-center gap-1">
-          <div className="mr-1 flex rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label="Library view">
-            {([['list', List, 'All tracks'], ['folders', FolderTree, 'Browse folders']] as const).map(([mode, Icon, label]) => (
+          <div className="mr-1 flex rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label={t('lib.view')}>
+            {([['list', List, t('lib.allTracks')], ['folders', FolderTree, t('lib.browseFolders')]] as const).map(([mode, Icon, label]) => (
               <button
                 key={mode}
                 type="button"
@@ -313,7 +318,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
               </button>
             ))}
           </div>
-          <button type="button" className={ICON_BUTTON} onClick={() => void playoutService.rescanLibrary()} disabled={!desktop || library.scanning} title="Rescan folders">
+          <button type="button" className={ICON_BUTTON} onClick={() => void playoutService.rescanLibrary()} disabled={!desktop || library.scanning} title={t('lib.rescan')}>
             {library.scanning ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
           </button>
           <button
@@ -322,7 +327,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
             disabled={!desktop}
             className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
           >
-            <FolderPlus size={14} /> Folders
+            <FolderPlus size={14} /> {t('lib.folders')}
           </button>
         </div>
       </header>
@@ -336,19 +341,19 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
             setQuery(e.target.value);
             scroller.current?.scrollTo({ top: 0 });
           }}
-          placeholder={folder ? 'Search in this folder' : 'Search artist, title, album, genre, year'}
+          placeholder={folder ? t('lib.searchFolder') : t('lib.searchAll')}
           className="h-9 w-full rounded-md border border-rule bg-raise pl-8 pr-3 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-focus"
-          aria-label="Search the library"
+          aria-label={t('lib.searchAria')}
         />
       </div>
 
       {!desktop ? (
-        <Empty>The library needs the desktop app: it reads your music folders from disk.</Empty>
+        <Empty>{t('lib.needsDesktop')}</Empty>
       ) : folders.length === 0 ? (
         <Empty>
-          <span className="text-ink-2">No music folders yet</span>
+          <span className="text-ink-2">{t('lib.noFoldersYet')}</span>
           <Button variant="outline" className="mt-2 border-rule bg-raise text-ink hover:bg-raise-2" onClick={() => void playoutService.addLibraryFolder()}>
-            <FolderPlus size={16} /> Add a folder
+            <FolderPlus size={16} /> {t('lib.addAFolder')}
           </Button>
         </Empty>
       ) : view.mode === 'folders' ? (
@@ -363,25 +368,24 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
       <Dialog open={foldersOpen} onOpenChange={setFoldersOpen}>
         <DialogContent className="border-rule bg-paper-2 text-ink">
           <DialogHeader>
-            <DialogTitle>Library folders</DialogTitle>
+            <DialogTitle>{t('lib.foldersTitle')}</DialogTitle>
             <DialogDescription className="text-ink-2">
-              Folders are scanned with all their subfolders. Tags (artist, title, album, year, genre, BPM) and length are read
-              from the files and cached, so a rescan only reads files that changed.
+              {t('lib.foldersDescription')}
             </DialogDescription>
           </DialogHeader>
           <ul className="space-y-1">
-            {folders.length === 0 && <li className="text-sm text-muted">No folders yet.</li>}
+            {folders.length === 0 && <li className="text-sm text-muted">{t('lib.noFolders')}</li>}
             {folders.map(f => (
               <li key={f} className="flex items-center gap-2 rounded-md border border-rule bg-raise px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate font-mono" title={f}>{f}</span>
-                <button type="button" className={ICON_BUTTON} onClick={() => void playoutService.removeLibraryFolder(f)} title="Remove folder">
+                <button type="button" className={ICON_BUTTON} onClick={() => void playoutService.removeLibraryFolder(f)} title={t('lib.removeFolder')}>
                   <X size={14} />
                 </button>
               </li>
             ))}
           </ul>
           <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2" onClick={() => void playoutService.addLibraryFolder()}>
-            <FolderPlus size={16} /> Add folder
+            <FolderPlus size={16} /> {t('lib.addFolder')}
           </Button>
         </DialogContent>
       </Dialog>
@@ -396,11 +400,12 @@ const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const lastPart = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 
 const Breadcrumb: React.FC<{ folder: string | null; roots: string[]; onChoose: (path: string | null) => void }> = ({ folder, roots, onChoose }) => {
+  const t = useT();
   const trail = folder ? folderTrail(folder, roots) : [];
   return (
-    <nav aria-label="Folder" className="flex min-w-0 items-center gap-0.5 overflow-hidden">
+    <nav aria-label={t('lib.folderNav')} className="flex min-w-0 items-center gap-0.5 overflow-hidden">
       <button type="button" onClick={() => onChoose(null)} className={`shrink-0 rounded px-1.5 py-0.5 hover:bg-raise-2 ${folder ? 'text-muted' : 'text-ink'}`}>
-        All folders
+        {t('lib.allFolders')}
       </button>
       {trail.map((path, i) => (
         <React.Fragment key={path}>
@@ -428,6 +433,7 @@ const FolderTreeView: React.FC<{
 }> = ({ tree, selected, roots, total, onChoose }) => {
   // Library roots start open, other folders closed; `toggled` holds the ones the user flipped.
   // The folder remembered from last time starts with its parents open.
+  const t = useT();
   const [toggled, setToggled] = useState<Set<string>>(() => new Set(selected ? folderTrail(selected, roots).slice(1, -1) : []));
   const isOpen = (path: string, depth: number) => (depth === 0) !== toggled.has(path);
 
@@ -452,7 +458,7 @@ const FolderTreeView: React.FC<{
             type="button"
             onClick={() => toggle(node.path)}
             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted hover:text-ink ${node.children.length ? '' : 'invisible'}`}
-            aria-label={expanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
+            aria-label={expanded ? t('lib.collapse', { name: node.name }) : t('lib.expand', { name: node.name })}
             aria-expanded={expanded}
           >
             <ChevronRight size={13} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
@@ -482,7 +488,7 @@ const FolderTreeView: React.FC<{
         className={`mb-0.5 flex h-7 w-full items-center gap-1.5 rounded px-2 text-sm ${selected === null ? 'bg-raise text-ink' : 'text-ink-2 hover:bg-raise/60 hover:text-ink'}`}
       >
         <LibraryIcon size={14} className="shrink-0 text-muted" />
-        <span>All folders</span>
+        <span>{t('lib.allFolders')}</span>
         <span className="ml-auto font-mono text-xs tabular-nums text-muted">{total}</span>
       </button>
       <ul>{tree.map(node => row(node, 0))}</ul>

@@ -3,9 +3,13 @@ import App from './App.tsx'
 import './index.css'
 import { colorSchemeService } from './services/colorSchemeService'
 import { migrateLegacyPassword } from './services/passwordService'
+import { initLanguage } from './i18n/i18n'
 
 // Set document title
 document.title = 'X-Air Radio Control';
+
+// Page language, and tell the desktop app which one (for its own dialogs)
+initLanguage();
 
 // Initialize color scheme on app load
 colorSchemeService.getCurrentScheme();

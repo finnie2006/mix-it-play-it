@@ -18,6 +18,8 @@ import { BroadcastSettingsDialog } from './BroadcastSettingsDialog';
 import { LayoutMenu } from './LayoutMenu';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
+import { useT } from '@/i18n/useT';
+import type { MessageKey } from '@/i18n/i18n';
 
 interface PlayoutPanelProps {
   isConnected: boolean;
@@ -67,14 +69,15 @@ const useFillHeight = () => {
 type CartwallPlace = PlayoutLayout['cartwall'];
 
 /** Drop zones shown while the cartwall is dragged by its grip. */
-const DROP_ZONES: Array<{ place: CartwallPlace; label: string; area: string }> = [
-  { place: 'under-left', label: 'Under the left panel', area: 'left' },
-  { place: 'under-right', label: 'Under the right panel', area: 'right' },
-  { place: 'bottom', label: 'Full width along the bottom', area: 'full' },
-  { place: 'right', label: 'Right side, full height', area: 'side' },
+const DROP_ZONES: Array<{ place: CartwallPlace; label: MessageKey; area: string }> = [
+  { place: 'under-left', label: 'panel.dropUnderLeft', area: 'left' },
+  { place: 'under-right', label: 'panel.dropUnderRight', area: 'right' },
+  { place: 'bottom', label: 'panel.dropBottom', area: 'full' },
+  { place: 'right', label: 'panel.dropRight', area: 'side' },
 ];
 
 export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerModel, channelNames, extraActions }) => {
+  const t = useT();
   const playout = usePlayout();
   const { toast } = useToast();
   const [editing, setEditing] = useState<PlayoutTrack | null>(null);
@@ -92,17 +95,17 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
 
   useEffect(() => playoutService.warmUp(), []);
 
-  const channelLabel = (channel: number) => (channelNames[channel] ? `Ch ${channel} ${channelNames[channel]}` : `Ch ${channel}`);
+  const channelLabel = (channel: number) => (channelNames[channel] ? t('panel.channelNamed', { channel, name: channelNames[channel] }) : t('panel.channel', { channel }));
 
   const playingDecks = useMemo(
     () => new Set<DeckId>(deckIds.filter(id => playout.decks[id].status === 'playing')),
     [playout.decks, deckIds],
   );
 
-  const refuse = (message: string) => toast({ title: 'Not loaded', description: message, variant: 'destructive' });
+  const refuse = (message: string) => toast({ title: t('panel.notLoaded'), description: message, variant: 'destructive' });
 
   const dropIntoDeck = (deck: DeckId, itemId: string) => {
-    if (!playoutService.loadItemIntoDeck(deck, itemId)) refuse(`Player ${deck} is playing. Stop it first.`);
+    if (!playoutService.loadItemIntoDeck(deck, itemId)) refuse(t('panel.playerPlaying', { id: deck }));
   };
 
   const dropFilesIntoDeck = (deck: DeckId, event: React.DragEvent) => {
@@ -166,7 +169,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
       <Splitter
         direction="vertical"
         containerRef={columnRef}
-        label="Cartwall height"
+        label={t('panel.cartwallHeight')}
         onDrag={(pos, size) => update({ cartwallSize: Math.round(Math.min(size - MIN_PANEL, Math.max(MIN_CARTWALL, size - pos))) })}
         onReset={() => update({ cartwallSize: DEFAULT_LAYOUT.cartwallSize })}
       />
@@ -185,7 +188,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
       <Splitter
         direction="horizontal"
         containerRef={middleRef}
-        label={layout.libraryFirst ? 'Library width' : 'Playlist width'}
+        label={layout.libraryFirst ? t('panel.libraryWidth') : t('panel.playlistWidth')}
         onDrag={(pos, size) => update({ split: Math.min(0.8, Math.max(0.2, pos / size)) })}
         onReset={() => update({ split: DEFAULT_LAYOUT.split })}
       />
@@ -212,7 +215,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             event.dataTransfer.dropEffect = 'move';
             setDropTarget(zone.place);
           }}
-          onDragLeave={() => setDropTarget(t => (t === zone.place ? null : t))}
+          onDragLeave={() => setDropTarget(target => (target === zone.place ? null : target))}
           onDrop={event => {
             event.preventDefault();
             update({ cartwall: zone.place, cartwallSize: null });
@@ -223,8 +226,8 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             dropTarget === zone.place ? 'border-focus bg-info-soft text-ink' : 'border-rule-2 bg-paper-2 text-ink-2'
           } ${layout.cartwall === zone.place ? 'opacity-50' : ''}`}
         >
-          {zone.label}
-          {layout.cartwall === zone.place ? ' (now)' : ''}
+          {t(zone.label)}
+          {layout.cartwall === zone.place ? t('panel.now') : ''}
         </div>
       ))}
     </div>
@@ -234,17 +237,17 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-ink">Playout</h2>
+          <h2 className="text-xl font-semibold text-ink">{t('panel.title')}</h2>
           <p className="text-sm text-muted">
             {playout.settings.automation && singleAutomationDeck(playout.settings)
-              ? `Automation runs through player ${singleAutomationDeck(playout.settings)}: the next item is preloaded and takes over at start next, or when the item ends. The other players are free.`
+              ? t('panel.autoSingle', { id: singleAutomationDeck(playout.settings) ?? '' })
               : playout.settings.automation
-              ? 'Automation is on: the next item starts at the start-next point of the one on air, or when it ends.'
+              ? t('panel.autoOn')
               : anyFaderStart
               ? isConnected
-                ? 'Fader start is live: open a linked fader to start, close it to stop.'
-                : 'Fader start works once the mixer is connected. Until then, use the buttons.'
-              : 'Link players and the cartwall to mixer faders under “Outputs & fader start”.'}
+                ? t('panel.faderLive')
+                : t('panel.faderWaiting')
+              : t('panel.faderHint')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -252,26 +255,26 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             type="button"
             onClick={() => playoutService.setAutomation(!playout.settings.automation)}
             aria-pressed={playout.settings.automation}
-            title={playout.settings.automation ? 'Switch automation off: items only start by hand or fader' : 'Start the next item automatically at start next'}
+            title={playout.settings.automation ? t('panel.autoOffTitle') : t('panel.autoOnTitle')}
             className={`flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-semibold transition-colors ${
               playout.settings.automation
                 ? 'border-ok bg-ok text-on-fill hover:opacity-90'
                 : 'border-rule bg-paper-2 text-ink hover:bg-raise'
             }`}
           >
-            <Bot size={16} /> {playout.settings.automation ? 'Automation on' : 'Automation'}
+            <Bot size={16} /> {playout.settings.automation ? t('panel.automationOn') : t('panel.automation')}
           </button>
           <Select
             value={singleAutomationDeck(playout.settings) ?? 'all'}
             onValueChange={value => playoutService.setAutomationDeck(value === 'all' ? null : (value as DeckId))}
           >
-            <SelectTrigger className="h-9 w-auto gap-2 border-rule bg-paper-2 text-ink" aria-label="Automation runs through" title="Which players automation uses">
+            <SelectTrigger className="h-9 w-auto gap-2 border-rule bg-paper-2 text-ink" aria-label={t('panel.automationThrough')} title={t('panel.automationWhich')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="border-rule bg-paper-2">
-              <SelectItem value="all" className="text-ink hover:bg-raise-2">All players</SelectItem>
+              <SelectItem value="all" className="text-ink hover:bg-raise-2">{t('panel.allPlayers')}</SelectItem>
               {deckIds.map(id => (
-                <SelectItem key={id} value={id} className="text-ink hover:bg-raise-2">Player {id} only</SelectItem>
+                <SelectItem key={id} value={id} className="text-ink hover:bg-raise-2">{t('panel.playerOnly', { id })}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -298,7 +301,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
               <Splitter
                 direction="horizontal"
                 containerRef={rowRef}
-                label="Cartwall width"
+                label={t('panel.cartwallWidth')}
                 onDrag={(pos, size) => update({ cartwallSize: Math.round(Math.min(size * 0.6, Math.max(220, size - pos))) })}
                 onReset={() => update({ cartwallSize: DEFAULT_LAYOUT.cartwallSize })}
               />
@@ -315,7 +318,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
                   <Splitter
                     direction="vertical"
                     containerRef={fillRef}
-                    label="Cartwall height"
+                    label={t('panel.cartwallHeight')}
                     onDrag={(pos, size) => {
                       // Grow only as far as the playlist and library can give (they keep 20rem)
                       const cart = cartRef.current?.getBoundingClientRect().height ?? 0;

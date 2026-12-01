@@ -14,7 +14,7 @@ jobs:
     
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
         include:
           - os: ubuntu-latest
             build_command: npm run electron:build:linux
@@ -31,7 +31,15 @@ jobs:
               dist-electron/*.exe
               dist-electron/*.exe.blockmap
               dist-electron/latest.yml
-              dist-electron/latest.yml
+          - os: macos-latest
+            build_command: npm run electron:build:mac
+            artifact_name: mac-build
+            # Not signed: macOS asks to confirm the first start (see README). The zip and
+            # latest-mac.yml are there for electron-updater once the app is signed.
+            artifact_path: |
+              dist-electron/*.dmg
+              dist-electron/*.zip
+              dist-electron/latest-mac.yml
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -63,6 +71,8 @@ jobs:
         run: ${{ matrix.build_command }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No Apple Developer certificate: do not look for a signing identity (arm64 gets an ad-hoc signature)
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -95,5 +105,6 @@ jobs:
           files: |
             artifacts/linux-build/*
             artifacts/windows-build/*
+            artifacts/mac-build/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

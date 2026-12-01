@@ -31,8 +31,7 @@ describe('sync server playout commands', () => {
     const server = new CloudSyncServer(18998, KEY);
     const handler = vi.fn(async (command: { type: string }) => (command.type === 'stopCarts' ? { ok: true } : { ok: false, status: 403, error: 'off' }));
     server.setCommandHandler(handler);
-    server.start();
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await server.start();
     const post = (command: unknown) => fetch('http://127.0.0.1:18998/api/playout/command', {
       method: 'POST',
       headers: { Authorization: `Bearer ${KEY}`, 'X-Device-Id': 'dev-9', 'X-Device-Name': 'Studio 3', 'Content-Type': 'application/json' },
@@ -47,6 +46,20 @@ describe('sync server playout commands', () => {
       expect(await refused.json()).toEqual({ ok: false, error: 'off' });
     } finally {
       server.stop();
+    }
+  });
+});
+
+describe('sync server start', () => {
+  it('rejects when its port is already taken, so the app can say so', async () => {
+    const first = new CloudSyncServer(18997, KEY);
+    await first.start();
+    const second = new CloudSyncServer(18997, KEY);
+    try {
+      await expect(second.start()).rejects.toMatchObject({ code: 'EADDRINUSE' });
+      expect(second.isRunning).toBe(false);
+    } finally {
+      first.stop();
     }
   });
 });

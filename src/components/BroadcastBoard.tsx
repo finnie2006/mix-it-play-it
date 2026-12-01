@@ -9,6 +9,7 @@ import { channelLabelClass } from '@/lib/broadcastStatus';
 import { formatTime } from '@/lib/utils';
 import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
 import type { VUMeterData } from '@/services/vuMeterService';
+import { useT } from '@/i18n/useT';
 
 const SILENT_DB = -90;
 
@@ -38,6 +39,7 @@ interface BroadcastBoardProps {
 
 /** The broadcasting dashboard body, from plain data: on-air bar, playout, meters, clock and status. */
 export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterData, firmwareVersion, large, nowPlaying, onAirControls }) => {
+  const t = useT();
   const { channels, mics, bus } = snapshot;
   const level = (index: number) => meterData?.channels[index] || SILENT_DB;
   const mainLR = [level(36), level(37)];
@@ -46,10 +48,10 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
   const busMeters = meterData && bus.enabled && meterData.buses ? (bus.isStereo ? [busLevel, busLevel] : [busLevel]) : [];
 
   const technical: Array<[string, string]> = [
-    ['Firmware', firmwareVersion ?? '…'],
+    [t('board.firmware'), firmwareVersion ?? '…'],
     ...snapshot.technical,
-    ['Channels monitored', String(meterData?.channels.length || 0)],
-    ['Last meter update', meterData ? formatTime(new Date(meterData.timestamp), snapshot.use24Hour) : '—'],
+    [t('board.channelsMonitored'), String(meterData?.channels.length || 0)],
+    [t('board.lastMeterUpdate'), meterData ? formatTime(new Date(meterData.timestamp), snapshot.use24Hour) : '—'],
   ];
 
   // PGM gets the most room: it is what goes on air
@@ -84,7 +86,7 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
         style={{ '--dashboard-columns': columns } as React.CSSProperties}
       >
         <MeterCard
-          title={snapshot.hasMappings ? 'Mapped Channels' : 'Input Channels'}
+          title={snapshot.hasMappings ? t('board.mappedChannels') : t('board.inputChannels')}
           icon={<Activity size={large ? 24 : 20} />}
           large={large}
           className={cardHeight}
@@ -126,7 +128,7 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
 
         {mics.length > 0 && (
           <MeterCard
-            title={`Microphones (${mics.length})`}
+            title={t('board.microphones', { count: mics.length })}
             icon={<Mic size={large ? 24 : 20} />}
             large={large}
             className={cardHeight}
@@ -148,7 +150,7 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
                 </div>
               ))}
               {mics.length > 8 && (
-                <div className="text-center text-xs text-muted">+{mics.length - 8} more channels</div>
+                <div className="text-center text-xs text-muted">{t('board.moreChannels', { count: mics.length - 8 })}</div>
               )}
             </div>
           </MeterCard>
@@ -161,7 +163,7 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
         </Card>
 
         <MeterCard
-          title={`${snapshot.mainLabel} Output`}
+          title={t('board.output', { name: snapshot.mainLabel })}
           icon={<Activity size={large ? 24 : 20} />}
           large={large}
           className={cardHeight}
@@ -182,7 +184,7 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
 
         {bus.enabled && (
           <MeterCard
-            title={`${bus.label} Output`}
+            title={t('board.output', { name: bus.label })}
             icon={<Activity size={large ? 24 : 20} />}
             large={large}
             className={cardHeight}

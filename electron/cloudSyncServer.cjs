@@ -50,10 +50,11 @@ class CloudSyncServer {
     this.isRunning = false;
   }
 
+  /** Resolves once the server listens; rejects when it cannot (e.g. EADDRINUSE: the port is taken). */
   start() {
     if (this.isRunning) {
       console.log(`☁️ Studio Sync server already running on port ${this.port}`);
-      return;
+      return Promise.resolve();
     }
 
     this.server = http.createServer((req, res) => {
@@ -135,15 +136,20 @@ class CloudSyncServer {
       }
     });
 
-    this.server.listen(this.port, () => {
-      this.isRunning = true;
-      console.log(`☁️ Studio Sync server started on http://localhost:${this.port}`);
-      console.log(`☁️ Other computers can connect to: http://<this-computer-ip>:${this.port}`);
-    });
-
-    this.server.on('error', (error) => {
-      console.error('☁️ Studio Sync server error:', error);
-      this.isRunning = false;
+    return new Promise((resolve, reject) => {
+      let listening = false;
+      this.server.on('error', (error) => {
+        console.error('☁️ Studio Sync server error:', error);
+        this.isRunning = false;
+        if (!listening) reject(error);
+      });
+      this.server.listen(this.port, () => {
+        listening = true;
+        this.isRunning = true;
+        console.log(`☁️ Studio Sync server started on http://localhost:${this.port}`);
+        console.log(`☁️ Other computers can connect to: http://<this-computer-ip>:${this.port}`);
+        resolve();
+      });
     });
   }
 

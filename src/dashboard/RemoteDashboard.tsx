@@ -7,6 +7,8 @@ import { BridgeClient } from '@/services/bridgeClient';
 import { colorSchemeService } from '@/services/colorSchemeService';
 import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
 import type { VUMeterData } from '@/services/vuMeterService';
+import { setLanguageOverride } from '@/i18n/i18n';
+import { useT } from '@/i18n/useT';
 
 type Phase = 'connecting' | 'offline' | 'waiting' | 'live';
 
@@ -25,6 +27,7 @@ const Message: React.FC<{ title: string; children: React.ReactNode; pulse?: bool
  * View only: it shows what the studio app shows and cannot change anything.
  */
 export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean; isLocal: boolean }> = ({ bridge, hasToken, isLocal }) => {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>('connecting');
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [meterData, setMeterData] = useState<VUMeterData | null>(null);
@@ -60,16 +63,25 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
     };
   }, [bridge]);
 
-  // Follow the studio app's colour scheme
+  // Follow the studio app's colour scheme and language
   const scheme = snapshot?.colorScheme;
   useEffect(() => {
     if (scheme) colorSchemeService.showScheme(scheme);
   }, [scheme]);
+  const language = snapshot?.language;
+  useEffect(() => setLanguageOverride(language), [language]);
 
   useEffect(() => {
-    const sync = () => setIsFullscreen(!!document.fullscreenElement);
+    // The desktop app's dashboard window is fullscreen as a window, not through the page
+    const sync = () => setIsFullscreen(!!document.fullscreenElement
+      || (window.innerWidth >= window.screen.width && window.innerHeight >= window.screen.height));
+    sync();
     document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      window.removeEventListener('resize', sync);
+    };
   }, []);
 
   const toggleFullscreen = () => {
@@ -78,24 +90,24 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
   };
 
   if (phase === 'connecting') {
-    return <Message title="Connecting to the studio" pulse>Opening the connection to the bridge…</Message>;
+    return <Message title={t('remote.connecting')} pulse>{t('remote.opening')}</Message>;
   }
   if (phase === 'offline') {
     return (
-      <Message title="No connection to the studio" pulse>
-        <p>Retrying automatically.</p>
+      <Message title={t('remote.offline')} pulse>
+        <p>{t('remote.retrying')}</p>
         {!isLocal && !hasToken && (
           <p>
-            From another computer the address needs the access token:{' '}
-            <code className="font-mono text-ink">/dashboard?token=…</code>. It is under Advanced Settings → Network Access in the app.
+            {t('remote.needsToken')}{' '}
+            <code className="font-mono text-ink">/dashboard?token=…</code>. {t('remote.tokenWhere')}
           </p>
         )}
-        {!isLocal && hasToken && <p>Check that the token is current and that network access is still on.</p>}
+        {!isLocal && hasToken && <p>{t('remote.checkToken')}</p>}
       </Message>
     );
   }
   if (phase === 'waiting' || !snapshot) {
-    return <Message title="Waiting for the studio app" pulse>The bridge is running, but X-Air Radio Control is not sending its dashboard yet.</Message>;
+    return <Message title={t('remote.waiting')} pulse>{t('remote.notSending')}</Message>;
   }
 
   const large = isFullscreen;
@@ -103,7 +115,7 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
     <button
       onClick={toggleFullscreen}
       className={`rounded-lg border p-2 transition-colors ${snapshot.onAir.openMics.length > 0 ? 'border-on-fill/40 hover:bg-on-fill/15' : 'border-rule bg-paper-2 text-ink hover:bg-raise'}`}
-      title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+      title={isFullscreen ? t('fullscreen.exitShort') : t('fullscreen.enter')}
     >
       {isFullscreen ? <Minimize size={20} /> : <Maximize size={20} />}
     </button>
@@ -114,7 +126,7 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
       {snapshot.silence.active && (
         <div role="alert" className="flex items-center gap-3 rounded-lg border border-bad bg-bad px-6 py-3 text-on-fill animate-pulse">
           <AlertTriangle size={24} />
-          <span className="text-lg font-semibold">SILENCE DETECTED</span>
+          <span className="text-lg font-semibold">{t('silence.banner')}</span>
         </div>
       )}
       <BroadcastBoard

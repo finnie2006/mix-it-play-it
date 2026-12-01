@@ -66,6 +66,9 @@ also drive mAirList, RadioDJ or anything with an HTTP API.
 - As-run log: every item that went on air, as a daily CSV for royalty reports
 - Now playing: to a text file (encoder, OBS), a webhook, or the Icecast/Shoutcast stream title
 - Connection alert when the mixer or the bridge drops out
+- Stays awake: while something is on air or automation runs, the computer does not go to sleep
+- One app per computer: starting it again brings the running app to the front, and a bridge
+  port taken by another program is reported instead of failing silently
 
 ### Radio
 - Fader start for other software: a fader moving up or down (or a mute) sends a command to
@@ -84,8 +87,10 @@ also drive mAirList, RadioDJ or anything with an HTTP API.
 - Fullscreen mode (F11) with optional password-protected exit
 - Password protection for settings
 - Colour schemes, including a Windows Classic theme
+- English and Dutch (follows the system language; switch under **Advanced → Language**)
+- Dashboard window: the broadcasting dashboard fullscreen on a second screen, reopened at the next start
 - Studio Sync between studio computers on the local network (see below)
-- Automatic updates from GitHub releases (installer and AppImage). The app never restarts
+- Automatic updates from GitHub releases (Windows installer and AppImage). The app never restarts
   for an update while something is on air
 
 <p align="center">
@@ -157,6 +162,9 @@ All endpoints, the access rules and remote use (with a token) are in
 1. **Download** the latest release from the [Releases](https://github.com/finnie2006/mix-it-play-it/releases) page:
    - Windows: installer (`…-setup.exe`) or portable (`…-portable.exe`)
    - Linux: `….AppImage` (make it executable: `chmod +x X-Air-Radio-Control-*.AppImage`)
+   - macOS (experimental): `…-mac-arm64.dmg` for Apple Silicon, `…-mac-x64.dmg` for Intel. The
+     app is not signed, so macOS refuses the first start: right-click the app → *Open*, or run
+     `xattr -cr "/Applications/X-Air Radio Control.app"`. Updates on macOS are downloaded by hand.
 2. **Install** and launch the app. The Windows installer asks:
    - for **only you** or **all users** (all users needs administrator rights)
    - the install folder
@@ -208,7 +216,7 @@ close button; while a player or cart is playing it asks first.
 
 ## System Requirements
 
-- **OS**: Windows 10/11 or Linux (AppImage). macOS builds are possible but untested.
+- **OS**: Windows 10/11 or Linux (AppImage). macOS (Apple Silicon and Intel) is built but experimental: not signed, and multichannel audio routing (PipeWire) is Linux only.
 - **Audio**: any sound card or USB interface. Choosing single channel pairs of a multichannel
   interface (XR18 USB) needs Linux with PipeWire; on Windows you choose from the devices the
   driver offers.
@@ -223,12 +231,14 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- [RELEASE_NOTES_v2.0.1.md](RELEASE_NOTES_v2.0.1.md), [RELEASE_NOTES_v2.0.0.md](RELEASE_NOTES_v2.0.0.md), [RELEASE_NOTES_v1.0.0.md](RELEASE_NOTES_v1.0.0.md)
+- Release notes: [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 
 The OSC bridge runs inside the app and by default only accepts connections from this computer
-(`127.0.0.1:8080`). To let other computers in (a second studio PC, or Companion on another
+(`127.0.0.1:8080`). When another program already uses port 8080, the bridge moves to the first free
+port from 8082 to 8090, says so on screen and keeps that port from then on (`BRIDGE_PORT` fixes
+the port instead). To let other computers in (a second studio PC, or Companion on another
 machine), turn on **Advanced → Network Access**. The app generates an access token that the other
 computers must send. The change takes effect immediately, and turning it off or changing the
 token disconnects remote clients at once. For headless use, `BRIDGE_HOST` / `BRIDGE_TOKEN` still
@@ -240,7 +250,7 @@ work and take precedence over the app setting. See [bridge-server/README.md](bri
 npm run electron:build:current   # current platform
 npm run electron:build:win       # Windows (installer + portable)
 npm run electron:build:linux     # Linux AppImage
-npm run electron:build:mac       # macOS (untested)
+npm run electron:build:mac       # macOS dmg + zip, arm64 and x64 (experimental)
 npm run electron:portable        # Windows portable only
 ```
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { WifiOff } from 'lucide-react';
 import { bridgeClient } from '@/services/bridgeClient';
+import { useT } from '@/i18n/useT';
 
 interface ConnectionAlertProps {
   /** Connected to the mixer and the mixer answered. */
@@ -16,6 +17,7 @@ const BRIDGE_GRACE_MS = 3000;
  * start/stop and the on-air light depend on them; the playout itself keeps playing.
  */
 export const ConnectionAlert: React.FC<ConnectionAlertProps> = ({ mixerReady }) => {
+  const t = useT();
   const [mixerWasReady, setMixerWasReady] = useState(false);
   const [bridgeWasOpen, setBridgeWasOpen] = useState(false);
   const [bridgeDown, setBridgeDown] = useState(false);
@@ -53,15 +55,15 @@ export const ConnectionAlert: React.FC<ConnectionAlertProps> = ({ mixerReady }) 
   }, [problem]);
 
   if (!problem || (bridgeDown && !bridgeWasOpen && !mixerLost)) return null;
-  const what = mixerLost && bridgeDown && bridgeWasOpen ? 'Mixer and bridge connection lost' : mixerLost ? 'Mixer connection lost' : 'Bridge connection lost';
+  const what = mixerLost && bridgeDown && bridgeWasOpen ? t('alert.bothLost') : mixerLost ? t('alert.mixerLost') : t('alert.bridgeLost');
 
   return (
     <div role="alert" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-bad px-4 py-2 text-on-fill">
       <WifiOff size={18} className="shrink-0" />
       <span className="font-semibold">{what}</span>
-      <span className="font-mono text-sm tabular-nums opacity-80">{seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min`}</span>
+      <span className="font-mono text-sm tabular-nums opacity-80">{seconds < 60 ? t('alert.seconds', { count: seconds }) : t('alert.minutes', { count: Math.floor(seconds / 60) })}</span>
       <span className="text-sm opacity-90">
-        Fader start, START/STOP on the tablet and the on-air light do not work until it is back. The playout keeps playing.
+        {t('alert.consequence')}
       </span>
     </div>
   );

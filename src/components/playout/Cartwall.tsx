@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { FaderBadge } from './FaderBadge';
 import { cartColors } from '@/lib/playout/cartColors';
+import { useT } from '@/i18n/useT';
 
 /** Keyboard keys for the carts, in grid order. */
 const HOTKEYS = '1234567890QWERTYUIOPASDFGHJKLZXCVBNM';
@@ -34,6 +35,7 @@ interface CartwallProps {
 }
 
 export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false, onMoveStart, onMoveEnd, faderChannel, faderOpen, channelLabel, onEditMix }) => {
+  const t = useT();
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState<CartSlot | null>(null);
   const [dragFrom, setDragFrom] = useState<string | null>(null);
@@ -64,7 +66,7 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
   };
 
   return (
-    <section aria-label="Cartwall" className="flex h-full flex-col rounded-lg border border-rule bg-paper-2">
+    <section aria-label={t('cart.title')} className="flex h-full flex-col rounded-lg border border-rule bg-paper-2">
       <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-2.5">
         <div className="flex items-center gap-2">
           {onMoveStart ? (
@@ -78,15 +80,15 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
               }}
               onDragEnd={() => onMoveEnd?.()}
               className="-ml-1.5 flex h-6 w-5 cursor-grab items-center justify-center rounded text-muted hover:bg-raise-2 hover:text-ink active:cursor-grabbing"
-              title="Drag to move the cartwall"
-              aria-label="Move the cartwall"
+              title={t('cart.dragTitle')}
+              aria-label={t('cart.moveAria')}
               role="button"
             >
               <GripVertical size={14} />
             </span>
           ) : null}
           <LayoutGrid size={18} className="text-muted" />
-          <h3 className="font-semibold text-ink">Cartwall</h3>
+          <h3 className="font-semibold text-ink">{t('cart.title')}</h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <FaderBadge channel={faderChannel} open={faderOpen} label={channelLabel} />
@@ -96,7 +98,7 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
             disabled={!anyPlaying}
             className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
           >
-            <Square size={14} /> Stop all
+            <Square size={14} /> {t('cart.stopAll')}
           </button>
           <button
             type="button"
@@ -104,14 +106,14 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
             aria-pressed={editMode}
             className={`flex items-center gap-1 rounded px-2 py-1 text-sm ${editMode ? 'bg-primary text-on-fill' : 'text-ink-2 hover:bg-raise-2 hover:text-ink'}`}
           >
-            <Pencil size={14} /> {editMode ? 'Done' : 'Edit'}
+            <Pencil size={14} /> {editMode ? t('cart.done') : t('cart.edit')}
           </button>
         </div>
       </header>
 
       {faderChannel !== null && !faderOpen && anyPlaying && (
         <div className="flex items-center gap-2 border-b border-rule bg-warn-soft px-4 py-2 text-sm text-warn">
-          <AlertTriangle size={14} /> A cart is playing while the cartwall fader is closed
+          <AlertTriangle size={14} /> {t('cart.faderClosedWarning')}
         </div>
       )}
 
@@ -152,7 +154,7 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
                 playing ? 'border-ok' : editMode ? 'border-dashed border-rule-2' : slot.track ? 'border-transparent' : 'border-dashed border-rule'
               } ${slot.track ? '' : 'bg-paper-3/60 hover:border-rule-2'}`}
               style={{ backgroundColor: slot.track ? colors.ground : undefined }}
-              aria-label={slot.track ? `${playing ? 'Stop' : 'Play'} ${slot.label || slot.track.title}` : `Empty cart ${index + 1}, click to assign`}
+              aria-label={slot.track ? t(playing ? 'cart.stopAria' : 'cart.playAria', { name: slot.label || slot.track.title }) : t('cart.emptyAria', { number: index + 1 })}
             >
               {playing && (
                 <span className="absolute inset-y-0 left-0 bg-ok/25" style={{ width: `${progress * 100}%` }} aria-hidden />
@@ -162,7 +164,7 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
                   className={`line-clamp-2 text-sm font-semibold leading-tight ${slot.track ? 'text-ink' : 'text-muted'}`}
                   style={slot.track && !playing ? { color: colors.accent } : undefined}
                 >
-                  {slot.track ? slot.label || slot.track.title : editMode ? 'Assign…' : ''}
+                  {slot.track ? slot.label || slot.track.title : editMode ? t('cart.assign') : ''}
                 </span>
                 {hotkey && <kbd className="rounded bg-paper-3/70 px-1 font-mono text-[0.65rem] text-muted">{hotkey}</kbd>}
               </span>
@@ -193,6 +195,7 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
 };
 
 const CartEditor: React.FC<{ cart: CartSlot | null; onClose: () => void; onEditMix: (track: NonNullable<CartSlot['track']>) => void }> = ({ cart, onClose, onEditMix }) => {
+  const t = useT();
   const [label, setLabel] = useState('');
   const [color, setColor] = useState<CartColor>('grey');
   const [loop, setLoop] = useState(false);
@@ -230,22 +233,22 @@ const CartEditor: React.FC<{ cart: CartSlot | null; onClose: () => void; onEditM
     <Dialog open={!!cart} onOpenChange={open => !open && close()}>
       <DialogContent className="border-rule bg-paper-2 text-ink">
         <DialogHeader>
-          <DialogTitle>Cart</DialogTitle>
-          <DialogDescription className="text-ink-2">Pick a jingle, bed or effect for this cart. You can also drop a file straight onto a cart.</DialogDescription>
+          <DialogTitle>{t('cart.dialogTitle')}</DialogTitle>
+          <DialogDescription className="text-ink-2">{t('cart.dialogDescription')}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>Audio</Label>
+            <Label>{t('cart.audio')}</Label>
             <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1 truncate rounded-md border border-rule bg-raise px-3 py-2 text-sm" title={track?.path}>
-                {track ? track.title : <span className="text-muted">No file</span>}
+                {track ? track.title : <span className="text-muted">{t('cart.noFile')}</span>}
               </div>
               <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2" onClick={() => void choose()}>
-                Choose…
+                {t('cart.choose')}
               </Button>
               {track && (
                 <Button variant="ghost" className="text-muted hover:bg-raise-2 hover:text-ink" onClick={() => setTrack(null)}>
-                  Clear
+                  {t('cart.clear')}
                 </Button>
               )}
             </div>
@@ -255,31 +258,31 @@ const CartEditor: React.FC<{ cart: CartSlot | null; onClose: () => void; onEditM
                 className="h-8 px-2 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink"
                 disabled={!track || track.id !== cart?.track?.id}
                 onClick={() => track && onEditMix(track)}
-                title={track && track.id !== cart?.track?.id ? 'Save the cart first' : undefined}
+                title={track && track.id !== cart?.track?.id ? t('cart.saveFirst') : undefined}
               >
-                <SlidersHorizontal size={14} /> Mix editor (cue in/out, fades)
+                <SlidersHorizontal size={14} /> {t('cart.mixEditor')}
               </Button>
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="cart-label">Label</Label>
+            <Label htmlFor="cart-label">{t('cart.label')}</Label>
             <Input
               id="cart-label"
               value={label}
               onChange={e => setLabel(e.target.value)}
-              placeholder={track?.title ?? 'Uses the file name'}
+              placeholder={track?.title ?? t('cart.labelPlaceholder')}
               className="border-rule bg-raise text-ink"
             />
           </div>
           <div className="space-y-2">
-            <Label>Colour</Label>
+            <Label>{t('cart.colour')}</Label>
             <div className="flex flex-wrap gap-2">
               {CART_COLORS.map(c => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setColor(c)}
-                  aria-label={c}
+                  aria-label={t(`cart.color.${c}`)}
                   aria-pressed={color === c}
                   className={`h-8 w-8 rounded-md border-2 ${color === c ? 'border-ink' : 'border-transparent'}`}
                   style={{ backgroundColor: cartColors(c).accent }}
@@ -289,12 +292,12 @@ const CartEditor: React.FC<{ cart: CartSlot | null; onClose: () => void; onEditM
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Switch checked={loop} onCheckedChange={setLoop} />
-            Loop (for beds): keeps playing until you press it again
+            {t('cart.loop')}
           </label>
         </div>
         <DialogFooter>
-          <Button variant="ghost" className="text-ink-2 hover:bg-raise-2 hover:text-ink" onClick={close}>Cancel</Button>
-          <Button onClick={save} className="bg-primary text-on-fill hover:opacity-90">Save</Button>
+          <Button variant="ghost" className="text-ink-2 hover:bg-raise-2 hover:text-ink" onClick={close}>{t('common.cancel')}</Button>
+          <Button onClick={save} className="bg-primary text-on-fill hover:opacity-90">{t('common.save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

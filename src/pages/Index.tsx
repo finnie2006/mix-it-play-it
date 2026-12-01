@@ -25,22 +25,28 @@ import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
+import { useT } from '@/i18n/useT';
+import { DashboardWindowButton } from '@/components/DashboardWindowButton';
+import { localBridgePort } from '@/lib/bridgePort';
 
 // Loaded on first use: keeps the startup bundle small
 const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').then(m => ({ default: m.ConfigurationPanel })));
 const RTAAnalyzer = lazy(() => import('@/components/rta/RTAAnalyzer').then(m => ({ default: m.RTAAnalyzer })));
 const SetupWizard = lazy(() => import('@/components/SetupWizard').then(m => ({ default: m.SetupWizard })));
 
-const TabFallback = () => <div className="py-12 text-center text-sm text-muted">Loading…</div>;
+const TabFallback = () => {
+  const t = useT();
+  return <div className="py-12 text-center text-sm text-muted">{t('common.loading')}</div>;
+};
 
 const HEADER_BUTTON_CLASS = 'gap-2 border-rule bg-paper-2 text-ink hover:bg-raise hover:text-ink';
 
 const MAIN_TABS = [
-  { value: 'dashboard', label: 'Mixer Dashboard', icon: SlidersHorizontal },
-  { value: 'playout', label: 'Playout', icon: Disc3 },
-  { value: 'meters', label: 'VU Meters & Clock', icon: Gauge },
-  { value: 'rta', label: 'RTA Analyzer', icon: AudioLines },
-  { value: 'config', label: 'Configuration', icon: Settings },
+  { value: 'dashboard', label: 'tabs.dashboard', icon: SlidersHorizontal },
+  { value: 'playout', label: 'tabs.playout', icon: Disc3 },
+  { value: 'meters', label: 'tabs.meters', icon: Gauge },
+  { value: 'rta', label: 'tabs.rta', icon: AudioLines },
+  { value: 'config', label: 'tabs.config', icon: Settings },
 ] as const;
 
 // Active tab follows the selected color scheme
@@ -63,6 +69,7 @@ const loadAutoConnectSettings = (): AutoConnectSettings | null => {
 };
 
 const Index = () => {
+  const t = useT();
   const [autoConnect] = useState(loadAutoConnectSettings);
   const [mixerIP, setMixerIP] = useState(autoConnect?.ip ?? '');
   const [mixerModel, setMixerModel] = useState<'X-Air 16' | 'X-Air 18'>('X-Air 18');
@@ -136,6 +143,15 @@ const Index = () => {
     toast({ title: `${client} (Studio Sync)`, description: text.charAt(0).toUpperCase() + text.slice(1) });
   }), [toast]);
 
+  // The bridge moved off 8080 at this start: outside devices need the new port
+  useEffect(() => {
+    if (!window.electronAPI?.bridgePortMoved) return;
+    const port = localBridgePort();
+    toast({ title: t('bridgePort.movedTitle', { port }), description: t('bridgePort.movedDescription', { port }), duration: 30_000 });
+    // Once per start
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Reload mappings when returning to the dashboard to pick up new settings
   const handleTabChange = (value: string) => {
     setCurrentTab(value);
@@ -185,7 +201,7 @@ const Index = () => {
             </div>
             <div className="classic-window-controls flex">
               <button className="win-btn win-minimize" disabled><span>_</span></button>
-              <button className="win-btn win-maximize" onClick={toggleFullscreen} title="Toggle Fullscreen"><span>{isFullscreen ? '❐' : '□'}</span></button>
+              <button className="win-btn win-maximize" onClick={toggleFullscreen} title={t('header.toggleFullscreen')}><span>{isFullscreen ? '❐' : '□'}</span></button>
               <button className="win-btn win-close" disabled><span>×</span></button>
             </div>
           </div>
@@ -198,14 +214,14 @@ const Index = () => {
                 </span>
                 X-Air Radio Control
               </h1>
-              <p className="text-muted app-header-subtitle text-sm">Professional X-Air 16/18 control for radio broadcasting</p>
+              <p className="text-muted app-header-subtitle text-sm">{t('header.subtitle')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 app-header-actions w-full md:w-auto justify-end">
               {compactHeader && <SceneQuickSwitcher isConnected />}
               <UpdateNotice className={HEADER_BUTTON_CLASS} />
               <Button variant="outline" className={HEADER_BUTTON_CLASS} onClick={() => setIsWizardOpen(true)}>
                 <Wand2 size={16} />
-                Setup Wizard
+                {t('header.setupWizard')}
               </Button>
               <CloudSyncModal />
               <AdvancedSettingsModal onAutoConnectChange={handleAutoConnectChange} />
@@ -248,7 +264,7 @@ const Index = () => {
               {MAIN_TABS.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
                   <Icon size={16} />
-                  {label}
+                  {t(label)}
                 </TabsTrigger>
               ))}
             </TabsList>
@@ -292,23 +308,26 @@ const Index = () => {
                 <div className="flex justify-between items-center">
                   <div>
                     <h2 className="text-xl font-semibold text-ink">
-                      VU Meters & Clock - {isEndUserMode ? 'End User Mode' : 'Admin Mode'}
+                      {t('meters.title', { mode: isEndUserMode ? t('meters.endUserMode') : t('meters.adminMode') })}
                     </h2>
                     <p className="text-muted">
                       {isEndUserMode 
-                        ? 'Protected mode' 
-                        : 'Full admin access mode'
+                        ? t('meters.protected')
+                        : t('meters.fullAccess')
                       }
                     </p>
                   </div>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                  <DashboardWindowButton className={HEADER_BUTTON_CLASS} />
                   <Button
                     onClick={() => setIsEndUserMode(!isEndUserMode)}
                     variant={isEndUserMode ? "secondary" : "default"}
                     className="flex items-center gap-2"
                   >
                     {isEndUserMode ? <ShieldOff className="w-4 h-4" /> : <Shield className="w-4 h-4" />}
-                    {isEndUserMode ? 'Switch to Admin Mode' : 'Switch to End User Mode'}
+                    {isEndUserMode ? t('meters.toAdmin') : t('meters.toEndUser')}
                   </Button>
+                  </div>
                 </div>
                 
                 {/* Dashboard Content */}

@@ -1,3 +1,5 @@
+import { localBridgePort } from '@/lib/bridgePort';
+
 /**
  * The app's single WebSocket connection to the bridge server.
  *
@@ -14,14 +16,13 @@ type MessageListener = (message: BridgeMessage) => void;
 type StatusListener = (open: boolean) => void;
 
 const DEFAULT_HOST = 'localhost';
-const DEFAULT_PORT = 8080;
 const RECONNECT_MIN_MS = 1000;
 const RECONNECT_MAX_MS = 10000;
 
 export class BridgeClient {
   private ws: WebSocket | null = null;
   private host = DEFAULT_HOST;
-  private port = DEFAULT_PORT;
+  private port = localBridgePort();
   private token = '';
   /** Extra query parameters, e.g. view=dashboard for the view-only browser dashboard. */
   private params: Record<string, string> = {};

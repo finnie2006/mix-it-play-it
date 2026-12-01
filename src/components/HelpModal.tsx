@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { HelpCircle, Radio, Volume2, Activity, Settings } from 'lucide-react';
 import { UpdateCheck } from '@/components/UpdateNotice';
+import { localBridgePort } from '@/lib/bridgePort';
 
 export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: string }) => {
   return (
@@ -80,7 +81,7 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
             <h3 className="text-lg font-semibold mb-2 text-ink">Technical Information</h3>
             <div className="text-sm space-y-1 text-ink-2">
               <p><strong>OSC Port:</strong> 10024 (mixer communication)</p>
-              <p><strong>WebSocket Port:</strong> 8080 (API server)</p>
+              <p><strong>WebSocket Port:</strong> {localBridgePort()} (API server)</p>
               <p><strong>Local OSC Port:</strong> 10023 (bridge)</p>
               <UpdateCheck />
             </div>

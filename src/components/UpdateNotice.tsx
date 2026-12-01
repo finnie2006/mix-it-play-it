@@ -4,6 +4,7 @@ import { Download, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { usePlayout } from '@/hooks/usePlayout';
+import { useT } from '@/i18n/useT';
 
 interface UpdateNoticeProps {
   className?: string;
@@ -14,6 +15,7 @@ interface UpdateNoticeProps {
  * install. Installing restarts the app, so it asks first while the playout is on air.
  */
 export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ className = '' }) => {
+  const t = useT();
   const state = useUpdateState();
   const playout = usePlayout();
   const [open, setOpen] = useState(false);
@@ -24,9 +26,9 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ className = '' }) =>
 
   const onAir = playout.anyPlaying;
   const label =
-    state.status === 'downloading' ? `Downloading ${state.progress ?? 0}%`
-    : state.status === 'downloaded' ? `Restart for ${state.version}`
-    : `Update ${state.version}`;
+    state.status === 'downloading' ? t('update.downloadingShort', { progress: state.progress ?? 0 })
+    : state.status === 'downloaded' ? t('update.restartFor', { version: state.version ?? '' })
+    : t('update.button', { version: state.version ?? '' });
 
   return (
     <>
@@ -41,10 +43,9 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ className = '' }) =>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg border-rule bg-paper-2 text-ink">
           <DialogHeader>
-            <DialogTitle>Update to {state.version}</DialogTitle>
+            <DialogTitle>{t('update.title', { version: state.version ?? '' })}</DialogTitle>
             <DialogDescription className="text-ink-2">
-              You have {state.current}. The update is downloaded in the background; installing restarts the app.
-              {' '}If you do not restart now, it is installed the next time the app closes.
+              {t('update.description', { current: state.current })}
             </DialogDescription>
           </DialogHeader>
           {state.notes && (
@@ -55,20 +56,20 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ className = '' }) =>
           {state.status === 'error' && <p className="text-sm text-bad">{state.message}</p>}
           {state.status === 'downloaded' && onAir && (
             <p className="rounded-md border border-bad bg-bad-soft px-3 py-2 text-sm text-ink">
-              The playout is on air. Restarting stops the audio for a few seconds; better wait for a quiet moment.
+              {t('update.onAirWarning')}
             </p>
           )}
           <DialogFooter className="gap-2">
             <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2 hover:text-ink" onClick={() => setOpen(false)}>
-              Later
+              {t('update.later')}
             </Button>
             {state.status === 'downloaded' ? (
               <Button className={onAir ? 'bg-bad text-on-fill hover:opacity-90' : ''} onClick={() => void api.install()}>
-                {onAir ? 'Restart anyway' : 'Restart and install'}
+                {onAir ? t('update.restartAnyway') : t('update.restartInstall')}
               </Button>
             ) : (
               <Button disabled={state.status === 'downloading'} onClick={() => void api.download()}>
-                {state.status === 'downloading' ? `Downloading ${state.progress ?? 0}%…` : 'Download'}
+                {state.status === 'downloading' ? t('update.downloading', { progress: state.progress ?? 0 }) : t('update.download')}
               </Button>
             )}
           </DialogFooter>
@@ -80,22 +81,23 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ className = '' }) =>
 
 /** "Check for updates" with the result, for the help/about screen. */
 export const UpdateCheck: React.FC = () => {
+  const t = useT();
   const state = useUpdateState();
   const api = window.electronAPI?.updater;
-  if (!api) return <p><strong>Version:</strong> {__APP_VERSION__} (browser)</p>;
+  if (!api) return <p><strong>{t('update.version')}</strong> {__APP_VERSION__} {t('update.browser')}</p>;
   const text = !state ? '' : {
     idle: '',
     unsupported: state.message ?? '',
-    checking: 'Checking…',
-    none: 'You have the latest version.',
-    available: `Version ${state.version} is available (see the button at the top).`,
-    downloading: `Downloading ${state.version}: ${state.progress ?? 0}%`,
-    downloaded: `Version ${state.version} is ready: restart to install.`,
-    error: `Could not check: ${state.message}`,
+    checking: t('update.checking'),
+    none: t('update.none'),
+    available: t('update.available', { version: state.version ?? '' }),
+    downloading: t('update.downloadingVersion', { version: state.version ?? '', progress: state.progress ?? 0 }),
+    downloaded: t('update.ready', { version: state.version ?? '' }),
+    error: t('update.error', { message: state.message ?? '' }),
   }[state.status];
   return (
     <div className="space-y-1">
-      <p><strong>Version:</strong> {state?.current ?? __APP_VERSION__}</p>
+      <p><strong>{t('update.version')}</strong> {state?.current ?? __APP_VERSION__}</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           variant="outline"
@@ -104,7 +106,7 @@ export const UpdateCheck: React.FC = () => {
           disabled={state?.status === 'checking' || state?.status === 'downloading' || state?.status === 'unsupported'}
           onClick={() => void api.check()}
         >
-          <RefreshCw size={14} /> Check for updates
+          <RefreshCw size={14} /> {t('update.check')}
         </Button>
         {text && <span className="text-sm text-muted">{text}</span>}
       </div>

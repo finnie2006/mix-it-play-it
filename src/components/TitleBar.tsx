@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Copy, Minus, Square, X } from 'lucide-react';
 import { useFullscreen } from '@/hooks/useFullscreen';
+import { useT } from '@/i18n/useT';
 
 const controls = typeof window !== 'undefined' ? window.electronAPI?.windowControls : undefined;
 /** The app draws its own title bar only where the window manager draws none (Linux on Wayland). */
@@ -10,6 +11,7 @@ const BUTTON = 'flex h-full w-11 items-center justify-center text-muted hover:bg
 
 /** Title bar with drag area and window buttons; hidden in fullscreen. */
 export const TitleBar: React.FC = () => {
+  const t = useT();
   const [maximized, setMaximized] = useState(false);
   const { isFullscreen } = useFullscreen();
 
@@ -29,13 +31,13 @@ export const TitleBar: React.FC = () => {
       onDoubleClick={() => void controls.toggleMaximize()}
     >
       <span className="flex-1 truncate px-3 text-xs text-muted">X-Air Radio Control</span>
-      <button type="button" className={BUTTON} title="Minimise" onClick={() => void controls.minimize()} onDoubleClick={e => e.stopPropagation()}>
+      <button type="button" className={BUTTON} title={t('window.minimise')} onClick={() => void controls.minimize()} onDoubleClick={e => e.stopPropagation()}>
         <Minus size={14} />
       </button>
-      <button type="button" className={BUTTON} title={maximized ? 'Restore' : 'Maximise'} onClick={() => void controls.toggleMaximize()} onDoubleClick={e => e.stopPropagation()}>
+      <button type="button" className={BUTTON} title={maximized ? t('window.restore') : t('window.maximise')} onClick={() => void controls.toggleMaximize()} onDoubleClick={e => e.stopPropagation()}>
         {maximized ? <Copy size={12} /> : <Square size={12} />}
       </button>
-      <button type="button" className={`${BUTTON} hover:bg-bad! hover:text-on-fill!`} title="Close" onClick={() => void controls.close()} onDoubleClick={e => e.stopPropagation()}>
+      <button type="button" className={`${BUTTON} hover:bg-bad! hover:text-on-fill!`} title={t('common.close')} onClick={() => void controls.close()} onDoubleClick={e => e.stopPropagation()}>
         <X size={15} />
       </button>
     </div>

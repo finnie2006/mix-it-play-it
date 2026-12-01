@@ -25,3 +25,6 @@ dist-ssr
 *.sw?
 bridge-settings.json
 bridge-server/bun.lock
+
+# Office/LibreOffice lock files
+.~lock.*

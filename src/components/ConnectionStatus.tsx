@@ -8,6 +8,7 @@ import { WifiOff, Settings, AlertTriangle, Server } from 'lucide-react';
 import { RefreshCw } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { OSCBridgeInfo } from '@/components/OSCBridgeInfo';
+import { useT } from '@/i18n/useT';
 
 interface ConnectionStatusProps {
   isConnected: boolean;
@@ -38,15 +39,16 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
   onValidateMixer,
   onBridgeConfigured
 }) => {
+  const t = useT();
   const [isConnecting, setIsConnecting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showBridgeInfo, setShowBridgeInfo] = useState(false);
   const { toast } = useToast();
 
   const getConnectionStatus = () => {
-    if (!isConnected) return { status: 'Disconnected', color: 'red' };
-    if (!mixerValidated) return { status: 'Bridge Connected (Mixer Unvalidated)', color: 'yellow' };
-    return { status: 'Connected & Validated', color: 'green' };
+    if (!isConnected) return { status: t('conn.disconnected'), color: 'red' };
+    if (!mixerValidated) return { status: t('conn.bridgeOnly'), color: 'yellow' };
+    return { status: t('conn.validated'), color: 'green' };
   };
 
   const connectionInfo = getConnectionStatus();
@@ -56,24 +58,24 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
     
     try {
       toast({
-        title: "Starting Connection",
-        description: "Starting integrated OSC bridge and connecting to mixer...",
+        title: t('conn.starting'),
+        description: t('conn.startingHint'),
       });
 
       const success = await onConnectMixer();
       if (success) {
         onConnect(true);
         toast({
-          title: `Connected to ${mixerModel}`,
-          description: `Bridge connected to ${mixerIP}. Validating mixer...`,
+          title: t('conn.connectedTo', { model: mixerModel }),
+          description: t('conn.bridgeConnectedTo', { ip: mixerIP }),
         });
       } else {
         throw new Error('Connection failed');
       }
     } catch (_error) {
       toast({
-        title: "Connection Failed",
-        description: "Failed to start integrated bridge. Check mixer network connection.",
+        title: t('conn.failed'),
+        description: t('conn.failedHint'),
         variant: "destructive"
       });
       setShowBridgeInfo(true);
@@ -87,8 +89,8 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
     
     try {
       toast({
-        title: "Refreshing Connection",
-        description: "Reconnecting to mixer...",
+        title: t('conn.refreshing'),
+        description: t('conn.reconnecting'),
       });
 
       // Disconnect and reconnect
@@ -99,16 +101,16 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
       if (success) {
         onConnect(true);
         toast({
-          title: "Connection Refreshed",
-          description: `Successfully reconnected to ${mixerModel}`,
+          title: t('conn.refreshed'),
+          description: t('conn.refreshedHint', { model: mixerModel }),
         });
       } else {
         throw new Error('Refresh failed');
       }
     } catch (_error) {
       toast({
-        title: "Refresh Failed",
-        description: "Failed to refresh connection. Try disconnecting and reconnecting manually.",
+        title: t('conn.refreshFailed'),
+        description: t('conn.refreshFailedHint'),
         variant: "destructive"
       });
     } finally {
@@ -120,8 +122,8 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
     if (onValidateMixer) {
       onValidateMixer();
       toast({
-        title: "Validating Mixer",
-        description: "Sending validation request to mixer...",
+        title: t('conn.validating'),
+        description: t('conn.validatingHint'),
       });
     }
   };
@@ -130,8 +132,8 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
     onDisconnectMixer();
     onConnect(false);
     toast({
-      title: "Disconnected",
-      description: `Disconnected from ${mixerModel} mixer and stopped OSC bridge`,
+      title: t('conn.disconnected'),
+      description: t('conn.disconnectedHint', { model: mixerModel }),
     });
   };
 
@@ -153,8 +155,8 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
               </h3>
               <p className="text-muted">
                 {isConnected 
-                  ? `${mixerModel} at ${mixerIP} - ${mixerStatusMessage || 'Checking mixer status...'}`
-                  : `Not connected to ${mixerModel} mixer`
+                  ? t('conn.at', { model: mixerModel, ip: mixerIP, status: mixerStatusMessage || t('conn.checking') })
+                  : t('conn.notConnectedTo', { model: mixerModel })
                 }
               </p>
             </div>
@@ -164,7 +166,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
             {!isConnected && (
               <>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="mixer-model" className="text-ink-2">Model:</Label>
+                  <Label htmlFor="mixer-model" className="text-ink-2">{t('conn.model')}</Label>
                   <Select value={mixerModel} onValueChange={onModelChange}>
                     <SelectTrigger className="w-32 bg-raise border-rule text-ink">
                       <SelectValue />
@@ -176,7 +178,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
                   </Select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="mixer-ip" className="text-ink-2">IP Address:</Label>
+                  <Label htmlFor="mixer-ip" className="text-ink-2">{t('conn.ip')}</Label>
                   <Input
                     id="mixer-ip"
                     value={mixerIP}
@@ -195,7 +197,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
                 className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <Settings size={16} className="mr-2" />
-                Validate Mixer
+                {t('conn.validate')}
               </Button>
             )}
             
@@ -207,7 +209,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
                 className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <RefreshCw size={16} className={`mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-                {isRefreshing ? 'Refreshing...' : 'Refresh'}
+                {isRefreshing ? t('conn.refreshingShort') : t('conn.refresh')}
               </Button>
             )}
             
@@ -219,7 +221,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
                 : 'bg-primary hover:bg-primary/85 text-on-fill'
               }
             >
-              {isConnecting ? 'Connecting...' : (isConnected ? 'Disconnect' : 'Connect')}
+              {isConnecting ? t('conn.connecting') : (isConnected ? t('conn.disconnect') : t('conn.connect'))}
             </Button>
 
             {!isConnected && (
@@ -229,7 +231,7 @@ export const ConnectionStatus: React.FC<ConnectionStatusProps> = ({
                 className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <AlertTriangle size={16} className="mr-2" />
-                Help
+                {t('conn.help')}
               </Button>
             )}
           </div>

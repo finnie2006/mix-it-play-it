@@ -14,6 +14,7 @@ import { sceneService } from '@/services/sceneService';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { BusMeterConfig, SettingsService } from '@/services/settingsService';
 import { colorSchemeService } from '@/services/colorSchemeService';
+import { getLanguage, t } from '@/i18n/i18n';
 
 export const MIC_CHANNELS_KEY = 'vuMeter_micChannels';
 export const SHOW_STEREO_KEY = 'vuMeter_showStereoFaderMappings';
@@ -59,6 +60,8 @@ export interface DashboardSnapshot {
   use24Hour: boolean;
   colorScheme: string;
   nowPlaying: NowPlayingView | null;
+  /** The language the studio app shows; the browser dashboard follows it. */
+  language?: string;
 }
 
 /** Values the dashboard component keeps in its own state; read from storage when omitted. */
@@ -172,11 +175,12 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
     scene: sceneId !== null ? `${sceneId + 1}${sceneName ? ` · ${sceneName}` : ''}` : null,
     silence: { enabled: silenceDetectionService.getConfig().enabled, active: silenceDetectionService.getAlarmState().isActive },
     technical: [
-      ['Fader mappings', String(mappings.length)],
-      ['Mic channels', micChannels.length > 0 ? micChannels.join(', ') : 'none'],
+      [t('board.faderMappings'), String(mappings.length)],
+      [t('board.micChannels'), micChannels.length > 0 ? micChannels.join(', ') : t('board.none')],
     ],
     use24Hour: getTimeSettings().use24Hour,
     colorScheme: colorSchemeService.getCurrentScheme().id,
     nowPlaying: inputs.nowPlaying ?? null,
+    language: getLanguage(),
   };
 }
