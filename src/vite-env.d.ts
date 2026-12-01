@@ -64,6 +64,8 @@ interface ElectronPlayoutAPI {
   importData: () => Promise<PlayoutDataFile | null>;
   /** The paths that cannot be read. */
   checkFiles: (paths: string[]) => Promise<string[]>;
+  /** The title an internet stream announces, as it changes. */
+  onStreamTitle?: (callback: (url: string, title: string) => void) => () => void;
 }
 
 interface PlayoutDataFile {
@@ -93,7 +95,7 @@ interface AsRunEntry {
   endedAt: number;
   /** Planned length, seconds. */
   duration?: number;
-  source: 'player' | 'cart' | 'fallback' | 'voice';
+  source: 'player' | 'cart' | 'fallback' | 'voice' | 'stream';
   player?: string;
   artist?: string;
   title: string;
@@ -126,6 +128,10 @@ interface ElectronBroadcastAPI {
   saveVoiceTrack: (data: ArrayBuffer, name: string) => Promise<string>;
   /** Every audio file under a folder. */
   listFallback: (folder: string) => Promise<string[]>;
+  /** News files: size and modification time (null when the file is not there). */
+  newsStat?: (paths: string[]) => Promise<Array<{ path: string; mtimeMs: number; size: number } | null>>;
+  /** Downloads a news file over the old one. */
+  newsDownload?: (url: string, path: string) => Promise<{ ok: true; bytes: number } | { ok: false; error: string }>;
   /** One channel of a multichannel PipeWire input (Linux), for voice tracks. */
   voiceCapture: {
     start: (options: { source: string; rate: number; channel: number }) =>

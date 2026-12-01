@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planPlaylist, segueLength, toTopOfHour } from './schedule';
+import { fillBlock, planPlaylist, scheduledStarts, segueLength, timedStart, toTopOfHour } from './schedule';
 import type { PlaylistItem, TrackCues } from './model';
 
 const items: PlaylistItem[] = [
@@ -46,5 +46,58 @@ describe('helpers', () => {
     const now = new Date(2026, 0, 1, 14, 50, 0).getTime();
     expect(toTopOfHour(new Date(2026, 0, 1, 14, 58, 30).getTime(), now)).toBe(90);
     expect(toTopOfHour(new Date(2026, 0, 1, 15, 1, 0).getTime(), now)).toBe(-60);
+  });
+});
+
+describe('fill blocks and fixed times', () => {
+  const at = (h: number, m: number, s = 0) => {
+    const d = new Date();
+    d.setHours(h, m, s, 0);
+    return d.getTime();
+  };
+  const list: PlaylistItem[] = [
+    { id: 'song', title: 'Song', duration: 200 },
+    { id: 'ad1', title: 'Ad 1', duration: 30, fill: true },
+    { id: 'ad2', title: 'Ad 2', duration: 25, fill: true },
+    { id: 'news', title: 'News', duration: 180, fixedTime: '14:00', fixedMode: 'hard' },
+    { id: 'after', title: 'After', duration: 100 },
+  ];
+  const none = () => ({});
+
+  it('finds the fill items right before a fixed-time item', () => {
+    expect(fillBlock(list, 3).map(i => i.id)).toEqual(['ad1', 'ad2']);
+    expect(fillBlock(list, 1)).toEqual([]);
+  });
+
+  it('backtimes the block so it ends exactly on the fixed time', () => {
+    const starts = scheduledStarts(list, none, at(13, 50));
+    expect(starts).toEqual([
+      { itemId: 'ad1', at: at(14, 0) - 55_000, mode: 'hard', anchorId: 'news', blockIds: ['ad1', 'ad2', 'news'] },
+      { itemId: 'news', at: at(14, 0), mode: 'hard', anchorId: 'news', blockIds: ['ad1', 'ad2', 'news'] },
+    ]);
+  });
+
+  it('a block with an item of unknown length only keeps the fixed time', () => {
+    const unknown = list.map(i => (i.id === 'ad2' ? { ...i, duration: undefined } : i));
+    expect(scheduledStarts(unknown, none, at(13, 50)).map(s => s.itemId)).toEqual(['news']);
+  });
+
+  it('soft starts wait for the item on air, but no longer than the limit', () => {
+    const start = { at: 1_000_000, mode: 'soft' as const };
+    expect(timedStart(990_000, start, 120)).toBe(1_000_000); // the chain gets there early: waits for the time
+    expect(timedStart(1_030_000, start, 120)).toBe(1_030_000); // runs a little late
+    expect(timedStart(1_500_000, start, 120)).toBe(1_120_000); // at most 120 s late
+    expect(timedStart(1_500_000, start, 0)).toBe(1_500_000); // no limit
+    expect(timedStart(1_500_000, { at: 1_000_000, mode: 'hard' }, 120)).toBe(1_000_000);
+  });
+
+  it('the plan keeps to fixed times and backtimed blocks', () => {
+    const now = at(13, 50);
+    const plan = planPlaylist(list, [], none, now, { starts: scheduledStarts(list, none, now), softMaxLate: 120 });
+    expect(plan.starts.get('song')).toBe(now);
+    expect(plan.starts.get('ad1')).toBe(at(14, 0) - 55_000);
+    expect(plan.starts.get('ad2')).toBe(at(14, 0) - 25_000);
+    expect(plan.starts.get('news')).toBe(at(14, 0));
+    expect(plan.starts.get('after')).toBe(at(14, 3));
   });
 });

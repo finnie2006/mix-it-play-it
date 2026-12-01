@@ -94,6 +94,14 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
             <div className="mt-0.5 flex items-center gap-1 text-sm text-warn">
               <AlertTriangle size={14} /> {deck.error}
             </div>
+          ) : item?.kind === 'stream' ? (
+            <>
+              <div className="mt-0.5 flex min-w-0 items-center gap-2 text-sm text-ink-2">
+                <span className={`shrink-0 rounded px-1 text-[10px] font-bold ${playing ? 'bg-bad text-on-fill' : 'bg-raise-2 text-muted'}`}>{t('deck.live')}</span>
+                <span className="truncate">{deck.streamTitle ?? t('deck.streamConnecting')}</span>
+              </div>
+              <div className="truncate text-xs text-muted" title={item.streamUrl}>{[formatTime(length), item.streamUrl].filter(Boolean).join(' · ')}</div>
+            </>
           ) : hasItem ? (
             <>
               <div className="mt-0.5 truncate text-sm text-ink-2">{item.artist || '\u00a0'}</div>
@@ -194,7 +202,7 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
           type="button"
           className={`${CONTROL} max-w-14 border-rule bg-raise text-ink hover:bg-raise-2`}
           onClick={onEditMix}
-          disabled={!hasItem}
+          disabled={!hasItem || item?.kind === 'stream'}
           aria-label={t('deck.mixEditorAria', { id })}
           title={t('deck.mixEditor')}
         >

@@ -1,4 +1,4 @@
-import { Bot } from 'lucide-react';
+import { AlertTriangle, Bot } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DeckId, PlayoutTrack, singleAutomationDeck } from '@/lib/playout/model';
@@ -20,6 +20,7 @@ import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from '
 import { Splitter } from './Splitter';
 import { useT } from '@/i18n/useT';
 import type { MessageKey } from '@/i18n/i18n';
+import { locale } from '@/i18n/i18n';
 
 interface PlayoutPanelProps {
   isConnected: boolean;
@@ -80,7 +81,9 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   const t = useT();
   const playout = usePlayout();
   const { toast } = useToast();
-  const [editing, setEditing] = useState<PlayoutTrack | null>(null);
+  const [editing, setEditingTrack] = useState<PlayoutTrack | null>(null);
+  // A stream has no file to edit
+  const setEditing = (track: PlayoutTrack | null) => setEditingTrack(track?.kind === 'stream' ? null : track);
   const [fillRef, fillHeight] = useFillHeight();
   const middleRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -138,7 +141,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   );
 
   const playlist = (
-    <Playlist settings={playout.settings} deckIds={deckIds} playingDecks={playingDecks} decks={playout.decks} missing={playout.missing} onRefused={refuse} onEditMix={setEditing} />
+    <Playlist settings={playout.settings} deckIds={deckIds} playingDecks={playingDecks} decks={playout.decks} missing={playout.missing} news={playout.news} onRefused={refuse} onEditMix={setEditing} />
   );
   const library = (
     <Library library={playout.library} folders={playout.settings.libraryFolders} preview={playout.preview} analysis={playout.analysis} onEditMix={setEditing} />
@@ -279,11 +282,22 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             </SelectContent>
           </Select>
           <LayoutMenu layout={layout} onChange={update} onReset={reset} />
-          <BroadcastSettingsDialog settings={playout.settings.broadcast} status={playout.broadcast} automation={playout.settings.automation} />
+          <BroadcastSettingsDialog settings={playout.settings.broadcast} status={playout.broadcast} news={playout.news} automation={playout.settings.automation} />
           <PlayoutSettingsDialog settings={playout.settings} maxChannels={maxChannels} channelNames={channelNames} analysis={playout.analysis} />
           {extraActions}
         </div>
       </div>
+
+      {playout.news.filter(n => n.stale && n.dueAt !== null).map(n => (
+        <div key={n.id} role="alert" className="flex items-center gap-2 rounded-lg border border-bad bg-bad-soft px-4 py-2 text-sm text-ink">
+          <AlertTriangle size={16} className="shrink-0 text-bad" />
+          {t('panel.newsStale', {
+            name: n.name,
+            time: new Date(n.dueAt!).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hour12: false }),
+            age: n.ageMinutes === null ? t('panel.newsMissing') : t('panel.newsAge', { minutes: n.ageMinutes }),
+          })}
+        </div>
+      ))}
 
       {wide ? (
         // Wide screens fill the window; the user arranges the panels (see LayoutMenu)

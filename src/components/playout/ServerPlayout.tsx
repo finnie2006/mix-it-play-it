@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Bot, ChevronDown, ChevronUp, Eject, Eye, Mic, Pause, Play, Repeat, Server, Square, Trash2, TrendingDown, WifiOff,
+  ArrowDownToLine, Bot, ChevronDown, ChevronUp, Eject, Eye, Link2, Mic, Pause, Play, Radio, Repeat, Server, Square, Trash2, TrendingDown, WifiOff,
 } from 'lucide-react';
 import { NowPlayingPanel } from '@/components/NowPlayingPanel';
 import { formatTime } from '@/lib/playout/model';
@@ -130,7 +130,10 @@ const PlaylistRow: React.FC<{
     >
       <span className="w-6 shrink-0 text-right font-mono text-xs tabular-nums text-muted">{index + 1}</span>
       {item.voice && <Mic size={14} className="shrink-0 text-info" aria-label={t('playlist.voiceTrack')} />}
+      {item.stream && <Radio size={14} className="shrink-0 text-info" aria-label={t('playlist.stream')} />}
+      {item.fill && <ArrowDownToLine size={14} className="shrink-0 text-info" aria-label={t('timing.fill')} />}
       <span className={`min-w-0 flex-1 truncate ${item.played ? 'line-through' : ''}`} title={item.title}>{item.title}</span>
+      {item.linked && <Link2 size={14} className="shrink-0 text-info" aria-label={t('playlist.linkedTitle')} />}
       {item.missing && <span className="shrink-0 text-xs text-bad">{t('remotePlayout.fileMissing')}</span>}
       {item.fixedTime && <span className="shrink-0 font-mono text-xs text-warn">{item.fixedTime}</span>}
       {item.deck && (

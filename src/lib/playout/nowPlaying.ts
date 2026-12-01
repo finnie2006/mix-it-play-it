@@ -1,5 +1,5 @@
 import { DeckId, displayTitle, PlaylistItem, TrackCues } from '@/lib/playout/model';
-import { planPlaylist, toTopOfHour } from '@/lib/playout/schedule';
+import { planPlaylist, scheduledStarts, toTopOfHour } from '@/lib/playout/schedule';
 import type { PlayoutSnapshot } from '@/services/playout/playoutService';
 
 /** Seconds before the hand-over at which the countdown turns red (same as the players). */
@@ -47,11 +47,16 @@ export function buildNowPlaying(
   );
   const onAir = onAirId ? decks[onAirId] : undefined;
 
+  const softMaxLate = settings.broadcast?.softMaxLate ?? 0;
   const plan = planPlaylist(
     playlist,
     deckIds.map(id => ({ itemId: decks[id].item?.id ?? null, playing: decks[id].status === 'playing', position: decks[id].position })),
     getCues,
     now,
+    {
+      starts: scheduledStarts(playlist, getCues, now, Math.max(60_000, (softMaxLate + 60) * 1000)),
+      softMaxLate,
+    },
   );
   const upcoming = playlist.filter(item => !item.played && !playing.some(id => decks[id].item!.id === item.id));
   const [nextId, nextStart] = [...plan.starts.entries()].sort((a, b) => a[1] - b[1])[0] ?? [];

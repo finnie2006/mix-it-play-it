@@ -14,6 +14,11 @@ const MEDIA_SCHEME = 'mipi-media';
 
 /** URL the audio element can load for a track, or null when the file is not reachable. */
 export const trackUrl = (track: PlayoutTrack): string | null => {
+  if (track.kind === 'stream') {
+    if (!track.streamUrl) return null;
+    // Through the app's own protocol: it adds the CORS header Web Audio needs and reads the stream title
+    return window.electronAPI?.playout ? `${MEDIA_SCHEME}://stream/${encodeURIComponent(track.streamUrl)}` : track.streamUrl;
+  }
   if (track.blobUrl) return track.blobUrl;
   if (track.path && window.electronAPI?.playout) return `${MEDIA_SCHEME}://local/${encodeURIComponent(track.path)}`;
   return null;
@@ -131,6 +136,20 @@ export const listOutputDevices = async (askForLabels = false): Promise<OutputDev
 };
 
 const DECLICK_SECONDS = 0.03;
+/** A lost stream is tried again this often, this long apart, before the item gives up. */
+const STREAM_RETRIES = 5;
+const STREAM_RETRY_MS = 2000;
+/** Below this peak level (-40 dB) a stream counts as silent. */
+const STREAM_SILENCE_LEVEL = 0.01;
+/** A stream that does not start playing within this time counts as lost. */
+const STREAM_CONNECT_TIMEOUT_MS = 15_000;
+
+/** How a source is loaded: a file, or a live stream (connected on play, kept alive while it plays). */
+export interface LoadOptions {
+  live?: boolean;
+  /** Live: this many seconds of silence count as the stream being lost (0: never). */
+  silenceTimeout?: number;
+}
 
 export interface VoiceEvents {
   onEnded: () => void;
@@ -160,6 +179,21 @@ export class Voice {
   private endTimer: ReturnType<typeof setTimeout> | undefined;
   private loadedUrl: string | null = null;
   private cues: TrackCues = {};
+  /** A live stream: no seeking, position counts on across reconnects. */
+  private live = false;
+  private liveOffset = 0;
+  private liveRetries = 0;
+  /** Connected (at the start or again), waiting for the audio to run: it holds the air meanwhile. */
+  private liveConnecting = false;
+  private liveConnectSince = 0;
+  /** Waiting to try again after a drop: it holds the air meanwhile. */
+  private liveRetryPending = false;
+  private liveRetryTimer: ReturnType<typeof setTimeout> | undefined;
+  private liveSilentSince: number | null = null;
+  private liveTimer: ReturnType<typeof setInterval> | undefined;
+  private silenceTimeout = 0;
+  /** Play was asked for and not undone by pause, stop or the end. */
+  private wantPlaying = false;
 
   constructor(deviceId: string, channelOffset: number, private readonly events: VoiceEvents) {
     this.element = new Audio();
@@ -190,9 +224,18 @@ export class Voice {
     });
 
     this.element.addEventListener('ended', () => {
+      // A stream that ends was cut off: connect again
+      if (this.live) {
+        if (this.wantPlaying) this.reconnect('the stream ended');
+        return;
+      }
       if (!this.element.loop) this.finish();
     });
     this.element.addEventListener('error', () => {
+      if (this.live) {
+        if (this.wantPlaying) this.reconnect('the stream could not be read');
+        return;
+      }
       if (this.loadedUrl) this.events.onError('File not found or format not supported');
     });
     for (const type of ['loadedmetadata', 'play', 'pause', 'durationchange'] as const) {
@@ -202,19 +245,27 @@ export class Voice {
     this.element.addEventListener('seeked', () => this.events.onChange());
   }
 
-  load(url: string | null, cues: TrackCues = {}) {
+  load(url: string | null, cues: TrackCues = {}, options: LoadOptions = {}) {
     this.clearTimers();
+    this.endLive();
+    this.wantPlaying = false;
     this.element.pause();
     this.loadedUrl = url;
     this.cues = cues;
-    if (url) {
+    this.live = !!options.live;
+    this.liveOffset = 0;
+    this.liveRetries = 0;
+    this.silenceTimeout = options.silenceTimeout ?? 0;
+    // A stream connects only when it plays: a cued stream would otherwise buffer stale audio
+    this.element.preload = this.live ? 'none' : 'auto';
+    if (url && !this.live) {
       this.element.src = url;
       if (cues.cueIn) this.element.currentTime = cues.cueIn;
     } else {
       this.element.removeAttribute('src');
     }
     this.element.load();
-    if (url && cues.cueIn) {
+    if (url && !this.live && cues.cueIn) {
       this.element.addEventListener('loadedmetadata', () => {
         if (this.element.currentTime < (this.cues.cueIn ?? 0)) this.element.currentTime = this.cues.cueIn ?? 0;
       }, { once: true });
@@ -230,8 +281,12 @@ export class Voice {
 
   get url() { return this.loadedUrl; }
   get loaded() { return this.loadedUrl !== null; }
-  get playing() { return !this.element.paused && !this.element.ended; }
-  get position() { return this.element.currentTime || 0; }
+  /** A stream that is (re)connecting counts as playing: it holds the air. */
+  get playing() {
+    return (!this.element.paused && !this.element.ended) || (this.live && this.wantPlaying && (this.liveConnecting || this.liveRetryPending));
+  }
+  get position() { return (this.live ? this.liveOffset : 0) + (this.element.currentTime || 0); }
+  get isLive() { return this.live; }
   get duration() {
     const d = this.element.duration;
     return Number.isFinite(d) ? d : undefined;
@@ -286,7 +341,93 @@ export class Voice {
 
   private finish() {
     this.clearTimers();
+    this.endLive();
+    this.wantPlaying = false;
     this.events.onEnded();
+  }
+
+  // ---------- live streams ----------
+
+  /** Connects (again) to the stream and starts it; the position counts on from where it was. */
+  private connectLive() {
+    if (!this.loadedUrl) return;
+    this.liveOffset += this.element.currentTime || 0;
+    this.element.src = this.loadedUrl;
+    this.element.load();
+    this.liveConnecting = true;
+    this.liveConnectSince = Date.now();
+    this.liveSilentSince = null;
+    this.element.play().then(
+      () => {
+        if (!this.wantPlaying) return;
+        this.liveConnecting = false;
+        // The timer that ends the item at its planned length may have stopped while connecting
+        this.scheduleEnvelope(false);
+        this.events.onChange();
+      },
+      error => {
+        // A newer connection or a stop took over
+        if ((error as DOMException)?.name === 'AbortError') return;
+        this.liveConnecting = false;
+        this.reconnect(error instanceof Error ? error.message : 'it did not start');
+      },
+    );
+  }
+
+  /**
+   * The stream dropped, went silent or did not start: tries again a few times, then gives
+   * up so the next item can take over (automation sees the item end).
+   */
+  private reconnect(reason: string) {
+    if (!this.live || !this.wantPlaying || this.liveRetryPending) return;
+    if (this.liveRetries >= STREAM_RETRIES) {
+      console.warn(`📡 Stream lost (${reason}); giving up after ${STREAM_RETRIES} tries`);
+      this.events.onError(`Stream lost: ${reason}`);
+      this.element.pause();
+      this.finish();
+      return;
+    }
+    this.liveRetries++;
+    this.liveConnecting = false;
+    this.liveRetryPending = true;
+    console.warn(`📡 Stream: ${reason}; connecting again (${this.liveRetries}/${STREAM_RETRIES})`);
+    this.events.onChange();
+    this.liveRetryTimer = setTimeout(() => {
+      this.liveRetryPending = false;
+      if (this.wantPlaying && this.loadedUrl) this.connectLive();
+    }, STREAM_RETRY_MS);
+  }
+
+  /** Watches a stream while it should play: a connection that never starts, and silence. */
+  private startLiveWatch() {
+    clearInterval(this.liveTimer);
+    this.liveTimer = setInterval(() => {
+      if (!this.wantPlaying || this.liveRetryPending) return;
+      const now = Date.now();
+      if (this.liveConnecting) {
+        if (now - this.liveConnectSince > STREAM_CONNECT_TIMEOUT_MS) this.reconnect('no answer from the stream');
+        return;
+      }
+      const [l, r] = this.levels();
+      if (Math.max(l, r) >= STREAM_SILENCE_LEVEL) {
+        // Audio again: a later drop gets its full number of tries
+        this.liveSilentSince = null;
+        this.liveRetries = 0;
+        return;
+      }
+      if (this.silenceTimeout <= 0) return;
+      this.liveSilentSince ??= now;
+      if (now - this.liveSilentSince >= this.silenceTimeout * 1000) this.reconnect('silence');
+    }, 1000);
+  }
+
+  /** Stops everything a playing stream runs: the watch, a pending retry. */
+  private endLive() {
+    clearInterval(this.liveTimer);
+    this.liveTimer = undefined;
+    clearTimeout(this.liveRetryTimer);
+    this.liveConnecting = false;
+    this.liveRetryPending = false;
   }
 
   /** Plays from where it is, or from cue in. */
@@ -294,6 +435,7 @@ export class Voice {
     if (!this.loadedUrl) return;
     this.clearTimers();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (this.live) return this.playLive(fromStart);
     const cueIn = this.cues.cueIn ?? 0;
     const atStart = fromStart || this.position <= cueIn + 0.05 || (this.cues.cueOut !== undefined && this.position >= this.cues.cueOut);
     if (atStart) this.element.currentTime = cueIn;
@@ -309,9 +451,32 @@ export class Voice {
     }
   }
 
+  /** A stream always plays live: (re)connected on play, the position counts on. */
+  private playLive(fromStart: boolean) {
+    if (fromStart) this.liveOffset = 0;
+    this.wantPlaying = true;
+    this.liveRetries = 0;
+    this.startLiveWatch();
+    this.connectLive();
+    this.scheduleEnvelope(this.position <= 0.05);
+  }
+
+  /** Back to the start: a file rewinds to cue in, a stream disconnects (it plays live next time). */
+  private rewind() {
+    if (this.live) {
+      this.liveOffset = 0;
+      this.element.removeAttribute('src');
+      this.element.load();
+    } else {
+      this.element.currentTime = this.cues.cueIn ?? 0;
+    }
+  }
+
   /** Pauses after a short fade so stopping never clicks. Resolves once paused. */
   private fadeThen(action: () => void, seconds = DECLICK_SECONDS): Promise<void> {
     this.clearTimers();
+    this.wantPlaying = false;
+    this.endLive();
     if (!this.playing) {
       action();
       return Promise.resolve();
@@ -339,7 +504,7 @@ export class Voice {
   fadeOut(seconds: number) {
     return this.fadeThen(() => {
       this.element.pause();
-      this.element.currentTime = this.cues.cueIn ?? 0;
+      this.rewind();
     }, Math.max(DECLICK_SECONDS, seconds));
   }
 
@@ -347,11 +512,17 @@ export class Voice {
   stop() {
     return this.fadeThen(() => {
       this.element.pause();
-      this.element.currentTime = this.cues.cueIn ?? 0;
+      this.rewind();
     });
   }
 
   seek(seconds: number) {
+    // A live stream cannot seek; after a crash it simply plays live again
+    if (this.live) {
+      this.liveOffset = Math.max(0, seconds) - (this.element.currentTime || 0);
+      this.events.onChange();
+      return;
+    }
     // Right after load() the duration is not known yet; the element keeps the position until it is
     const duration = this.duration;
     this.element.currentTime = Math.max(0, duration === undefined ? seconds : Math.min(duration, seconds));
@@ -401,6 +572,8 @@ export class Voice {
 
   dispose() {
     this.clearTimers();
+    this.endLive();
+    this.wantPlaying = false;
     this.loadedUrl = null;
     this.element.pause();
     this.element.removeAttribute('src');

@@ -40,6 +40,12 @@ export interface RemotePlaylistItem {
   playing: boolean;
   fixedTime?: string;
   voice: boolean;
+  /** An internet stream (missing from older servers). */
+  stream?: boolean;
+  /** Starts the next item by itself (missing from older servers). */
+  linked?: boolean;
+  /** Part of the block that ends on the next fixed time (missing from older servers). */
+  fill?: boolean;
 }
 
 /**
@@ -95,6 +101,9 @@ export function buildRemotePlayout(
         playing: !!deck && decks[deck].status === 'playing',
         fixedTime: item.fixedTime,
         voice: item.kind === 'voice',
+        stream: item.kind === 'stream' || undefined,
+        linked: item.linkNext || undefined,
+        fill: item.fill || undefined,
       };
     }),
     playlistTotal: settings.playlist.length,

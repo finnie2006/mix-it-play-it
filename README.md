@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.0.1-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.1.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -50,7 +50,17 @@ also drive mAirList, RadioDJ or anything with an HTTP API.
 - Mix editor to set cue in/out, intro and start-next points on the waveform, with pre-listen
 - Voice tracks: record from any input (on Linux a single XR18 USB channel), then place the
   voice between the songs around it in the voice track editor. The music ducks underneath it
-- Fixed times (24-hour clock), hard (the item on air fades out) or soft (it follows)
+- Fixed times (24-hour clock), hard (the item on air fades out) or soft (it follows the item on
+  air, at most a set time late)
+- Fill blocks: items marked "fill" right before a fixed-time item start early enough to end
+  exactly on that time, e.g. ads and a jingle before the news
+- Linked items: a jingle into a song, or an ad block, plays through by itself, also without
+  automation
+- Internet streams as playlist items, for relaying a programme: they play live for a set length,
+  reconnect when they drop, and hand over to the next item when they stay silent. The stream's
+  own title goes to now playing
+- News files that are replaced every hour: the new length is picked up by itself, a warning shows
+  when the file is too old just before it plays, and the app can download it itself
 - Library of your music folders with tags, search and drag & drop; Ctrl+click or Shift+click
   selects several tracks to drag at once
 - Plays MP3, WAV, FLAC, OGG/Opus, M4A/AAC and WebM
@@ -231,7 +241,7 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- Release notes: [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
+- Release notes: [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 
@@ -256,8 +266,8 @@ npm run electron:portable        # Windows portable only
 
 Builds are written to `dist-electron/`. The Windows installer's extra pages (start with Windows,
 firewall rule, keeping data on uninstall) are in [assets/installer.nsh](assets/installer.nsh).
-Publishing a GitHub release builds Windows and Linux in GitHub Actions and attaches the installers
-and update files (`latest.yml`, `latest-linux.yml`) that the built-in updater reads. The release
+Publishing a GitHub release builds Windows, Linux and macOS in GitHub Actions and attaches the
+installers and update files (`latest.yml`, `latest-linux.yml`) that the built-in updater reads. The release
 tag must match the version in `package.json` (e.g. `v1.1.0`).
 
 ### App icon
@@ -282,7 +292,7 @@ Contributions are welcome:
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE).
 
-Copyright (c) 2024 - 2025 Mix It Play It
+Copyright (c) 2024 - 2026 Mix It Play It
 
 Behringer and X-Air are trademarks of their respective owner. This project is not affiliated
 with or endorsed by Behringer.

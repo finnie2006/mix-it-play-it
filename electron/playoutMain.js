@@ -1,5 +1,6 @@
 // Main-process side of the built-in playout:
 //  - mipi-media://local/<path> serves local audio files to the renderer (range + CORS for Web Audio)
+//  - mipi-media://stream/<url> relays an internet stream (see streamMain.js)
 //  - mipi-media://art/<path> serves a track's cover (embedded picture, or cover.jpg/folder.jpg next to it)
 //  - a music library: folders scanned for audio, tags and duration read with music-metadata
 //  - PipeWire stereo outputs on any channel pair of a multichannel interface (Linux)
@@ -9,6 +10,7 @@ import { Readable } from 'stream';
 import { execFile, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { extname, join, basename, dirname } from 'path';
+import { serveStream } from './streamMain.js';
 
 export const MEDIA_SCHEME = 'mipi-media';
 
@@ -48,6 +50,8 @@ async function serveMedia(request) {
   } catch {
     return new Response('Bad request', { status: 400, headers });
   }
+  // An internet stream, relayed (mipi-media://stream/<url>)
+  if (host === 'stream') return serveStream(filePath);
   // Only audio files: the renderer never gets general file access through this
   const type = AUDIO_TYPES[extname(filePath).toLowerCase()];
   if (!type) return new Response('Not an audio file', { status: 403, headers });

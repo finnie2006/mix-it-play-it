@@ -24,7 +24,9 @@ const ServerConnections: React.FC<{ status: SyncServerStatus | null }> = ({ stat
   if (!status.running) {
     return (
       <div className="rounded-md border border-rule bg-paper-3 p-3 text-sm text-muted">
-        The sync server is not running. Save the settings to start it (desktop app only).
+        {status.error
+          ? <span className="text-bad">The sync server could not start: {status.error}</span>
+          : 'The sync server is not running. Save the settings to start it (desktop app only).'}
       </div>
     );
   }

@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, join } from 'path';
 import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
 import { registerBroadcast } from './broadcastMain.js';
+import { registerStreams } from './streamMain.js';
 import { registerUpdater } from './updater.js';
 import { registerDashboardWindow } from './dashboardWindow.js';
 import { mainText, setMainLanguage } from './mainText.js';
@@ -588,6 +589,7 @@ app.whenReady().then(async () => {
   if (!isFirstInstance) return;
   registerPlayout();
   registerBroadcast();
+  registerStreams();
   registerUpdater();
   Menu.setApplicationMenu(buildAppMenu());
   // The port first: the window is told where the bridge is

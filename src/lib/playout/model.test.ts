@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  defaultPlayoutSettings, faderEdge, formatTime, fromStored, moveItem, nextItemToLoad, resizeCarts, titleFromPath, toStorable,
+  defaultPlayoutSettings, faderEdge, formatTime, fromStored, moveItem, nextItemToLoad, parseLength, resizeCarts, titleFromPath, toStorable,
 } from './model';
 
 const link = { startThreshold: 5, stopThreshold: 2 };
@@ -132,5 +132,43 @@ describe('autoCues', () => {
   });
   it('returns nothing for silence', () => {
     expect(autoCues(computeEnvelope([new Float32Array(1000)], rate))).toEqual({});
+  });
+});
+
+describe('parseLength', () => {
+  it('reads minutes, min:sec and h:min:sec', () => {
+    expect(parseLength('90')).toBe(5400);
+    expect(parseLength('45:30')).toBe(2730);
+    expect(parseLength('1:00:00')).toBe(3600);
+    expect(parseLength(' 2:30:15 ')).toBe(9015);
+  });
+
+  it('refuses what is not a length', () => {
+    for (const bad of ['', '0', '0:00', 'abc', '1:60', '1:61:00', '1:2:3:4', '-5']) expect(parseLength(bad)).toBeNull();
+  });
+});
+
+describe('stream and timing items in storage', () => {
+  it('keep their stream address, fill and link flags, and drop streams without a web address', () => {
+    const settings = defaultPlayoutSettings();
+    settings.playlist = [
+      { id: 's', title: 'Night', kind: 'stream', streamUrl: 'https://radio.example/live', duration: 3600, silenceTimeout: 20, linkNext: true },
+      { id: 'f', title: 'Ad', path: '/m/ad.mp3', fill: true },
+      { id: 'x', title: 'Bad', kind: 'stream', streamUrl: 'file:///etc/passwd', duration: 60 },
+    ];
+    const back = fromStored(JSON.parse(JSON.stringify(toStorable(settings))));
+    expect(back.playlist.map(p => p.id)).toEqual(['s', 'f']);
+    expect(back.playlist[0]).toMatchObject({ kind: 'stream', streamUrl: 'https://radio.example/live', silenceTimeout: 20, linkNext: true });
+    expect(back.playlist[1].fill).toBe(true);
+  });
+
+  it('keep news sources and the soft limit', () => {
+    const settings = defaultPlayoutSettings();
+    settings.broadcast.softMaxLate = 90;
+    settings.broadcast.news = [{ id: 'n', name: 'News', path: '/n.mp3', maxAgeMinutes: 15, download: { enabled: true, url: 'https://x/n.mp3', minute: 57 } }];
+    const back = fromStored(JSON.parse(JSON.stringify(toStorable(settings))));
+    expect(back.broadcast.softMaxLate).toBe(90);
+    expect(back.broadcast.news).toEqual(settings.broadcast.news);
+    expect(fromStored({ broadcast: { news: [{ download: { minute: 99 } }] } }).broadcast.news[0].download.minute).toBe(59);
   });
 });

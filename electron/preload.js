@@ -77,6 +77,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     exportData: (data) => ipcRenderer.invoke('playout-data-export', data),
     importData: () => ipcRenderer.invoke('playout-data-import'),
     checkFiles: (paths) => ipcRenderer.invoke('playout-check-files', paths),
+    /** The title an internet stream announces (Icecast/Shoutcast), as it changes. */
+    onStreamTitle: (callback) => subscribe('playout-stream-title', (_event, url, title) => callback(url, title)),
   },
 
   // Broadcast tools: as-run log, now playing, voice tracks, fallback folder
@@ -89,6 +91,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     pickNowPlayingFile: () => ipcRenderer.invoke('nowplaying-pick-file'),
     saveVoiceTrack: (data, name) => ipcRenderer.invoke('voicetrack-save', data, name),
     listFallback: (folder) => ipcRenderer.invoke('fallback-list', folder),
+    /** News files: size and modification time (null when missing). */
+    newsStat: (paths) => ipcRenderer.invoke('news-stat', paths),
+    /** Downloads a news file over the old one. */
+    newsDownload: (url, path) => ipcRenderer.invoke('news-download', url, path),
     // One channel of a multichannel PipeWire input, for voice tracks (Linux)
     voiceCapture: {
       start: (options) => ipcRenderer.invoke('voice-native-start', options),

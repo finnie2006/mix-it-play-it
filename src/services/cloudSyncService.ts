@@ -47,6 +47,8 @@ export interface SyncServerStatus {
   configCount?: number;
   /** Clients seen in the last few seconds. */
   clients?: SyncClient[];
+  /** Why the server is not running (e.g. its port is in use). */
+  error?: string;
 }
 
 /** What GET /api/playout answers: the server's playout (null until its app has published it). */
@@ -115,6 +117,8 @@ export class CloudSyncService {
   private syncInterval: ReturnType<typeof setTimeout> | null = null;
   private listeners: Array<(synced: boolean) => void> = [];
   private settingsListeners = new Set<(settings: CloudSyncSettings) => void>();
+  /** Why the sync server did not start, until it does. */
+  private serverError: string | null = null;
 
   constructor() {
     this.settings = this.loadSettings();
@@ -233,12 +237,15 @@ export class CloudSyncService {
 
     try {
       const result = await api.startServer(port, this.settings.apiKey);
+      // "Already running" is no error
+      this.serverError = result.success || /already running/i.test(result.message) ? null : result.message;
       if (result.success) {
         console.log(`☁️ ${result.message}`);
       } else {
         console.error(`☁️ Failed to start server: ${result.message}`);
       }
     } catch (error) {
+      this.serverError = error instanceof Error ? error.message : String(error);
       console.error('☁️ Error starting server:', error);
     }
   }
@@ -266,7 +273,8 @@ export class CloudSyncService {
     }
 
     try {
-      return await api.getStatus();
+      const status = await api.getStatus();
+      return status.running || !this.serverError ? status : { ...status, error: this.serverError };
     } catch (error) {
       console.error('☁️ Error getting server status:', error);
       return { running: false };

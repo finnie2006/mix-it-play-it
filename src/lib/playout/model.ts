@@ -31,13 +31,31 @@ export interface PlayoutTrack {
   year?: number;
   genre?: string;
   bpm?: number;
-  /** A recorded voice track: the other players duck while it plays. */
+  /** A recorded voice track: the other players duck while it plays. A stream: an internet stream relayed live. */
   kind?: TrackKind;
+  /** Stream items: the http(s) address of the internet stream. Its planned length is `duration`. */
+  streamUrl?: string;
+  /** Stream items: this many seconds of silence count as the stream being lost (0: never). */
+  silenceTimeout?: number;
   /** Added by automation from the fallback folder (the playlist had run out). */
   fallback?: boolean;
 }
 
-export type TrackKind = 'music' | 'voice';
+export type TrackKind = 'music' | 'voice' | 'stream';
+
+/** A stream's silence detection when none is set: this many seconds below -40 dB. */
+export const DEFAULT_STREAM_SILENCE_SECONDS = 15;
+
+/** Only plain web streams; anything else is refused. */
+export const isStreamUrl = (value: unknown): value is string => {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
 
 /** Tag fields copied along with a track. */
 export const TAG_KEYS = ['album', 'year', 'genre', 'bpm'] as const;
@@ -48,6 +66,13 @@ export interface PlaylistItem extends PlayoutTrack {
   fixedTime?: string;
   /** Hard: at the time, the item on air fades out. Soft: the item follows the one on air. */
   fixedMode?: FixedMode;
+  /**
+   * Fill ("uitvullend"): part of the block that ends exactly when the fixed-time item after
+   * it starts. The block starts at that time minus its own length (e.g. ads before the news).
+   */
+  fill?: boolean;
+  /** Linked to the next item: that one starts by itself when this one hands over, also without automation. */
+  linkNext?: boolean;
 }
 
 export type FixedMode = 'hard' | 'soft';
@@ -73,8 +98,38 @@ export interface BroadcastSettings {
   asRun: boolean;
   /** How far the other players duck under a voice track, dB (negative). */
   duckDb: number;
+  /**
+   * Soft fixed times ("semi-vast"): the item on air may run on at most this many seconds
+   * past the time; then it fades out after all. 0: no limit.
+   */
+  softMaxLate: number;
   nowPlaying: NowPlayingOutput;
+  /** Files that are replaced regularly, such as the news: watched, and optionally downloaded. */
+  news: NewsSource[];
 }
+
+/**
+ * A file that another program (or the app itself) replaces regularly, such as the hourly
+ * news. Its length follows the new file, and the app warns when it is too old when due.
+ */
+export interface NewsSource {
+  id: string;
+  name: string;
+  /** The audio file that gets replaced. */
+  path: string;
+  /** Older than this when it is about to play (or at the hour): a warning. */
+  maxAgeMinutes: number;
+  /** Optional: the app fetches the file itself, every hour at this minute (0-59). */
+  download: { enabled: boolean; url: string; minute: number };
+}
+
+export const newNewsSource = (): NewsSource => ({
+  id: newId('news'),
+  name: 'News',
+  path: '',
+  maxAgeMinutes: 20,
+  download: { enabled: false, url: '', minute: 58 },
+});
 
 
 /** Where a source plays: an audio output device and the first channel of its stereo pair (0-based). */
@@ -292,6 +347,8 @@ export const defaultBroadcastSettings = (): BroadcastSettings => ({
   fallback: { enabled: false, folder: null },
   asRun: true,
   duckDb: -10,
+  softMaxLate: 120,
+  news: [],
   nowPlaying: {
     textFile: { enabled: false, path: '', template: DEFAULT_NOW_PLAYING_TEMPLATE },
     webhook: { enabled: false, url: '' },
@@ -390,13 +447,20 @@ export const formatTime = (seconds: number | undefined, roundUp = false) => {
 /** Persisted form: no session-only tracks, no runtime fields. */
 export const toStorable = (settings: PlayoutSettings): PlayoutSettings => {
   const storableTrack = (track: PlayoutTrack | null): PlayoutTrack | null => {
-    if (!track?.path) return null;
-    const { id, title, artist, path, duration, album, year, genre, bpm, kind, fallback } = track;
-    return { id, title, artist, path, duration, album, year, genre, bpm, kind, fallback };
+    if (!track?.path && !track?.streamUrl) return null;
+    const { id, title, artist, path, duration, album, year, genre, bpm, kind, fallback, streamUrl, silenceTimeout } = track;
+    return { id, title, artist, path, duration, album, year, genre, bpm, kind, fallback, streamUrl, silenceTimeout };
   };
   const playlist = settings.playlist
-    .filter(item => item.path)
-    .map(item => ({ ...storableTrack(item)!, played: item.played, fixedTime: item.fixedTime, fixedMode: item.fixedMode }));
+    .filter(item => item.path || item.streamUrl)
+    .map(item => ({
+      ...storableTrack(item)!,
+      played: item.played,
+      fixedTime: item.fixedTime,
+      fixedMode: item.fixedMode,
+      fill: item.fill,
+      linkNext: item.linkNext,
+    }));
   const kept = new Set(playlist.map(item => item.id));
   return {
     ...settings,
@@ -425,7 +489,9 @@ export const fromStored = (raw: unknown): PlayoutSettings => {
   const carts = Array.isArray(stored.cartwall?.carts)
     ? stored.cartwall.carts.map(cart => ({ ...emptyCart(), ...cart, color: CART_COLORS.includes(cart.color) ? cart.color : 'grey' }))
     : [];
-  const playlist = Array.isArray(stored.playlist) ? stored.playlist.filter(item => item && item.id && item.path) : [];
+  const playlist = Array.isArray(stored.playlist)
+    ? stored.playlist.filter(item => item && item.id && (item.path || (item.kind === 'stream' && isStreamUrl(item.streamUrl))))
+    : [];
   const ids = new Set(playlist.map(item => item.id));
   const deckItem = (id: DeckId) => {
     const itemId = stored.deckItems?.[id];
@@ -485,6 +551,23 @@ const voiceInputFromStored = (raw: Partial<VoiceInput> | undefined): VoiceInput 
   return { deviceId };
 };
 
+const newsFromStored = (raw: Partial<NewsSource> | null | undefined): NewsSource[] => {
+  if (!raw || typeof raw !== 'object') return [];
+  const d = newNewsSource();
+  const download = raw.download ?? ({} as Partial<NewsSource['download']>);
+  return [{
+    id: text(raw.id, d.id) || d.id,
+    name: text(raw.name, d.name),
+    path: text(raw.path, ''),
+    maxAgeMinutes: finite(raw.maxAgeMinutes, d.maxAgeMinutes, 1, 24 * 60),
+    download: {
+      enabled: bool(download.enabled, false),
+      url: text(download.url, ''),
+      minute: Math.round(finite(download.minute, d.download.minute, 0, 59)),
+    },
+  }];
+};
+
 const broadcastFromStored = (raw: Partial<BroadcastSettings> | undefined): BroadcastSettings => {
   const d = defaultBroadcastSettings();
   if (!raw || typeof raw !== 'object') return d;
@@ -502,6 +585,8 @@ const broadcastFromStored = (raw: Partial<BroadcastSettings> | undefined): Broad
     },
     asRun: bool(raw.asRun, d.asRun),
     duckDb: finite(raw.duckDb, d.duckDb, -30, 0),
+    softMaxLate: finite(raw.softMaxLate, d.softMaxLate, 0, 900),
+    news: Array.isArray(raw.news) ? raw.news.flatMap(newsFromStored) : [],
     nowPlaying: {
       textFile: {
         enabled: bool(np.textFile?.enabled, false),
@@ -533,6 +618,19 @@ export const parseTimeOfDay = (value: string | undefined): number | null => {
   const [h, m, sec] = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
   if (h > 23 || m > 59 || sec > 59) return null;
   return h * 3600 + m * 60 + sec;
+};
+
+/** A length typed by hand: "90" (minutes), "45:00" (min:sec) or "1:30:00" (h:min:sec) → seconds; null when not a length. */
+export const parseLength = (value: string): number | null => {
+  const text = value.trim();
+  if (/^\d+$/.test(text)) return Number(text) > 0 ? Number(text) * 60 : null;
+  const parts = text.split(':');
+  if (parts.length < 2 || parts.length > 3 || !parts.every(p => /^\d{1,2}$/.test(p) || /^\d+$/.test(p))) return null;
+  const numbers = parts.map(Number);
+  const [h, m, sec] = numbers.length === 3 ? numbers : [0, numbers[0], numbers[1]];
+  if (sec > 59 || (numbers.length === 3 && m > 59)) return null;
+  const total = h * 3600 + m * 60 + sec;
+  return total > 0 ? total : null;
 };
 
 /** "14:00:30" from seconds since midnight (seconds left out when zero). */
