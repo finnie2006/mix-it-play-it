@@ -31,6 +31,15 @@ describe('backup', () => {
     expect(SettingsService.loadSettings().mainLR?.label).toBe('OLD');
   });
 
+  it('leaves the playout working when the saved playlists cannot be put back', async () => {
+    vi.stubGlobal('window', { addEventListener: () => {}, electronAPI: { playlists: { all: async () => [], save: async () => { throw new Error('disk full'); } } } });
+    const json = JSON.stringify({ ...(await createBackup()), playlists: [{ name: 'x', items: [] }] });
+    await expect(restoreBackup(json)).rejects.toThrow('disk full');
+    playoutService.setFadeOutSeconds(7);
+    expect(new PlayoutService().getSettings().fadeOutSeconds).toBe(7);
+    vi.stubGlobal('window', { addEventListener: () => {} });
+  });
+
   // Last: the playout no longer saves after a restore (the window reloads)
   it('brings back the playout, and nothing overwrites it before the reload', async () => {
     playoutService.addToPlaylist([{ id: 'one', title: 'One', path: '/m/one.mp3' }]);

@@ -1,6 +1,7 @@
 import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsService';
 import { channelNamingService, type ChannelName } from './channelNamingService';
 import { t } from '@/i18n/i18n';
+import { APP_MODE_KEY, getAppMode, reloadAppMode, setAppMode, type AppMode } from './appModeService';
 import { bridgeClient } from './bridgeClient';
 import { playoutService } from './playout/playoutService';
 import { DECK_IDS, sameOutput, type DeckCount, type DeckId, type FaderStartLink, type OutputAssignment } from '@/lib/playout/model';
@@ -28,6 +29,12 @@ export interface WizardPlayer {
 }
 
 export interface WizardState {
+  /** The whole studio, or only the playout: then just the players' outputs and the music folders are set up. */
+  mode: AppMode;
+  /** Only the playout: the number of players and where everything plays. */
+  deckCount: DeckCount;
+  deckOutputs: Record<DeckId, OutputAssignment>;
+  cartOutput: OutputAssignment;
   software: WizardSoftware;
   host: string;
   port: number;
@@ -62,7 +69,7 @@ const ADVANCED_KEY = 'advancedSettings';
 const BACKUP_KEY = 'setup-wizard-backup';
 const MAX_BACKUPS = 5;
 const DONE_KEY = 'setup-wizard-done';
-const BACKED_UP_KEYS = [SETTINGS_KEY, CHANNEL_NAMES_KEY, ADVANCED_KEY];
+const BACKED_UP_KEYS = [SETTINGS_KEY, CHANNEL_NAMES_KEY, ADVANCED_KEY, APP_MODE_KEY];
 
 export const DEFAULT_PORTS: Record<Exclude<WizardSoftware, 'playout' | 'none' | 'http'>, number> = {
   mairlist: 9300,
@@ -133,7 +140,12 @@ export const loadInitialWizardState = (): WizardState => {
     output: playoutService.getSettings().decks[id].output,
   }));
 
+  const playout = playoutService.getSettings();
   return {
+    mode: getAppMode(),
+    deckCount: playout.deckCount,
+    deckOutputs: { A: playout.decks.A.output, B: playout.decks.B.output, C: playout.decks.C.output },
+    cartOutput: playout.cartwall.output,
     software,
     host: settings.radioSoftware.host || 'localhost',
     port: settings.radioSoftware.port || (settings.radioSoftware.type === 'http' ? 0 : DEFAULT_PORTS[settings.radioSoftware.type]),
@@ -176,6 +188,8 @@ export const findMixers = async (): Promise<FoundMixer[]> => {
 /** Returns human-readable problems; the wizard cannot be applied while any exist. */
 export const validateWizard = (state: WizardState): string[] => {
   const errors: string[] = [];
+  // Only the playout: nothing that can be wrong
+  if (state.mode === 'playout') return errors;
   const used = new Map<number, string>();
 
   const claim = (channel: number, owner: string) => {
@@ -299,6 +313,27 @@ export const markWizardDone = () => {
   }
 };
 
+/** Only the playout: the outputs, the music folders and the mode. The mixer's settings stay as they are. */
+const applyPlayoutOnly = (state: WizardState) => {
+  const { decks, carts, deckIds } = playoutService.getSnapshot();
+  const current = playoutService.getSettings();
+  // Before anything is written: what plays keeps its output
+  for (const id of deckIds) {
+    const changed = !sameOutput(state.deckOutputs[id], current.decks[id].output) || (id === 'C' && state.deckCount === 2);
+    if (changed && decks[id].status === 'playing') throw new Error(t('wizard.error.playing', { id }));
+  }
+  const cartsChange = !sameOutput(state.cartOutput, current.cartwall.output);
+  if (cartsChange && carts.some(cart => cart.playing)) throw new Error(t('wizard.error.cartPlaying'));
+
+  writeBackup();
+  playoutService.setDeckCount(state.deckCount);
+  for (const id of DECK_IDS) playoutService.updateDeckSettings(id, { output: state.deckOutputs[id] });
+  if (cartsChange) playoutService.updateCartwallSettings({ output: state.cartOutput });
+  void playoutService.setLibraryFolders(state.libraryFolders);
+  setAppMode('playout');
+  markWizardDone();
+};
+
 /**
  * Writes the wizard result. A backup of every key it touches is stored first,
  * so the previous configuration can always be restored from the wizard.
@@ -306,6 +341,10 @@ export const markWizardDone = () => {
 export const applyWizard = (state: WizardState) => {
   const errors = validateWizard(state);
   if (errors.length > 0) throw new Error(errors[0]);
+  if (state.mode === 'playout') {
+    applyPlayoutOnly(state);
+    return;
+  }
   // Before anything is written: a player cannot change its output while it plays
   if (state.software === 'playout') {
     const { decks } = playoutService.getSnapshot();
@@ -359,6 +398,7 @@ export const applyWizard = (state: WizardState) => {
   settings.mainLR = { label: state.mainLabel.trim() || 'PGM' };
 
   SettingsService.saveSettings(settings);
+  setAppMode('studio');
   applyFaderStarts(state);
 
   // Channel names: update only the channels the wizard configured, keep the rest.
@@ -407,6 +447,7 @@ export const restoreBackup = (date?: string) => {
         ...(backup.playout.outputs ? { output: backup.playout.outputs[id] } : {}),
       });
     }
+    if (backup.playout.cartOutput) playoutService.updateCartwallSettings({ output: backup.playout.cartOutput });
     if (backup.playout.libraryFolders) void playoutService.setLibraryFolders(backup.playout.libraryFolders);
   }
   for (const key of BACKED_UP_KEYS) {
@@ -414,6 +455,7 @@ export const restoreBackup = (date?: string) => {
     if (value === null || value === undefined) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   }
+  reloadAppMode();
   channelNamingService.reloadFromStorage();
 };
 
@@ -425,12 +467,13 @@ interface WizardBackup {
     deckCount: DeckCount;
     faderStarts: Record<DeckId, FaderStartLink>;
     outputs?: Record<DeckId, OutputAssignment>;
+    cartOutput?: OutputAssignment;
     libraryFolders?: string[];
   };
 }
 
 function writeBackup() {
-  const { deckCount, decks, libraryFolders } = playoutService.getSettings();
+  const { deckCount, decks, cartwall, libraryFolders } = playoutService.getSettings();
   const backup: WizardBackup = {
     date: new Date().toISOString(),
     values: Object.fromEntries(BACKED_UP_KEYS.map(key => [key, localStorage.getItem(key)])),
@@ -438,6 +481,7 @@ function writeBackup() {
       deckCount,
       faderStarts: { A: decks.A.faderStart, B: decks.B.faderStart, C: decks.C.faderStart },
       outputs: { A: decks.A.output, B: decks.B.output, C: decks.C.output },
+      cartOutput: cartwall.output,
       libraryFolders,
     },
   };

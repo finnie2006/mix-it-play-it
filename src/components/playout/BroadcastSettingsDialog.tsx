@@ -11,6 +11,7 @@ import { playoutService } from '@/services/playout/playoutService';
 import type { BroadcastStatus, NewsStatus } from '@/services/playout/playoutService';
 import { useToast } from '@/hooks/use-toast';
 import { useT } from '@/i18n/useT';
+import { usePlayoutOnly } from '@/services/appModeService';
 import { locale } from '@/i18n/i18n';
 
 const FIELD = 'border-rule bg-raise text-ink';
@@ -235,6 +236,7 @@ const NewsSourceEditor: React.FC<{
 export const BroadcastSettingsDialog: React.FC<BroadcastSettingsDialogProps> = ({ settings, status, news, automation }) => {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const playoutOnly = usePlayoutOnly();
   const [from, setFrom] = useState(localDay);
   const [to, setTo] = useState(localDay);
   const { toast } = useToast();
@@ -330,13 +332,13 @@ export const BroadcastSettingsDialog: React.FC<BroadcastSettingsDialogProps> = (
               </Select>
             </div>
           )}
-          <label className="flex items-center gap-2 text-sm text-ink-2">
+          {!playoutOnly && <label className="flex items-center gap-2 text-sm text-ink-2">
             <Switch
               checked={settings.deadAir.onMixerSilence}
               onCheckedChange={onMixerSilence => update({ deadAir: { ...settings.deadAir, onMixerSilence } })}
             />
             {t('broadcast.onMixerSilence')}
-          </label>
+          </label>}
         </Section>
 
         <Section

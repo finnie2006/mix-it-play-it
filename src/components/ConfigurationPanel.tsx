@@ -24,6 +24,8 @@ interface ConfigurationPanelProps {
   onSettingsUpdate?: () => void;
   isConnected?: boolean;
   initialTab?: string;
+  /** Only the playout: just the backups, the rest is about the mixer. */
+  playoutOnly?: boolean;
 }
 
 export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
@@ -31,7 +33,8 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
   channelNames = {},
   onSettingsUpdate,
   isConnected = false,
-  initialTab = 'radio'
+  initialTab = 'radio',
+  playoutOnly = false
 }) => {
 
   const t = useT();
@@ -85,7 +88,7 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
             <Settings className="text-muted" size={28} />
             {t('ui.configuration')}
           </h2>
-          <p className="text-ink-2">{t('config.configureRadioSoftwareIntegrationFad')}</p>
+          <p className="text-ink-2">{t(playoutOnly ? 'config.playoutOnly' : 'config.configureRadioSoftwareIntegrationFad')}</p>
         </div>
         <div className="flex gap-2 items-center">
           <Button variant="outline" className="flex items-center gap-2" onClick={() => void handleBackup()} title={t('config.downloadCompleteBackupAllSettings')}>
@@ -112,7 +115,7 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
         </div>
       </div>
 
-      <Tabs defaultValue={initialTab} className="w-full">
+      {!playoutOnly && <Tabs defaultValue={initialTab} className="w-full">
         <TabsList className="grid w-full grid-cols-8 bg-paper-2 border-rule">
           <TabsTrigger value="radio" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Radio size={16} />
@@ -194,7 +197,7 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
         <TabsContent value="scenes" className="mt-6">
           <SceneManager isConnected={isConnected} />
         </TabsContent>
-      </Tabs>
+      </Tabs>}
     </div>
   );
 };

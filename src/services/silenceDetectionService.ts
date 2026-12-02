@@ -1,3 +1,5 @@
+import { isPlayoutOnly } from './appModeService';
+
 export interface SilenceDetectionConfig {
   enabled: boolean;
   threshold: number; // dB level below which is considered silence (e.g., -60)
@@ -70,7 +72,8 @@ export class SilenceDetectionService {
   }
 
   public start(): void {
-    if (this.checkInterval) return;
+    // Without a mixer there are no levels to watch
+    if (this.checkInterval || isPlayoutOnly()) return;
 
     console.log('🔇 Starting silence detection monitoring');
     

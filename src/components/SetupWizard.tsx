@@ -31,10 +31,11 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { OutputSelect } from '@/components/playout/OutputSelect';
-import { useOutputDevices } from '@/hooks/useOutputDevices';
+import { useOutputDevices, type MultichannelSink } from '@/hooks/useOutputDevices';
 import { useT } from '@/i18n/useT';
 import { locale } from '@/i18n/i18n';
-import type { OutputAssignment } from '@/lib/playout/model';
+import { DECK_IDS, type OutputAssignment } from '@/lib/playout/model';
+import type { OutputDevice } from '@/services/playout/audioEngine';
 import { isOnAir } from '@/services/onAirReporter';
 import { playTestTone } from '@/services/playout/audioEngine';
 import { playoutService } from '@/services/playout/playoutService';
@@ -76,6 +77,10 @@ const STEPS = [
   { get title() { return tr('wizard.monitoring'); }, icon: Speaker },
   { get title() { return tr('wizard.review'); }, icon: CheckCircle },
 ] as const;
+
+/** Which steps each mode has, as indexes into STEPS. */
+const STUDIO_PAGES = [0, 1, 2, 3, 4, 5];
+const PLAYOUT_PAGES = [0, 1, 3, 5];
 
 const MAX_MICS = 8;
 const MAX_PLAYERS = 8;
@@ -132,6 +137,32 @@ const Counter: React.FC<{ label: string; value: number; max: number; onChange: (
 );
 };
 
+/** One output with its test tone button. */
+const OutputRow: React.FC<{
+  title: string;
+  output: OutputAssignment;
+  devices: OutputDevice[];
+  sinks: MultichannelSink[];
+  testing: boolean;
+  onOutput: (output: OutputAssignment) => void;
+  onTest: () => void;
+}> = ({ title, output, devices, sinks, testing, onOutput, onTest }) => {
+  const t = useT();
+  return (
+    <div className="space-y-2 rounded-md bg-raise p-3">
+      <span className="text-sm font-medium text-ink">{title}</span>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-64 flex-1">
+          <OutputSelect output={output} devices={devices} sinks={sinks} onOutput={onOutput} />
+        </div>
+        <Button variant="outline" className="border-rule text-ink hover:bg-raise" disabled={testing} title={t('wizard.testTitle')} onClick={onTest}>
+          <Volume2 size={16} className="mr-1" /> {t('wizard.test')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, onApplied, isConnected }) => {
   const { toast } = useToast();
   const [step, setStep] = useState(0);
@@ -144,7 +175,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
   const [searching, setSearching] = useState(false);
   const [testing, setTesting] = useState<number | null>(null);
   const t = useT();
-  const { devices, sinks } = useOutputDevices(open && state.software === 'playout' && step === 3);
+  const playoutOnly = state.mode === 'playout';
+  // Only the playout: no microphones, monitoring or mixer
+  const pages = playoutOnly ? PLAYOUT_PAGES : STUDIO_PAGES;
+  const page = pages[step];
+  const usesPlayout = playoutOnly || state.software === 'playout';
+  const { devices, sinks } = useOutputDevices(open && usesPlayout && page === 3);
   const [backupDates, setBackupDates] = useState(getBackupDates);
 
   // Start from the current configuration every time the wizard opens
@@ -162,7 +198,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
   const decks = playoutDecks(state.players);
   const errors = useMemo(() => validateWizard(state), [state]);
-  const changes = useMemo(() => (step === STEPS.length - 1 ? describeChanges(state) : null), [state, step]);
+  const changes = useMemo(() => (page === 5 ? describeChanges(state) : null), [state, page]);
 
   const update = (patch: Partial<WizardState>) => setState(prev => ({ ...prev, ...patch }));
 
@@ -237,7 +273,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
     try {
       applyWizard(state);
       let namesNote = '';
-      if (state.writeNamesToMixer && isConnected) {
+      if (!playoutOnly && state.writeNamesToMixer && isConnected) {
         try {
           const count = await writeNamesToMixer(state);
           namesNote = t('wizard.channelNamesSentToThe', { count });
@@ -300,13 +336,15 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
     if (folder) setState(prev => (prev.libraryFolders.includes(folder) ? prev : { ...prev, libraryFolders: [...prev.libraryFolders, folder] }));
   };
 
+  const titleOf = (p: number) => (playoutOnly && p === 1 ? t('wizard.folders') : STEPS[p].title);
+
   /** Where a wizard player plays: chosen here, or what its player has now. */
   const outputOf = (player: WizardState['players'][number], index: number): OutputAssignment | null => {
     const deck = decks[index];
     return player.output ?? (deck ? playoutService.getSettings().decks[deck].output : null);
   };
 
-  const isLastStep = step === STEPS.length - 1;
+  const isLastStep = step === pages.length - 1;
 
   return (
     <>
@@ -318,13 +356,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               {t('wizard.studioSetupWizard')}
             </DialogTitle>
             <DialogDescription className="text-ink-2">
-              {t('wizard.stepOf', { step: step + 1, length: STEPS.length, title: STEPS[step].title })}
+              {t('wizard.stepOf', { step: step + 1, length: pages.length, title: titleOf(page) })}
             </DialogDescription>
           </DialogHeader>
 
           {/* Step indicator */}
-          <ol className="grid grid-cols-6 gap-1" aria-label={t('wizard.wizardSteps')}>
-            {STEPS.map(({ title, icon: Icon }, i) => (
+          <ol className={`grid gap-1 ${playoutOnly ? 'grid-cols-4' : 'grid-cols-6'}`} aria-label={t('wizard.wizardSteps')}>
+            {pages.map((p, i) => ({ title: titleOf(p), icon: STEPS[p].icon, i })).map(({ title, icon: Icon, i }) => (
               <li key={title}>
                 <button
                   type="button"
@@ -343,16 +381,31 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
           </ol>
 
           <div className="min-h-[300px] space-y-4 py-2">
-            {step === 0 && (
+            {page === 0 && (
               <div className="space-y-4 text-ink-2">
                 <p>
                   {t('wizard.thisWizardSetsUpThe')}
                 </p>
+                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('wizard.mode')}>
+                  {(['studio', 'playout'] as const).map(mode => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="radio"
+                      aria-checked={state.mode === mode}
+                      onClick={() => update({ mode })}
+                      className={`rounded-lg border bg-raise p-3 text-left transition-colors ${state.mode === mode ? 'border-ink' : 'border-rule hover:border-rule-2'}`}
+                    >
+                      <div className="font-medium text-ink">{t(mode === 'studio' ? 'wizard.modeStudio' : 'wizard.modePlayout')}</div>
+                      <div className="mt-1 text-xs text-muted">{t(mode === 'studio' ? 'wizard.modeStudioHint' : 'wizard.modePlayoutHint')}</div>
+                    </button>
+                  ))}
+                </div>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
                   <li>{t('wizard.nothingIsSavedUntilYou')}</li>
                   <li>{t('wizard.yourCurrentSettingsAreBacked')}</li>
-                  <li>{t('wizard.theWizardNeverLoadsOr')}</li>
-                  <li>{t('wizard.channelNamesAreOnlySent')}</li>
+                  {!playoutOnly && <li>{t('wizard.theWizardNeverLoadsOr')}</li>}
+                  {!playoutOnly && <li>{t('wizard.channelNamesAreOnlySent')}</li>}
                 </ul>
                 {backupDates.length > 0 && (
                   <div className="flex flex-col gap-3 rounded-md border border-rule bg-paper-3 p-3 sm:flex-row sm:items-center sm:justify-between">
@@ -372,9 +425,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               </div>
             )}
 
-            {step === 1 && (
+            {page === 1 && (
               <div className="space-y-4">
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className={`grid gap-2 sm:grid-cols-2 ${playoutOnly ? 'hidden' : ''}`}>
                   {SOFTWARE_OPTIONS.map(opt => (
                     <button
                       key={opt.value}
@@ -392,12 +445,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                     </button>
                   ))}
                 </div>
-                {state.software === 'playout' && (
+                {usesPlayout && (
                   <p className="text-sm text-ink-2">
-                    {t('wizard.playoutHelp')}
+                    {t(playoutOnly ? 'wizard.playoutOnlyHelp' : 'wizard.playoutHelp')}
                   </p>
                 )}
-                {state.software === 'playout' && window.electronAPI?.playout && (
+                {usesPlayout && window.electronAPI?.playout && (
                   <div className="space-y-2 rounded-md border border-rule p-3">
                     <p className="text-sm font-medium text-ink">{t('wizard.folders')}</p>
                     {state.libraryFolders.map(folder => (
@@ -414,12 +467,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                     </Button>
                   </div>
                 )}
-                {state.software === 'http' && (
+                {!playoutOnly && state.software === 'http' && (
                   <p className="text-sm text-ink-2">
                     {t('wizard.theUrlMethodAndHeaders')}{' '}<code>{'{command}'}</code>.
                   </p>
                 )}
-                {(state.software === 'mairlist' || state.software === 'radiodj') && (
+                {!playoutOnly && (state.software === 'mairlist' || state.software === 'radiodj') && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
                       <Label htmlFor="wiz-host" className="text-ink">{t('ui.host')}</Label>
@@ -446,7 +499,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               </div>
             )}
 
-            {step === 2 && (
+            {page === 2 && (
               <div className="space-y-4">
                 <Counter label={t('wizard.microphones')} value={state.mics.length} max={MAX_MICS} onChange={setMicCount} />
                 {state.mics.length > 0 && (
@@ -486,7 +539,25 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               </div>
             )}
 
-            {step === 3 && (
+            {page === 3 && playoutOnly && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-ink">{t('outputs.numberOfPlayers')}</span>
+                  <select value={state.deckCount} onChange={e => update({ deckCount: e.target.value === '3' ? 3 : 2 })} className={selectClass} aria-label={t('outputs.numberOfPlayers')}>
+                    <option value={2}>A + B</option>
+                    <option value={3}>A + B + C</option>
+                  </select>
+                </div>
+                {DECK_IDS.slice(0, state.deckCount).map((id, i) => (
+                  <OutputRow key={id} title={t('wizard.playerN', { id })} output={state.deckOutputs[id]} devices={devices} sinks={sinks} testing={testing !== null}
+                    onOutput={output => update({ deckOutputs: { ...state.deckOutputs, [id]: output } })} onTest={() => void testOutput(i, state.deckOutputs[id])} />
+                ))}
+                <OutputRow title={t('panel.outputCartwall')} output={state.cartOutput} devices={devices} sinks={sinks} testing={testing !== null}
+                  onOutput={cartOutput => update({ cartOutput })} onTest={() => void testOutput(DECK_IDS.length, state.cartOutput)} />
+              </div>
+            )}
+
+            {page === 3 && !playoutOnly && (
               <div className="space-y-4">
                 <Counter label={t('wizard.audioPlayers')} value={state.players.length} max={state.software === 'playout' ? MAX_PLAYOUT_PLAYERS : MAX_PLAYERS} onChange={setPlayerCount} />
                 {state.software === 'none' && state.players.length > 0 && (
@@ -536,7 +607,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               </div>
             )}
 
-            {step === 4 && (
+            {page === 4 && (
               <div className="space-y-4">
                 <div className="space-y-3 rounded-md border border-rule p-3">
                   <label className="flex items-center gap-3 text-ink">
@@ -585,7 +656,25 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               </div>
             )}
 
-            {isLastStep && changes && (
+            {isLastStep && playoutOnly && (
+              <div className="space-y-3 text-sm">
+                <div className="rounded-md bg-raise p-3">
+                  <div className="text-muted">{t('wizard.mode')}</div>
+                  <div className="text-ink">{t('wizard.modePlayout')}</div>
+                </div>
+                <div className="rounded-md bg-raise p-3">
+                  <div className="text-muted">{t('wizard.folders')}</div>
+                  <div className="break-all text-ink">{state.libraryFolders.join(', ') || t('ui.none')}</div>
+                </div>
+                <div className="rounded-md bg-raise p-3">
+                  <div className="text-muted">{t('ui.players')}</div>
+                  <div className="text-ink">{DECK_IDS.slice(0, state.deckCount).join(' + ')}</div>
+                </div>
+                <p className="text-ink-2">{t('wizard.modePlayoutKeeps')}</p>
+              </div>
+            )}
+
+            {isLastStep && !playoutOnly && changes && (
               <div className="space-y-4 text-sm">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="rounded-md bg-raise p-3">
@@ -696,7 +785,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
         title={t('wizard.applySetup2')}
         description={
           <>
-            <p>{t('wizard.thisReplacesYourRadioSoftware')}</p>
+            <p>{t(playoutOnly ? 'wizard.applyPlayoutOnly' : 'wizard.thisReplacesYourRadioSoftware')}</p>
             <p>{t('wizard.aBackupOfTheCurrent')}</p>
           </>
         }

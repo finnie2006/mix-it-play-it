@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.2.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.3.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -48,6 +48,9 @@ Built for local and community radio, school and web radio: everything a presente
 mixer, a Stream Deck (via Bitfocus Companion) or one screen. Prefer your own playout? The app also
 drives mAirList, RadioDJ or anything with an HTTP API.
 
+No X-Air mixer? Choose **Playout only** in the setup wizard: the app is then just the playout, for
+web radio, another mixer, or preparing programmes on a second PC.
+
 ## Features
 
 ### Broadcast console
@@ -82,8 +85,9 @@ drives mAirList, RadioDJ or anything with an HTTP API.
 - Internet streams as playlist items, for relaying a programme: they play live for a set length,
   reconnect when they drop, and hand over to the next item when they stay silent. The stream's
   own title goes to now playing
-- News files that are replaced every hour: the new length is picked up by itself, a warning shows
-  when the file is too old just before it plays, and the app can download it itself
+- News files that are replaced every hour: the new length is picked up by itself, and a warning
+  shows when the file is too old. The app can download it itself from a web server (with a login),
+  put it on air every hour by itself, and leave out a bulletin that is too old
 - Library of your music folders with tags, search and drag & drop; Ctrl+click or Shift+click
   selects several tracks to drag at once
 - Saved playlists: prepare an hour or a day, save it under a name and put it in when needed. Also
@@ -271,7 +275,7 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- Release notes: [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
+- Release notes: [v2.3.0](docs/release-notes/v2.3.0.md), [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 

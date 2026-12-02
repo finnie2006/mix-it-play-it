@@ -41,6 +41,7 @@ import {
   titleFromPath,
   toStorable,
 } from '@/lib/playout/model';
+import { isPlayoutOnly, subscribeAppMode } from '@/services/appModeService';
 import { SettingsService } from '@/services/settingsService';
 import { DEFAULT_NORMALIZE, normalizeGain } from '@/lib/playout/loudness';
 import { SILENT, TrackAnalysis } from '@/lib/playout/analyze';
@@ -405,6 +406,7 @@ export class PlayoutService {
   constructor() {
     this.settings = this.load();
     this.cues = this.loadCues();
+    subscribeAppMode(() => this.notify());
     // A normal close is not a crash: nothing to resume next time
     if (typeof window !== 'undefined') window.addEventListener('beforeunload', () => this.clearResume());
   }
@@ -506,10 +508,10 @@ export class PlayoutService {
     });
   }
 
-  /** The players in use whose fader start is on, with the mixer channel it listens to now. */
+  /** The players in use whose fader start is on, with its mixer channel (as set up, whatever the app's mode). */
   faderStartChannels(): Array<{ id: DeckId; channel: number }> {
     return this.deckIds().flatMap(id => {
-      const channel = this.linkedChannel(this.settings.decks[id].faderStart);
+      const channel = this.configuredChannel(this.settings.decks[id].faderStart);
       return channel === null ? [] : [{ id, channel }];
     });
   }
@@ -996,7 +998,12 @@ export class PlayoutService {
 
   // ---------- fader start ----------
 
+  /** The mixer channel a link listens to now; none while the app is only a playout (no mixer). */
   private linkedChannel(link: FaderStartLink): number | null {
+    return isPlayoutOnly() ? null : this.configuredChannel(link);
+  }
+
+  private configuredChannel(link: FaderStartLink): number | null {
     if (!link.enabled) return null;
     if (link.followChannelName && link.channelName) {
       const wanted = link.channelName.toLowerCase().trim();

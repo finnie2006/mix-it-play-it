@@ -1,6 +1,7 @@
 import React from 'react';
 import { SlidersVertical } from 'lucide-react';
 import { useT } from '@/i18n/useT';
+import { usePlayoutOnly } from '@/services/appModeService';
 
 interface FaderBadgeProps {
   /** Linked mixer channel, or null when fader start is off. */
@@ -12,6 +13,8 @@ interface FaderBadgeProps {
 /** Shows which fader drives a source and whether that fader is open right now. */
 export const FaderBadge: React.FC<FaderBadgeProps> = ({ channel, open, label }) => {
   const t = useT();
+  const playoutOnly = usePlayoutOnly();
+  if (playoutOnly) return null;
   if (channel === null) {
     return <span className="text-xs text-muted">{t('fader.off')}</span>;
   }

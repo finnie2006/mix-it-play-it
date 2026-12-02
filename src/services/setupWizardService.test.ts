@@ -10,6 +10,7 @@ import {
   validateWizard,
 } from './setupWizardService';
 import { SettingsService } from './settingsService';
+import { getAppMode, setAppMode } from './appModeService';
 import { playoutService } from './playout/playoutService';
 import { DECK_IDS, defaultPlayoutSettings } from '@/lib/playout/model';
 
@@ -31,6 +32,7 @@ beforeEach(() => {
   // The playout keeps its settings in memory between tests
   playoutService.setDeckCount(2);
   for (const id of DECK_IDS) playoutService.updateDeckSettings(id, { faderStart: defaultPlayoutSettings().decks[id].faderStart });
+  setAppMode('studio');
   localStorage.clear();
 });
 
@@ -234,6 +236,52 @@ describe('backups', () => {
     restoreBackup('b1');
     expect(localStorage.getItem('xair-controller-settings')).toBe(backups[0].values['xair-controller-settings']);
     expect(() => restoreBackup('none')).toThrow();
+  });
+});
+
+describe('playout only', () => {
+  const state = (): WizardState => {
+    const initial = loadInitialWizardState();
+    return {
+      ...initial,
+      mode: 'playout',
+      deckCount: 3,
+      deckOutputs: { ...initial.deckOutputs, C: { deviceId: 'card', channelOffset: 0 } },
+      cartOutput: { deviceId: 'card', channelOffset: 0 },
+      libraryFolders: ['/music'],
+    };
+  };
+
+  it('sets outputs and folders, and leaves everything about the mixer alone', () => {
+    applyWizard({ ...baseState(), software: 'playout', players: [{ channel: 9, name: 'PLAYER A', isStereo: true, startCommand: '', stopCommand: '' }] });
+    const before = ['xair-controller-settings', 'channel-names', 'advancedSettings'].map(key => localStorage.getItem(key));
+    applyWizard(state());
+    expect(getAppMode()).toBe('playout');
+    expect(['xair-controller-settings', 'channel-names', 'advancedSettings'].map(key => localStorage.getItem(key))).toEqual(before);
+    const settings = playoutService.getSettings();
+    expect(settings.deckCount).toBe(3);
+    expect(settings.decks.C.output.deviceId).toBe('card');
+    expect(settings.cartwall.output.deviceId).toBe('card');
+    expect(settings.libraryFolders).toEqual(['/music']);
+    // Fader start does nothing meanwhile, but is kept
+    expect(playoutService.getSnapshot().decks.A.faderChannel).toBeNull();
+    expect(playoutService.faderStartChannels()).toEqual([{ id: 'A', channel: 9 }]);
+    // …and the wizard offers it again when going back
+    expect(loadInitialWizardState().players).toMatchObject([{ channel: 9, deck: 'A' }]);
+    restoreBackup();
+    expect(getAppMode()).toBe('studio');
+    expect(playoutService.getSnapshot().decks.A.faderChannel).toBe(9);
+    expect(playoutService.getSettings().cartwall.output.deviceId).toBe('');
+  });
+
+  it('goes back to the studio with the wizard', () => {
+    applyWizard(state());
+    applyWizard({ ...baseState(), mode: 'studio' });
+    expect(getAppMode()).toBe('studio');
+  });
+
+  it('ignores problems that only matter with a mixer', () => {
+    expect(validateWizard({ ...state(), autoConnect: true, mixerIP: 'x', software: 'http' })).toEqual([]);
   });
 });
 

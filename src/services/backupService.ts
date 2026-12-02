@@ -1,3 +1,4 @@
+import { APP_MODE_KEY } from './appModeService';
 import { SettingsService } from './settingsService';
 import { playoutService } from './playout/playoutService';
 
@@ -19,7 +20,7 @@ const JSON_FIELDS = {
 
 /** Further stored values, kept as they are. */
 const PLAIN_KEYS = [
-  'ui-language', 'timeSettings', 'playout-layout', 'playout-library-view',
+  APP_MODE_KEY, 'ui-language', 'timeSettings', 'playout-layout', 'playout-library-view',
   'vuMeter_micChannels', 'vuMeter_showStereoFaderMappings', 'channelProcessingSettings',
 ];
 
@@ -60,12 +61,13 @@ export const restoreBackup = async (json: string) => {
   if (!isObject(core) || !isObject(core.radioSoftware) || !Array.isArray(core.faderMappings)) {
     throw new Error('This is not a settings backup');
   }
-  if (isObject(backup.playout)) await playoutService.restoreData(backup.playout);
+  // First what can fail: the playout saves nothing any more once it is restored
   if (Array.isArray(backup.playlists)) {
     for (const list of backup.playlists as unknown[]) {
       if (isObject(list) && typeof list.name === 'string' && Array.isArray(list.items)) await window.electronAPI?.playlists?.save(list.name, list.items);
     }
   }
+  if (isObject(backup.playout)) await playoutService.restoreData(backup.playout);
   SettingsService.saveSettings(core as unknown as ReturnType<typeof SettingsService.loadSettings>);
   if (!backup.backupVersion) return;
   for (const [field, key] of Object.entries(JSON_FIELDS)) {

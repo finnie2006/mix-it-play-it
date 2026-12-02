@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { OutputSelect } from './OutputSelect';
 import { VoiceInputSelect } from './VoiceInputSelect';
 import { useT } from '@/i18n/useT';
+import { usePlayoutOnly } from '@/services/appModeService';
 import type { MessageKey } from '@/i18n/i18n';
 
 const FIELD = 'border-rule bg-raise text-ink';
@@ -39,6 +40,7 @@ const LOUDNESS_LABELS: Partial<Record<number, MessageKey>> = {
 export const PlayoutSettingsDialog: React.FC<PlayoutSettingsDialogProps> = ({ settings, maxChannels, channelNames, analysis }) => {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const playoutOnly = usePlayoutOnly();
   const { devices, sinks, refresh } = useOutputDevices(open);
   const { toast } = useToast();
 
@@ -56,14 +58,14 @@ export const PlayoutSettingsDialog: React.FC<PlayoutSettingsDialogProps> = ({ se
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" className="gap-2 border-rule bg-paper-2 text-ink hover:bg-raise hover:text-ink">
-          <Settings2 size={16} />{' '}{t('outputs.outputsFaderStart')}
+          <Settings2 size={16} />{' '}{t(playoutOnly ? 'outputs.outputsOnly' : 'outputs.outputsFaderStart')}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto border-rule bg-paper-2 text-ink">
         <DialogHeader>
-          <DialogTitle>{t('outputs.outputsFaderStart')}</DialogTitle>
+          <DialogTitle>{t(playoutOnly ? 'outputs.outputsOnly' : 'outputs.outputsFaderStart')}</DialogTitle>
           <DialogDescription className="text-ink-2">
-            {t('outputs.sendEachPlayerToIts')}
+            {t(playoutOnly ? 'outputs.outputsOnlyHelp' : 'outputs.sendEachPlayerToIts')}
           </DialogDescription>
         </DialogHeader>
 
@@ -218,7 +220,7 @@ export const PlayoutSettingsDialog: React.FC<PlayoutSettingsDialogProps> = ({ se
               {...common}
               title={t('outputs.player', { id })}
               output={settings.decks[id].output}
-              link={settings.decks[id].faderStart}
+              link={playoutOnly ? undefined : settings.decks[id].faderStart}
               downActions={[
                 ['stop', t('outputs.stopAndLoadTheNext')],
                 ['pause', t('outputs.pause')],
@@ -233,7 +235,7 @@ export const PlayoutSettingsDialog: React.FC<PlayoutSettingsDialogProps> = ({ se
             {...common}
             title="Cartwall"
             output={settings.cartwall.output}
-            link={settings.cartwall.faderStart}
+            link={playoutOnly ? undefined : settings.cartwall.faderStart}
             startHint={t('outputs.cartsAreFiredByHand')}
             downActions={[
               ['stop', t('outputs.stopAllCarts')],

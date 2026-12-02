@@ -12,9 +12,11 @@ import { HelpCircle, Radio, Volume2, Activity, Settings } from 'lucide-react';
 import { UpdateCheck } from '@/components/UpdateNotice';
 import { localBridgePort } from '@/lib/bridgePort';
 import { useT } from '@/i18n/useT';
+import { usePlayoutOnly } from '@/services/appModeService';
 
 export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: string }) => {
   const t = useT();
+  const playoutOnly = usePlayoutOnly();
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -30,7 +32,7 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
             {t('help.xAirRadioControlHelp')}
           </DialogTitle>
           <DialogDescription className="text-muted">
-            {t('help.professionalXAirMixerControl')}
+            {t(playoutOnly ? 'header.subtitlePlayout' : 'help.professionalXAirMixerControl')}
           </DialogDescription>
         </DialogHeader>
         
@@ -38,14 +40,26 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
           <div>
             <h3 className="text-lg font-semibold mb-2 text-ink">{t('help.gettingStarted')}</h3>
             <ol className="list-decimal list-inside space-y-1 text-sm text-ink-2">
-              <li>{t('help.connectYourXAir16')}</li>
-              <li>{t('help.enterYourMixersIpAddress')}</li>
-              <li>{t('help.clickConnectToMixerTo')}</li>
-              <li>{t('help.configureYourFaderMappingsIn')}</li>
-              <li>{t('help.startUsingTheMixerControls')}</li>
+              {playoutOnly ? (
+                <>
+                  <li>{t('help.playoutFolders')}</li>
+                  <li>{t('help.playoutOutputs')}</li>
+                  <li>{t('help.playoutAutomation')}</li>
+                  <li>{t('help.playoutBack')}</li>
+                </>
+              ) : (
+                <>
+                  <li>{t('help.connectYourXAir16')}</li>
+                  <li>{t('help.enterYourMixersIpAddress')}</li>
+                  <li>{t('help.clickConnectToMixerTo')}</li>
+                  <li>{t('help.configureYourFaderMappingsIn')}</li>
+                  <li>{t('help.startUsingTheMixerControls')}</li>
+                </>
+              )}
             </ol>
           </div>
 
+          {!playoutOnly && <>
           <div>
             <h3 className="text-lg font-semibold mb-2 flex items-center gap-2 text-ink">
               <Volume2 size={18} />
@@ -75,13 +89,14 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
               {t('help.setUpFaderMappingsFor')}
             </p>
           </div>
+          </>}
 
           <div>
             <h3 className="text-lg font-semibold mb-2 text-ink">{t('help.technicalInformation')}</h3>
             <div className="text-sm space-y-1 text-ink-2">
-              <p><strong>{t('help.oscPort')}</strong>{' '}{t('help.10024MixerCommunication')}</p>
+              {!playoutOnly && <p><strong>{t('help.oscPort')}</strong>{' '}{t('help.10024MixerCommunication')}</p>}
               <p><strong>{t('help.websocketPort')}</strong> {t('help.apiServer', { value: localBridgePort() })}</p>
-              <p><strong>{t('help.localOscPort')}</strong>{' '}{t('help.10023Bridge')}</p>
+              {!playoutOnly && <p><strong>{t('help.localOscPort')}</strong>{' '}{t('help.10023Bridge')}</p>}
               <UpdateCheck />
             </div>
           </div>

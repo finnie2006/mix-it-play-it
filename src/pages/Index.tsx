@@ -21,6 +21,7 @@ import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
 import { PlayoutTab } from '@/components/playout/ServerPlayout';
 import { serverPlayoutSync } from '@/services/serverPlayoutSync';
 import { startOnAirReporter } from '@/services/onAirReporter';
+import { usePlayoutOnly } from '@/services/appModeService';
 import { startDailyBackup } from '@/services/backupService';
 import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
@@ -71,6 +72,8 @@ const loadAutoConnectSettings = (): AutoConnectSettings | null => {
 
 const Index = () => {
   const t = useT();
+  // Only the playout: no mixer, so nothing that needs one
+  const playoutOnly = usePlayoutOnly();
   const [autoConnect] = useState(loadAutoConnectSettings);
   const [mixerIP, setMixerIP] = useState(autoConnect?.ip ?? '');
   const [mixerModel, setMixerModel] = useState<'X-Air 16' | 'X-Air 18'>('X-Air 18');
@@ -97,12 +100,14 @@ const Index = () => {
     validateMixer,
     configureBridge,
     reloadMappings
-  } = useMixer({ ip: mixerIP, port: 10024, model: mixerModel });
+  } = useMixer({ ip: playoutOnly ? '' : mixerIP, port: 10024, model: mixerModel });
 
+  const tabs = MAIN_TABS.filter(({ value }) => !playoutOnly || value === 'playout' || value === 'config');
+  const tab = tabs.some(({ value }) => value === currentTab) ? currentTab : 'playout';
   // In fullscreen the connection card is hidden while all is well; it comes back when the mixer drops
   const compactHeader = isFullscreen && isConnected && mixerValidated;
   // Fullscreen playout: the app header and the tab bar make room; fullscreen (and the scene switcher) move into the playout toolbar
-  const playoutFocus = isFullscreen && currentTab === 'playout';
+  const playoutFocus = isFullscreen && tab === 'playout';
 
   // Auto-connect once on startup when enabled in advanced settings.
   // `connect` changes identity once the mixer instance exists, which re-runs this effect.
@@ -122,10 +127,14 @@ const Index = () => {
   // While something is on air, closing the window asks first
   useEffect(() => startOnAirReporter(), []);
 
+  useEffect(() => {
+    if (playoutOnly) silenceDetectionService.stop();
+    else if (silenceDetectionService.getConfig().enabled) silenceDetectionService.start();
+  }, [playoutOnly]);
+
   // Silence detection runs from startup (not only after its settings are saved); with
   // automation, a silence alarm can also start the next item
   useEffect(() => {
-    if (silenceDetectionService.getConfig().enabled) silenceDetectionService.start();
     return silenceDetectionService.onAlarmChange(state => {
       if (state.isActive) playoutService.onMixerSilence();
     });
@@ -190,11 +199,11 @@ const Index = () => {
   return (
     <div className="min-h-[calc(100vh-var(--titlebar-h,0px))] bg-paper">
       {/* Silence Alarm - Global overlay */}
-      <SilenceAlarm />
-      <ConnectionAlert mixerReady={isConnected && mixerValidated} />
+      {!playoutOnly && <SilenceAlarm />}
+      {!playoutOnly && <ConnectionAlert mixerReady={isConnected && mixerValidated} />}
       
       {/* The broadcasting dashboard and the playout use the full width; other tabs keep the reading width */}
-      <div className={`container mx-auto ${playoutFocus ? 'p-4' : 'p-6'} ${currentTab === 'meters' || currentTab === 'playout' ? 'max-w-none!' : ''}`}>
+      <div className={`container mx-auto ${playoutFocus ? 'p-4' : 'p-6'} ${tab === 'meters' || tab === 'playout' ? 'max-w-none!' : ''}`}>
         <div className={`mb-8 app-header-window p-px md:p-0 ${playoutFocus ? 'hidden' : ''}`}>
           {/* Classic Window Titlebar (Only visible in WinClassic via CSS) */}
           <div className="classic-titlebar hidden">
@@ -217,7 +226,7 @@ const Index = () => {
                 </span>
                 X-Air Radio Control
               </h1>
-              <p className="text-muted app-header-subtitle text-sm">{t('header.subtitle')}</p>
+              <p className="text-muted app-header-subtitle text-sm">{t(playoutOnly ? 'header.subtitlePlayout' : 'header.subtitle')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 app-header-actions w-full md:w-auto justify-end">
               {compactHeader && <SceneQuickSwitcher isConnected />}
@@ -237,7 +246,7 @@ const Index = () => {
         </div>
 
         {/* Fullscreen and connected: the connection card and scene row make room (the scene switcher moves up) */}
-        {!compactHeader && (
+        {!compactHeader && !playoutOnly && (
         <>
         <ConnectionStatus 
           isConnected={isConnected}
@@ -262,9 +271,9 @@ const Index = () => {
         )}
 
         <div className={compactHeader ? '' : 'mt-8'}>
-          <Tabs value={currentTab} className="w-full" onValueChange={handleTabChange}>
-            <TabsList className={`mb-6 grid ${playoutFocus ? 'hidden!' : ''} h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 md:grid-cols-5`}>
-              {MAIN_TABS.map(({ value, label, icon: Icon }) => (
+          <Tabs value={tab} className="w-full" onValueChange={handleTabChange}>
+            <TabsList className={`mb-6 grid ${playoutFocus ? 'hidden!' : ''} h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 ${playoutOnly ? '' : 'md:grid-cols-5'}`}>
+              {tabs.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
                   <Icon size={16} />
                   {t(label)}
@@ -295,7 +304,7 @@ const Index = () => {
                     extraActions={
                       playoutFocus ? (
                         <>
-                          {compactHeader && <SceneQuickSwitcher isConnected />}
+                          {compactHeader && !playoutOnly && <SceneQuickSwitcher isConnected />}
                           <FullscreenButton className={HEADER_BUTTON_CLASS} />
                         </>
                       ) : undefined
@@ -356,6 +365,7 @@ const Index = () => {
                   onSettingsUpdate={reloadMappings}
                   isConnected={isConnected && mixerValidated}
                   initialTab={configPanelTab}
+                  playoutOnly={playoutOnly}
                 />
               </Suspense>
             </TabsContent>

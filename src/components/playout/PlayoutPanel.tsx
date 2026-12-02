@@ -19,6 +19,7 @@ import { LayoutMenu } from './LayoutMenu';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
 import { useT } from '@/i18n/useT';
+import { usePlayoutOnly } from '@/services/appModeService';
 import type { MessageKey } from '@/i18n/i18n';
 import { locale } from '@/i18n/i18n';
 
@@ -94,6 +95,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   const { layout, update, reset } = usePlayoutLayout();
   const wide = useMediaQuery('(min-width: 80rem)');
   const deckIds = playout.deckIds;
+  const playoutOnly = usePlayoutOnly();
   const maxChannels = mixerModel === 'X-Air 16' ? 12 : 16;
 
   useEffect(() => playoutService.warmUp(), []);
@@ -246,6 +248,8 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
               ? t('panel.autoSingle', { id: singleAutomationDeck(playout.settings) ?? '' })
               : playout.settings.automation
               ? t('panel.autoOn')
+              : playoutOnly
+              ? t('panel.playoutOnlyHint')
               : anyFaderStart
               ? isConnected
                 ? t('panel.faderLive')

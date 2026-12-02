@@ -16,6 +16,7 @@ import { colorSchemeService } from '@/services/colorSchemeService';
 import { bridgeAccessService, validateBridgeAccess } from '@/services/bridgeAccessService';
 import { BridgeNetworkAccess } from '@/components/BridgeNetworkAccess';
 import { useT } from '@/i18n/useT';
+import { usePlayoutOnly } from '@/services/appModeService';
 import { LanguageSetting } from '@/components/LanguageSetting';
 
 interface AdvancedSettingsModalProps {
@@ -45,6 +46,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
   onTimeSettingsChange
 }) => {
   const t = useT();
+  const playoutOnly = usePlayoutOnly();
   // Lazy initializers read persisted settings once on mount.
   const [stored] = useState(loadStoredAdvancedSettings);
   const [initialSilenceConfig] = useState(() => silenceDetectionService.getConfig());
@@ -308,7 +310,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             </div>
 
             {/* Silence Detection Section */}
-            <div className="space-y-4">
+            {!playoutOnly && <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
                   <Label className="text-sm font-medium flex items-center gap-2 text-ink">
@@ -405,7 +407,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
 
             {/* Time Format Section */}
             <div className="space-y-4">
@@ -450,7 +452,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
             </div>
 
             {/* Auto Connect Section */}
-            <div className="space-y-4">
+            {!playoutOnly && <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="space-y-1">
                   <Label className="text-sm font-medium flex items-center gap-2 text-ink">
@@ -485,7 +487,7 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
                   </p>
                 </div>
               )}
-            </div>
+            </div>}
 
             {/* Network Access Section */}
             <BridgeNetworkAccess value={bridgeAccess} onChange={setBridgeAccess} />
