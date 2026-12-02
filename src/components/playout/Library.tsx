@@ -25,7 +25,7 @@ import { FilterPanel } from './databank/FilterPanel';
 import { Breadcrumb, FolderTreeView } from './databank/FolderTree';
 import { History } from './databank/History';
 import { LabelsDialog } from './databank/LabelsDialog';
-import { ColumnMenu, Point, PresetMenu, RowMenu, ToolsMenu } from './databank/menus';
+import { ColumnMenu, FolderMenu, Point, PresetMenu, RowMenu, ToolsMenu } from './databank/menus';
 import { TrackEditor } from './databank/TrackEditor';
 
 /** Shown under the pointer while several tracks are dragged. */
@@ -94,7 +94,7 @@ const readView = (): View => {
   };
 };
 
-type Menu = { kind: 'row' | 'tools' | 'presets'; at: Point } | { kind: 'columns'; at: Point; field: FieldId | null };
+type Menu = { kind: 'row' | 'tools' | 'presets'; at: Point } | { kind: 'folder'; at: Point; rows: Row[] } | { kind: 'columns'; at: Point; field: FieldId | null };
 
 export const Library: React.FC<LibraryProps> = ({ library, folders, preview, analysis, onEditMix }) => {
   const t = useT();
@@ -106,7 +106,6 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
   const [view, setView] = useState(readView);
   const [scrollTop, setScrollTop] = useState(0);
   const [size, setSize] = useState({ width: 600, height: 480 });
-  const [foldersOpen, setFoldersOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
@@ -218,6 +217,9 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
   const edit = (list: Row[]) => {
     if (ready && list.length) setEditing(list.map(row => row.entry.path));
   };
+
+  /** Everything in a folder and the folders in it, whatever the search and filter show. */
+  const folderRows = (path: string) => allRows.filter(row => isInFolder(row.entry.path, path));
 
   const copy = (list: Row[]) => {
     void navigator.clipboard.writeText(list.map(row => displayTitle(row.entry)).join('\n')).catch(() => {});
@@ -342,9 +344,18 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
           <Breadcrumb folder={folder} roots={folders} onChoose={chooseFolder} />
           <button
             type="button"
+            onClick={() => edit(rows)}
+            disabled={!ready || rows.length === 0}
+            className="ml-auto flex shrink-0 items-center gap-1 rounded px-2 py-1 text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
+            title={t('lib.editAllTitle')}
+          >
+            <Tags size={14} /> {t('lib.editCount', { count: rows.length })}
+          </button>
+          <button
+            type="button"
             onClick={addAll}
             disabled={rows.length === 0}
-            className="ml-auto flex shrink-0 items-center gap-1 rounded px-2 py-1 text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
+            className="flex shrink-0 items-center gap-1 rounded px-2 py-1 text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
             title={t('lib.addAllTitle')}
           >
             <ListEnd size={14} /> {t('lib.addCount', { count: rows.length })}
@@ -584,14 +595,6 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
           <button type="button" className={ICON_BUTTON} onClick={() => void playoutService.rescanLibrary()} disabled={!desktop || library.scanning} title={t('lib.rescan')}>
             {library.scanning ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
           </button>
-          <button
-            type="button"
-            onClick={() => setFoldersOpen(true)}
-            disabled={!desktop}
-            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink disabled:opacity-40"
-          >
-            <FolderPlus size={14} /> {t('lib.folders')}
-          </button>
           <button type="button" className={ICON_BUTTON} onClick={event => openMenuFor(event, 'tools')} disabled={!ready} title={t('db.tools')} aria-label={t('db.tools')}>
             <MoreHorizontal size={15} />
           </button>
@@ -641,7 +644,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
               <FilterPanel filter={filter} columns={labelColumns} counts={filtered.counts} onChange={changeFilter} />
             </div>
           )}
-          {view.mode === 'folders' && <FolderTreeView tree={tree} selected={folder} roots={folders} total={library.entries.length} onChoose={chooseFolder} />}
+          {view.mode === 'folders' && <FolderTreeView tree={tree} selected={folder} roots={folders} total={library.entries.length} onChoose={chooseFolder} onEdit={ready ? path => edit(folderRows(path)) : null} onMenu={(path, at) => setMenu({ kind: 'folder', at, rows: folderRows(path) })} />}
           {list}
         </div>
       )}
@@ -663,6 +666,9 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
             copy: () => copy(selectedRows),
           }}
         />
+      )}
+      {menu?.kind === 'folder' && (
+        <FolderMenu at={menu.at} count={menu.rows.length} disabled={!ready} onEdit={() => edit(menu.rows)} onClose={() => setMenu(null)} />
       )}
       {menu?.kind === 'columns' && (
         <ColumnMenu
@@ -718,31 +724,6 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
             <DialogDescription className="text-ink-2">{t('db.history.track')}</DialogDescription>
           </DialogHeader>
           {history && <History query={{ path: history.entry.path }} />}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={foldersOpen} onOpenChange={setFoldersOpen}>
-        <DialogContent className="border-rule bg-paper-2 text-ink">
-          <DialogHeader>
-            <DialogTitle>{t('lib.foldersTitle')}</DialogTitle>
-            <DialogDescription className="text-ink-2">
-              {t('lib.foldersDescription')}
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="space-y-1">
-            {folders.length === 0 && <li className="text-sm text-muted">{t('lib.noFolders')}</li>}
-            {folders.map(f => (
-              <li key={f} className="flex items-center gap-2 rounded-md border border-rule bg-raise px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1 truncate font-mono" title={f}>{f}</span>
-                <button type="button" className={ICON_BUTTON} onClick={() => void playoutService.removeLibraryFolder(f)} title={t('lib.removeFolder')}>
-                  <X size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2" onClick={() => void playoutService.addLibraryFolder()}>
-            <FolderPlus size={16} /> {t('lib.addFolder')}
-          </Button>
         </DialogContent>
       </Dialog>
     </section>

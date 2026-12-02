@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ChevronRight, Folder, FolderOpen, Library as LibraryIcon } from 'lucide-react';
+import { ChevronRight, Folder, FolderOpen, Library as LibraryIcon, Tags } from 'lucide-react';
 import { FolderNode, folderTrail } from '@/lib/playout/library';
 import { useT } from '@/i18n/useT';
+import type { Point } from './menus';
 
 const lastPart = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() || path;
 
@@ -36,7 +37,10 @@ export const FolderTreeView: React.FC<{
   roots: string[];
   total: number;
   onChoose: (path: string | null) => void;
-}> = ({ tree, selected, roots, total, onChoose }) => {
+  /** Edits every track in a folder; null: not possible yet. */
+  onEdit: ((path: string) => void) | null;
+  onMenu: (path: string, at: Point) => void;
+}> = ({ tree, selected, roots, total, onChoose, onEdit, onMenu }) => {
   // Library roots start open, other folders closed; `toggled` holds the ones the user flipped.
   // The folder remembered from last time starts with its parents open.
   const t = useT();
@@ -57,7 +61,11 @@ export const FolderTreeView: React.FC<{
     return (
       <li key={node.path}>
         <div
-          className={`flex h-7 items-center gap-1 rounded pr-2 text-sm ${active ? 'bg-raise text-ink' : 'text-ink-2 hover:bg-raise/60 hover:text-ink'}`}
+          onContextMenu={event => {
+            event.preventDefault();
+            onMenu(node.path, { x: event.clientX, y: event.clientY });
+          }}
+          className={`group flex h-7 items-center gap-1 rounded pr-2 text-sm ${active ? 'bg-raise text-ink' : 'text-ink-2 hover:bg-raise/60 hover:text-ink'}`}
           style={{ paddingLeft: depth * 14 + 4 }}
         >
           <button
@@ -79,6 +87,16 @@ export const FolderTreeView: React.FC<{
             {active ? <FolderOpen size={14} className="shrink-0 text-muted" /> : <Folder size={14} className="shrink-0 text-muted" />}
             <span className="truncate">{depth === 0 ? lastPart(node.name) : node.name}</span>
             <span className="ml-auto shrink-0 pl-1 font-mono text-xs tabular-nums text-muted">{node.count}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onEdit?.(node.path)}
+            disabled={!onEdit}
+            className="hidden h-5 w-5 shrink-0 items-center justify-center rounded text-muted hover:text-ink focus-visible:flex group-focus-within:flex group-hover:flex"
+            title={t('lib.editFolder', { name: lastPart(node.name) })}
+            aria-label={t('lib.editFolder', { name: lastPart(node.name) })}
+          >
+            <Tags size={13} />
           </button>
         </div>
         {expanded && node.children.length > 0 && <ul>{node.children.map(child => row(child, depth + 1))}</ul>}

@@ -47,6 +47,25 @@ export const RowMenu: React.FC<{ at: Point; count: number; actions: RowActions; 
   );
 };
 
+/** Right-click on a folder. */
+export const FolderMenu: React.FC<{ at: Point; count: number; disabled: boolean; onEdit: () => void; onClose: () => void }> = ({ at, count, disabled, onEdit, onClose }) => {
+  const t = useT();
+  return (
+    <Popup {...at} onClose={onClose} label={t('lib.folderNav')} className="w-72">
+      <MenuItem
+        icon={<Tags size={14} />}
+        disabled={disabled || count === 0}
+        onClick={() => {
+          onClose();
+          onEdit();
+        }}
+      >
+        {count === 1 ? t('db.menu.edit') : t('db.menu.editMany', { count })}
+      </MenuItem>
+    </Popup>
+  );
+};
+
 /** Which columns the list shows. */
 export const ColumnMenu: React.FC<{
   at: Point;

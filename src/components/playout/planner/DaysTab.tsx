@@ -1,20 +1,45 @@
-import React, { useState } from 'react';
-import { Copy, Plus, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Copy, Lock, MoveRight, Plus, Timer, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { MAX_NAME } from '@/lib/playout/catalog';
 import { formatTimeOfDay, newId, parseTimeOfDay } from '@/lib/playout/model';
-import { BLOCK_MODES, BlockMode, DayEntry, DayFormat, HourFormat, MAX_ENTRIES, MAX_FORMATS, PlannerData } from '@/lib/playout/planner';
+import { BLOCK_MODES, BlockMode, DayEntry, DayFormat, HourFormat, MAX_ENTRIES, MAX_FORMATS, PlannerData, blocksOf } from '@/lib/playout/planner';
 import { plannerService } from '@/services/playout/plannerService';
 import { locale } from '@/i18n/i18n';
 import { useT } from '@/i18n/useT';
+import { DayStrip } from './DayStrip';
+import { formatColor } from './formatColor';
 
 const FIELD = 'h-8 rounded border border-rule bg-raise px-2 text-sm text-ink';
 const OUTLINE = 'h-8 gap-1 border-rule bg-raise px-2 text-xs text-ink hover:bg-raise-2 hover:text-ink';
 /** Monday first; 1 January 2024 was a Monday. */
 const weekdayName = (i: number, style: 'short' | 'long' = 'short') => new Date(2024, 0, 1 + i).toLocaleDateString(locale(), { weekday: style });
+/** Any day will do, as long as the clock does not change on it. */
+const SOME_DAY = '2024-01-01';
+const MIDNIGHT = new Date(2024, 0, 1).getTime();
+const secondsOf = (at: number) => Math.round((at - MIDNIGHT) / 1000);
+const MODE_ICON: Record<BlockMode, typeof Lock> = { slide: MoveRight, soft: Timer, hard: Lock };
+
+/** A day format as blocks of a strip. */
+const stripOf = (day: DayFormat, formats: HourFormat[], none: string) =>
+  blocksOf(day, SOME_DAY).map(block => {
+    const label = formats.find(format => format.id === block.formatId)?.name ?? none;
+    const [from, to] = [secondsOf(block.start), secondsOf(block.until)];
+    return {
+      key: String(from), from: from / 86_400, to: to / 86_400, color: formatColor(formats, block.formatId), label, seconds: from,
+      title: `${formatTimeOfDay(from)}–${to === 86_400 ? '24:00' : formatTimeOfDay(to)} ${label}`,
+    };
+  });
 const byTime = (entries: DayEntry[]) => [...entries].sort((a, b) => (parseTimeOfDay(a.time) ?? 0) - (parseTimeOfDay(b.time) ?? 0));
+
+const COLUMNS = 'grid grid-cols-[0.5rem_6.5rem_10rem_minmax(0,1fr)_1.75rem] items-center gap-3 px-2';
+
+const ModeIcon: React.FC<{ mode: BlockMode }> = ({ mode }) => {
+  const Icon = MODE_ICON[mode];
+  return <Icon size={14} className={`shrink-0 ${mode === 'hard' ? 'text-warn' : 'text-muted'}`} />;
+};
 
 /** Day formats: which hour format starts when, and on which weekdays. */
 export const DaysTab: React.FC<{ planner: PlannerData; formats: HourFormat[] }> = ({ planner, formats }) => {
@@ -43,6 +68,7 @@ export const DaysTab: React.FC<{ planner: PlannerData; formats: HourFormat[] }> 
                 className={`w-full rounded px-2 py-1.5 text-left text-sm ${d.id === day?.id ? 'bg-raise-2 text-ink' : 'text-ink-2 hover:bg-raise'}`}
               >
                 <span className="block truncate">{d.name}</span>
+                <DayStrip small label={d.name} blocks={stripOf(d, planner.formats, t('planner.noFormat'))} />
                 <span className="block text-xs text-muted">{planner.weekdays.flatMap((id, i) => (id === d.id ? [weekdayName(i)] : [])).join(' ')}</span>
               </button>
             </li>
@@ -75,6 +101,7 @@ export const DaysTab: React.FC<{ planner: PlannerData; formats: HourFormat[] }> 
 const DayEditor: React.FC<{ day: DayFormat; planner: PlannerData; formats: HourFormat[] }> = ({ day, planner, formats }) => {
   const t = useT();
   const [name, setName] = useState(day.name);
+  const list = useRef<HTMLOListElement>(null);
   const [from, setFrom] = useState(0);
   const [to, setTo] = useState(24);
   const [mode, setMode] = useState<BlockMode>('soft');
@@ -128,13 +155,33 @@ const DayEditor: React.FC<{ day: DayFormat; planner: PlannerData; formats: HourF
         </div>
       </div>
 
+      <DayStrip
+        label={day.name}
+        blocks={stripOf(day, planner.formats, t('planner.noFormat')).map(block => ({
+          ...block,
+          onClick: () => list.current?.querySelector(`[data-seconds="${block.seconds}"]`)?.scrollIntoView({ block: 'center' }),
+        }))}
+      />
+
       <div className="min-h-0 flex-1 overflow-y-auto rounded border border-rule">
+        {day.entries.length > 0 && (
+          <div aria-hidden className={`${COLUMNS} sticky top-0 z-10 border-b border-rule bg-paper-2 py-1.5 text-xs text-muted`}>
+            <span />
+            <span>{t('planner.time')}</span>
+            <span>{t('planner.mode')}</span>
+            <span>{t('planner.format')}</span>
+          </div>
+        )}
         {day.entries.length === 0 && <p className="p-6 text-center text-muted">{t('planner.emptyDay')}</p>}
-        <ol aria-label={t('planner.blocks')}>
+        <ol ref={list} aria-label={t('planner.blocks')}>
           {day.entries.map((entry, i) => (
-            <li key={entry.id} className="flex items-center gap-2 border-b border-rule px-2 py-1">
+            <li key={entry.id} data-seconds={times[i] ?? undefined} className={`${COLUMNS} border-b border-rule py-1 odd:bg-raise/40`}>
+              <span className="h-7 w-1.5 rounded-full bg-rule-2" style={{ backgroundColor: formatColor(planner.formats, entry.formatId) }} />
               <TimeField value={entry.time} twice={times.indexOf(times[i]) !== i} onChange={time => setEntry(entry.id, { time })} />
-              <select className={FIELD} value={entry.mode} aria-label={t('planner.mode')} onChange={event => setEntry(entry.id, { mode: event.target.value as BlockMode })}>{modeOptions}</select>
+              <span className="flex items-center gap-2">
+                <ModeIcon mode={entry.mode} />
+                <select className={`${FIELD} min-w-0 flex-1`} value={entry.mode} aria-label={t('planner.mode')} onChange={event => setEntry(entry.id, { mode: event.target.value as BlockMode })}>{modeOptions}</select>
+              </span>
               <select
                 className={`${FIELD} min-w-0 flex-1 ${formats.some(f => f.id === entry.formatId) ? '' : 'border-bad text-bad'}`}
                 value={formats.some(f => f.id === entry.formatId) ? entry.formatId : ''}

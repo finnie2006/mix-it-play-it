@@ -259,6 +259,16 @@ function createWindow() {
   registerDashboardWindow(mainWindow, { isDev, appDir: __dirname, bridgePort });
 
   const window = mainWindow;
+  // The settings window is drawn by the same page: without it, it would stay behind empty
+  window.webContents.on('did-create-window', child => {
+    const close = () => {
+      if (!child.isDestroyed()) child.destroy();
+    };
+    window.webContents.once('render-process-gone', close);
+    child.once('closed', () => {
+      if (!window.isDestroyed()) window.webContents.off('render-process-gone', close);
+    });
+  });
   window.on('close', event => confirmCloseOnAir(window, event));
 
   mainWindow.once('ready-to-show', () => {
@@ -299,10 +309,27 @@ function isAppUrl(url) {
 
 /**
  * No window ever leaves the app's own pages: a link or a page that redirects would replace
- * the playout mid-broadcast. Web links open in the browser instead; new windows are refused.
+ * the playout mid-broadcast. Web links open in the browser instead; new windows are refused,
+ * except the one for the playout settings: an empty window the page fills itself (usePopout).
  */
 app.on('web-contents-created', (_event, contents) => {
-  contents.setWindowOpenHandler(({ url }) => {
+  contents.setWindowOpenHandler(({ url, frameName }) => {
+    if (url === 'about:blank' && frameName === 'playout-settings' && mainWindow && contents === mainWindow.webContents) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          // Stays above the main window (also in fullscreen) and closes with it
+          parent: mainWindow,
+          minWidth: 640,
+          minHeight: 400,
+          icon: join(__dirname, '../assets/icon.png'),
+          frame: !customFrame,
+          fullscreenable: false,
+          autoHideMenuBar: true,
+          backgroundColor: '#111111',
+        },
+      };
+    }
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });

@@ -1,28 +1,29 @@
 import React, { useState } from 'react';
-import { Download, FileDown, FolderOpen, ListPlus, Newspaper, Plus, Radio, Send, Trash2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Download, FileDown, FolderOpen, ListPlus, Newspaper, Plus, Send, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FixedMode, BroadcastSettings, DEFAULT_NOW_PLAYING_TEMPLATE, NewsSource, NowPlayingOutput, isStreamUrl, newNewsSource } from '@/lib/playout/model';
+import { NativeSelect } from '@/components/ui/native-select';
+import { FixedMode, BroadcastSettings as Settings, DEFAULT_NOW_PLAYING_TEMPLATE, NewsSource, NowPlayingOutput, isStreamUrl, newNewsSource } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
 import type { BroadcastStatus, NewsStatus } from '@/services/playout/playoutService';
-import { useToast } from '@/hooks/use-toast';
 import { useT } from '@/i18n/useT';
 import { usePlayoutOnly } from '@/services/appModeService';
 import { locale } from '@/i18n/i18n';
+import type { Notify } from './notice';
 
 const FIELD = 'border-rule bg-raise text-ink';
-const ITEM = 'text-ink hover:bg-raise-2';
 const SMALL_BUTTON = 'gap-1.5 border-rule bg-raise text-ink hover:bg-raise-2 hover:text-ink';
 
-interface BroadcastSettingsDialogProps {
-  settings: BroadcastSettings;
+interface BroadcastSettingsProps {
+  /** The tab that is open. */
+  part: 'broadcast' | 'news' | 'logs';
+  settings: Settings;
   status: BroadcastStatus;
   news: NewsStatus[];
   automation: boolean;
+  notify: Notify;
 }
 
 const localDay = (date = new Date()) =>
@@ -123,19 +124,16 @@ const NewsSourceEditor: React.FC<{
               aria-label={t('news.url')}
             />
             <Label className="text-sm text-ink-2">{t('news.everyHourAt')}</Label>
-            <Select
+            <NativeSelect
               value={String(source.download.minute)}
-              onValueChange={v => onChange({ download: { ...source.download, minute: Number(v) } })}
+              onChange={({ target: { value: v } }) => onChange({ download: { ...source.download, minute: Number(v) } })}
+              className="w-20"
+              aria-label={t('news.minute')}
             >
-              <SelectTrigger className={`${FIELD} w-20`} aria-label={t('news.minute')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="max-h-72 border-rule bg-paper-2">
-                {Array.from({ length: 60 }, (_, minute) => (
-                  <SelectItem key={minute} value={String(minute)} className={ITEM}>:{String(minute).padStart(2, '0')}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {Array.from({ length: 60 }, (_, minute) => (
+                <option key={minute} value={String(minute)}>:{String(minute).padStart(2, '0')}</option>
+              ))}
+            </NativeSelect>
             <Button
               variant="outline"
               size="sm"
@@ -190,25 +188,15 @@ const NewsSourceEditor: React.FC<{
           </label>
           {play.enabled && (
             <>
-              <Select value={String(play.minute)} onValueChange={v => onChange({ play: { ...play, minute: Number(v) } })}>
-                <SelectTrigger className={`${FIELD} w-20`} aria-label={t('news.playMinute')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-72 border-rule bg-paper-2">
-                  {Array.from({ length: 60 }, (_, minute) => (
-                    <SelectItem key={minute} value={String(minute)} className={ITEM}>:{String(minute).padStart(2, '0')}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={play.mode} onValueChange={(mode: FixedMode) => onChange({ play: { ...play, mode } })}>
-                <SelectTrigger className={`${FIELD} w-auto gap-2`} aria-label={t('fixed.howStarts')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="border-rule bg-paper-2">
-                  <SelectItem value="hard" className={ITEM}>{t('news.playHard')}</SelectItem>
-                  <SelectItem value="soft" className={ITEM}>{t('news.playSoft')}</SelectItem>
-                </SelectContent>
-              </Select>
+              <NativeSelect value={String(play.minute)} onChange={({ target: { value: v } }) => onChange({ play: { ...play, minute: Number(v) } })} className="w-20" aria-label={t('news.playMinute')}>
+                {Array.from({ length: 60 }, (_, minute) => (
+                  <option key={minute} value={String(minute)}>:{String(minute).padStart(2, '0')}</option>
+                ))}
+              </NativeSelect>
+              <NativeSelect value={play.mode} onChange={({ target: { value: v } }) => onChange({ play: { ...play, mode: v as FixedMode } })} className="w-auto" aria-label={t('fixed.howStarts')}>
+                <option value="hard">{t('news.playHard')}</option>
+                <option value="soft">{t('news.playSoft')}</option>
+              </NativeSelect>
             </>
           )}
         </div>
@@ -233,31 +221,29 @@ const NewsSourceEditor: React.FC<{
 };
 
 /** Settings for running the station: safety nets, timing, news, as-run log, voice tracks and now playing. */
-export const BroadcastSettingsDialog: React.FC<BroadcastSettingsDialogProps> = ({ settings, status, news, automation }) => {
+export const BroadcastSettings: React.FC<BroadcastSettingsProps> = ({ part, settings, status, news, automation, notify }) => {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const playoutOnly = usePlayoutOnly();
   const [from, setFrom] = useState(localDay);
   const [to, setTo] = useState(localDay);
-  const { toast } = useToast();
   const api = window.electronAPI?.broadcast;
   const desktop = !!api;
 
-  const update = (patch: Partial<BroadcastSettings>) => playoutService.updateBroadcast({ ...settings, ...patch });
+  const update = (patch: Partial<Settings>) => playoutService.updateBroadcast({ ...settings, ...patch });
   const updateNowPlaying = <K extends keyof NowPlayingOutput>(key: K, patch: Partial<NowPlayingOutput[K]>) =>
     update({ nowPlaying: { ...settings.nowPlaying, [key]: { ...settings.nowPlaying[key], ...patch } } });
   const updateNews = (id: string, patch: Partial<NewsSource>) =>
     update({ news: settings.news.map(source => (source.id === id ? { ...source, ...patch } : source)) });
 
   const fail = (title: string, error: unknown) =>
-    toast({ title, description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+    notify({ title, description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
 
   const exportLog = async () => {
     if (!api) return;
     try {
       const result = await api.asRunExport(from <= to ? from : to, from <= to ? to : from);
-      if (result.saved) toast({ title: t('broadcast.exported'), description: t('broadcast.exportedItems', { count: result.rows }) });
-      else if (result.rows === 0) toast({ title: t('broadcast.nothingToExport'), description: t('broadcast.nothingLogged') });
+      if (result.saved) notify({ title: t('broadcast.exported'), description: t('broadcast.exportedItems', { count: result.rows }) });
+      else if (result.rows === 0) notify({ title: t('broadcast.nothingToExport'), description: t('broadcast.nothingLogged') });
     } catch (error) {
       fail(t('broadcast.exportFailed'), error);
     }
@@ -266,141 +252,42 @@ export const BroadcastSettingsDialog: React.FC<BroadcastSettingsDialogProps> = (
   const np = settings.nowPlaying;
   const npErrors = status.nowPlaying?.errors ?? {};
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2 border-rule bg-paper-2 text-ink hover:bg-raise hover:text-ink">
-          <Radio size={16} /> {t('broadcast.button')}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto border-rule bg-paper-2 text-ink">
-        <DialogHeader>
-          <DialogTitle>{t('broadcast.title')}</DialogTitle>
-          <DialogDescription className="text-ink-2">
-            {t('broadcast.description')}
-            {!automation && ` ${t('broadcast.needsAutomation')}`}
-          </DialogDescription>
-        </DialogHeader>
-
-        {status.lastAction && (
-          <p className="rounded-md border border-rule bg-info-soft px-3 py-2 text-sm text-ink-2">
-            <span className="font-mono tabular-nums">{clock(status.lastAction.at)}</span> · {status.lastAction.text}
-          </p>
+  if (part === 'news') {
+    return (
+      <Section
+        title={t('news.title')}
+        description={t('news.description')}
+        control={
+          <Button
+            variant="outline"
+            size="sm"
+            className={SMALL_BUTTON}
+            onClick={() => update({ news: [...settings.news, { ...newNewsSource(), name: t('news.defaultName') }] })}
+          >
+            <Plus size={14} /> {t('news.add')}
+          </Button>
+        }
+      >
+        {settings.news.length === 0 && (
+          <p className="flex items-center gap-2 text-sm text-muted"><Newspaper size={14} /> {t('news.none')}</p>
         )}
+        {settings.news.map(source => (
+          <NewsSourceEditor
+            key={source.id}
+            source={source}
+            status={news.find(n => n.id === source.id)}
+            desktop={desktop}
+            onChange={patch => updateNews(source.id, patch)}
+            onRemove={() => update({ news: settings.news.filter(s => s.id !== source.id) })}
+          />
+        ))}
+      </Section>
+    );
+  }
 
-        <Section
-          title={t('broadcast.resumeTitle')}
-          description={t('broadcast.resumeDescription')}
-          control={<Switch checked={settings.resumeAfterCrash} onCheckedChange={resumeAfterCrash => update({ resumeAfterCrash })} aria-label={t('broadcast.resumeTitle')} />}
-        />
-
-        <Section title={t('broadcast.timingTitle')} description={t('broadcast.timingDescription')}>
-          <div className="flex flex-wrap items-center gap-3">
-            <Label className="text-sm text-ink-2">{t('broadcast.softLimit')}</Label>
-            <Select value={String(settings.softMaxLate)} onValueChange={v => update({ softMaxLate: Number(v) })}>
-              <SelectTrigger className={`${FIELD} w-40`} aria-label={t('broadcast.softLimit')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="border-rule bg-paper-2">
-                {[...new Set([0, 30, 60, 120, 180, 300, 600, settings.softMaxLate])].sort((a, b) => a - b).map(seconds => (
-                  <SelectItem key={seconds} value={String(seconds)} className={ITEM}>
-                    {seconds === 0 ? t('broadcast.noLimit') : seconds < 60 ? `${seconds} s` : t('broadcast.minutesShort', { minutes: seconds / 60 })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </Section>
-
-        <Section
-          title={t('broadcast.deadAirTitle')}
-          description={t('broadcast.deadAirDescription')}
-          control={<Switch checked={settings.deadAir.enabled} onCheckedChange={enabled => update({ deadAir: { ...settings.deadAir, enabled } })} aria-label={t('broadcast.deadAirTitle')} />}
-        >
-          {settings.deadAir.enabled && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Label className="text-sm text-ink-2">{t('broadcast.wait')}</Label>
-              <Select value={String(settings.deadAir.seconds)} onValueChange={v => update({ deadAir: { ...settings.deadAir, seconds: Number(v) } })}>
-                <SelectTrigger className={`${FIELD} w-28`} aria-label={t('broadcast.deadAirWait')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="border-rule bg-paper-2">
-                  {[...new Set([3, 5, 8, 10, 15, 30, settings.deadAir.seconds])].sort((a, b) => a - b).map(seconds => (
-                    <SelectItem key={seconds} value={String(seconds)} className={ITEM}>{seconds} s</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          {!playoutOnly && <label className="flex items-center gap-2 text-sm text-ink-2">
-            <Switch
-              checked={settings.deadAir.onMixerSilence}
-              onCheckedChange={onMixerSilence => update({ deadAir: { ...settings.deadAir, onMixerSilence } })}
-            />
-            {t('broadcast.onMixerSilence')}
-          </label>}
-        </Section>
-
-        <Section
-          title={t('broadcast.fallbackTitle')}
-          description={t('broadcast.fallbackDescription')}
-          control={
-            <Switch
-              checked={settings.fallback.enabled}
-              disabled={!settings.fallback.folder}
-              onCheckedChange={enabled => update({ fallback: { ...settings.fallback, enabled } })}
-              aria-label={t('broadcast.fallbackTitle')}
-            />
-          }
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="min-w-0 flex-1 truncate font-mono text-sm text-ink-2" title={settings.fallback.folder ?? undefined}>
-              {settings.fallback.folder ?? t('broadcast.noFolder')}
-            </span>
-            {status.fallbackFiles !== null && settings.fallback.folder && (
-              <span className="text-sm text-muted">{t('broadcast.tracks', { count: status.fallbackFiles })}</span>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              className={SMALL_BUTTON}
-              disabled={!desktop}
-              onClick={() => void playoutService.pickFallbackFolder()}
-            >
-              <FolderOpen size={14} /> {t('broadcast.chooseFolder')}
-            </Button>
-          </div>
-        </Section>
-
-        <Section
-          title={t('news.title')}
-          description={t('news.description')}
-          control={
-            <Button
-              variant="outline"
-              size="sm"
-              className={SMALL_BUTTON}
-              onClick={() => update({ news: [...settings.news, { ...newNewsSource(), name: t('news.defaultName') }] })}
-            >
-              <Plus size={14} /> {t('news.add')}
-            </Button>
-          }
-        >
-          {settings.news.length === 0 && (
-            <p className="flex items-center gap-2 text-sm text-muted"><Newspaper size={14} /> {t('news.none')}</p>
-          )}
-          {settings.news.map(source => (
-            <NewsSourceEditor
-              key={source.id}
-              source={source}
-              status={news.find(n => n.id === source.id)}
-              desktop={desktop}
-              onChange={patch => updateNews(source.id, patch)}
-              onRemove={() => update({ news: settings.news.filter(s => s.id !== source.id) })}
-            />
-          ))}
-        </Section>
-
+  if (part === 'logs') {
+    return (
+      <>
         <Section
           title={t('broadcast.asRunTitle')}
           description={t('broadcast.asRunDescription')}
@@ -421,22 +308,6 @@ export const BroadcastSettingsDialog: React.FC<BroadcastSettingsDialogProps> = (
             <Button variant="outline" size="sm" className={SMALL_BUTTON} disabled={!desktop} onClick={() => void api?.asRunOpenFolder()}>
               <FolderOpen size={14} /> {t('broadcast.openFolder')}
             </Button>
-          </div>
-        </Section>
-
-        <Section title={t('broadcast.voiceTitle')} description={t('broadcast.voiceDescription')}>
-          <div className="flex items-center gap-3">
-            <Label className="text-sm text-ink-2">{t('broadcast.duckBy')}</Label>
-            <Select value={String(settings.duckDb)} onValueChange={v => update({ duckDb: Number(v) })}>
-              <SelectTrigger className={`${FIELD} w-32`} aria-label={t('broadcast.duckBy')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="border-rule bg-paper-2">
-                {[...new Set([0, -6, -10, -15, -20, settings.duckDb])].sort((a, b) => b - a).map(db => (
-                  <SelectItem key={db} value={String(db)} className={ITEM}>{db === 0 ? t('broadcast.notAtAll') : `${db} dB`}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
         </Section>
 
@@ -561,7 +432,104 @@ export const BroadcastSettingsDialog: React.FC<BroadcastSettingsDialogProps> = (
             </Button>
           </div>
         </Section>
-      </DialogContent>
-    </Dialog>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {!automation && <p className="text-sm text-ink-2">{t('broadcast.needsAutomation')}</p>}
+
+      {status.lastAction && (
+        <p className="rounded-md border border-rule bg-info-soft px-3 py-2 text-sm text-ink-2">
+          <span className="font-mono tabular-nums">{clock(status.lastAction.at)}</span> · {status.lastAction.text}
+        </p>
+      )}
+
+      <Section
+        title={t('broadcast.resumeTitle')}
+        description={t('broadcast.resumeDescription')}
+        control={<Switch checked={settings.resumeAfterCrash} onCheckedChange={resumeAfterCrash => update({ resumeAfterCrash })} aria-label={t('broadcast.resumeTitle')} />}
+      />
+
+      <Section title={t('broadcast.timingTitle')} description={t('broadcast.timingDescription')}>
+        <div className="flex flex-wrap items-center gap-3">
+          <Label className="text-sm text-ink-2">{t('broadcast.softLimit')}</Label>
+          <NativeSelect value={String(settings.softMaxLate)} onChange={({ target: { value: v } }) => update({ softMaxLate: Number(v) })} className="w-40" aria-label={t('broadcast.softLimit')}>
+            {[...new Set([0, 30, 60, 120, 180, 300, 600, settings.softMaxLate])].sort((a, b) => a - b).map(seconds => (
+              <option key={seconds} value={String(seconds)}>
+                {seconds === 0 ? t('broadcast.noLimit') : seconds < 60 ? `${seconds} s` : t('broadcast.minutesShort', { minutes: seconds / 60 })}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      </Section>
+
+      <Section
+        title={t('broadcast.deadAirTitle')}
+        description={t('broadcast.deadAirDescription')}
+        control={<Switch checked={settings.deadAir.enabled} onCheckedChange={enabled => update({ deadAir: { ...settings.deadAir, enabled } })} aria-label={t('broadcast.deadAirTitle')} />}
+      >
+        {settings.deadAir.enabled && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Label className="text-sm text-ink-2">{t('broadcast.wait')}</Label>
+            <NativeSelect value={String(settings.deadAir.seconds)} onChange={({ target: { value: v } }) => update({ deadAir: { ...settings.deadAir, seconds: Number(v) } })} className="w-28" aria-label={t('broadcast.deadAirWait')}>
+              {[...new Set([3, 5, 8, 10, 15, 30, settings.deadAir.seconds])].sort((a, b) => a - b).map(seconds => (
+                <option key={seconds} value={String(seconds)}>{seconds} s</option>
+              ))}
+            </NativeSelect>
+          </div>
+        )}
+        {!playoutOnly && <label className="flex items-center gap-2 text-sm text-ink-2">
+          <Switch
+            checked={settings.deadAir.onMixerSilence}
+            onCheckedChange={onMixerSilence => update({ deadAir: { ...settings.deadAir, onMixerSilence } })}
+          />
+          {t('broadcast.onMixerSilence')}
+        </label>}
+      </Section>
+
+      <Section
+        title={t('broadcast.fallbackTitle')}
+        description={t('broadcast.fallbackDescription')}
+        control={
+          <Switch
+            checked={settings.fallback.enabled}
+            disabled={!settings.fallback.folder}
+            onCheckedChange={enabled => update({ fallback: { ...settings.fallback, enabled } })}
+            aria-label={t('broadcast.fallbackTitle')}
+          />
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-mono text-sm text-ink-2" title={settings.fallback.folder ?? undefined}>
+            {settings.fallback.folder ?? t('broadcast.noFolder')}
+          </span>
+          {status.fallbackFiles !== null && settings.fallback.folder && (
+            <span className="text-sm text-muted">{t('broadcast.tracks', { count: status.fallbackFiles })}</span>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className={SMALL_BUTTON}
+            disabled={!desktop}
+            onClick={() => void playoutService.pickFallbackFolder()}
+          >
+            <FolderOpen size={14} /> {t('broadcast.chooseFolder')}
+          </Button>
+        </div>
+      </Section>
+
+      <Section title={t('broadcast.voiceTitle')} description={t('broadcast.voiceDescription')}>
+        <div className="flex items-center gap-3">
+          <Label className="text-sm text-ink-2">{t('broadcast.duckBy')}</Label>
+          <NativeSelect value={String(settings.duckDb)} onChange={({ target: { value: v } }) => update({ duckDb: Number(v) })} className="w-32" aria-label={t('broadcast.duckBy')}>
+            {[...new Set([0, -6, -10, -15, -20, settings.duckDb])].sort((a, b) => b - a).map(db => (
+              <option key={db} value={String(db)}>{db === 0 ? t('broadcast.notAtAll') : `${db} dB`}</option>
+            ))}
+          </NativeSelect>
+        </div>
+      </Section>
+    </>
   );
 };

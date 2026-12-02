@@ -57,6 +57,8 @@ export class PlannerService {
   private listeners = new Set<() => void>();
   private loading: Promise<void> | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** What each planned day plays: read once, with six months planned that is a lot to read for every day. */
+  private dayUses = new Map<string, Use[]>();
   /** A backup was put back: nothing may overwrite it until the window reloads. */
   private frozen = false;
 
@@ -169,6 +171,7 @@ export class PlannerService {
   }
 
   async deleteDay(date: string) {
+    this.dayUses.delete(date);
     await plannerApi()?.deleteDay(date);
     await this.refreshDates();
   }
@@ -196,8 +199,12 @@ export class PlannerService {
     // Other days that were planned; what was planned and did not play does not count
     for (const date of await plannerApi()!.days()) {
       if (date === except || (dayStart(date, 1) ?? 0) <= now) continue;
-      const plan = await this.loadDay(date);
-      uses.push(...(plan?.blocks ?? []).flatMap(usesOfBlock).filter(use => use.at > now));
+      let own = this.dayUses.get(date);
+      if (!own) {
+        own = ((await this.loadDay(date))?.blocks ?? []).flatMap(usesOfBlock);
+        this.dayUses.set(date, own);
+      }
+      for (const use of own) if (use.at > now) uses.push(use);
     }
     return uses;
   }
@@ -243,6 +250,7 @@ export class PlannerService {
     }
     if (!step.value.blocks.some(block => block.items.length)) throw new Error('Nothing could be planned');
     await plannerApi()!.saveDay(date, step.value);
+    this.dayUses.delete(date);
     await this.refreshDates();
     return step.value;
   }

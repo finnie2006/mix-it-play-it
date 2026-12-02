@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.5.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.6.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -92,12 +92,12 @@ web radio, another mixer, or preparing programmes on a second PC.
   selects several tracks to drag at once
 - Database of everything in the library: labels in eight columns you can rename and extend (kind,
   genre, target group, rotation, decade, language, tempo, line-up), filters with counts, grouping,
-  saved views, play history and CSV export. Edit one track or many at once. It also keeps planning
+  saved views, play history and CSV export. Edit one track, many at once or a whole folder. It also keeps planning
   data per track (separation, hours of the week, season), which the format planner keeps to
 - Format planner: hour formats say line by line what kind of track comes there (wanted, alternative and
   unwanted labels, a fixed track or a stream, shuffle groups, fill), and the planner chooses tracks that
   keep to separation, title and artist repeats, hours and season. Puts a planned hour in the playlist
-- Day formats say which hour format starts when, and on which weekdays. Plan days ahead, up to four weeks,
+- Day formats say which hour format starts when, and on which weekdays. Plan days ahead, up to six months,
   and look back at what was planned. When switched on, automation puts every planned hour in the playlist
   half an hour ahead, and tomorrow is planned by itself at 23:45 when nobody did
 - Saved playlists: prepare an hour or a day, save it under a name and put it in when needed. Also
@@ -230,7 +230,7 @@ All endpoints, the access rules and remote use (with a token) are in
 4. **Run the setup wizard** to choose your playout software (the built-in playout, mAirList,
    RadioDJ or Custom HTTP), microphones and players.
 5. **Playout**: if you chose the built-in playout, the wizard has set the music folders, outputs and
-   mixer channels. Change them later in the *Playout* tab (*Outputs & fader start*).
+   mixer channels. Change them later in the *Playout* tab (*Settings*).
 
 Your computer and the mixer must be on the same network. You can find the mixer's IP address in
 X-Air Edit or in your router's DHCP client list.
@@ -290,7 +290,7 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- Release notes: [v2.5.0](docs/release-notes/v2.5.0.md), [v2.4.0](docs/release-notes/v2.4.0.md), [v2.3.0](docs/release-notes/v2.3.0.md), [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
+- Release notes: [v2.6.0](docs/release-notes/v2.6.0.md), [v2.5.0](docs/release-notes/v2.5.0.md), [v2.4.0](docs/release-notes/v2.4.0.md), [v2.3.0](docs/release-notes/v2.3.0.md), [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 

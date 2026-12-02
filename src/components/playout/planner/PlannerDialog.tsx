@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarClock, Copy, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, CalendarDays, Clock, Copy, ListChecks, Plus, Trash2, Wand2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { FormatEditor } from './FormatEditor';
 import { DaysTab } from './DaysTab';
 import { PlanningTab } from './PlanningTab';
 import { RulesTab } from './RulesTab';
+import { formatColor } from './formatColor';
 
 const OUTLINE = 'h-8 gap-1 border-rule bg-raise px-2 text-xs text-ink hover:bg-raise-2 hover:text-ink';
 
@@ -75,10 +76,10 @@ const PlannerBody: React.FC<{ entries: LibraryEntry[]; onClose: () => void }> = 
       {ready && catalogReady && (
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
           <TabsList className="shrink-0 justify-start bg-raise">
-            <TabsTrigger value="formats">{t('planner.tab.formats')}</TabsTrigger>
-            <TabsTrigger value="days">{t('planner.tab.days')}</TabsTrigger>
-            <TabsTrigger value="planning">{t('planner.tab.planning')}</TabsTrigger>
-            <TabsTrigger value="rules">{t('planner.tab.rules')}</TabsTrigger>
+            <TabsTrigger value="formats" className="gap-2"><Clock size={14} /> {t('planner.tab.formats')}</TabsTrigger>
+            <TabsTrigger value="days" className="gap-2"><CalendarDays size={14} /> {t('planner.tab.days')}</TabsTrigger>
+            <TabsTrigger value="planning" className="gap-2"><Wand2 size={14} /> {t('planner.tab.planning')}</TabsTrigger>
+            <TabsTrigger value="rules" className="gap-2"><ListChecks size={14} /> {t('planner.tab.rules')}</TabsTrigger>
           </TabsList>
           <TabsContent value="formats" className="min-h-0 flex-1 data-[state=active]:flex">
             <div className="flex w-48 shrink-0 flex-col gap-2 border-r border-rule pr-3">
@@ -89,9 +90,10 @@ const PlannerBody: React.FC<{ entries: LibraryEntry[]; onClose: () => void }> = 
                       type="button"
                       aria-current={f.id === format?.id}
                       onClick={() => setChosen(f.id)}
-                      className={`w-full truncate rounded px-2 py-1.5 text-left text-sm ${f.id === format?.id ? 'bg-raise-2 text-ink' : 'text-ink-2 hover:bg-raise'}`}
+                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm ${f.id === format?.id ? 'bg-raise-2 text-ink' : 'text-ink-2 hover:bg-raise'}`}
                     >
-                      {f.name}
+                      <span className="h-4 w-1 shrink-0 rounded-full" style={{ backgroundColor: formatColor(planner.formats, f.id) }} />
+                      <span className="truncate">{f.name}</span>
                     </button>
                   </li>
                 ))}
@@ -112,6 +114,8 @@ const PlannerBody: React.FC<{ entries: LibraryEntry[]; onClose: () => void }> = 
           <TabsContent value="planning" className="min-h-0 flex-1 data-[state=active]:flex">
             <PlanningTab
               planner={planner}
+              formats={planner.formats}
+              onShowDays={() => setTab('days')}
               onShowFormat={id => {
                 setChosen(id);
                 setTab('formats');

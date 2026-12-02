@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { NativeSelect } from '@/components/ui/native-select';
 import type { VoiceInput } from '@/lib/playout/model';
 import { useT } from '@/i18n/useT';
 
-const ITEM = 'text-ink hover:bg-raise-2';
 const DEFAULT = 'default';
 
 type MultichannelSource = { name: string; description: string; channels: number };
@@ -82,38 +81,31 @@ export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onCha
   };
 
   return (
-    <Select value={selected} onValueChange={change} disabled={disabled}>
-      <SelectTrigger className={`border-rule bg-raise text-ink ${className}`} aria-label={t('ui.voiceTrackInput')}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent className="max-h-80 border-rule bg-paper-2">
-        <SelectItem value={DEFAULT} className={ITEM}>{t('voiceInput.systemDefaultInput')}</SelectItem>
+    <NativeSelect value={selected} onChange={event => change(event.target.value)} disabled={disabled} className={className} aria-label={t('ui.voiceTrackInput')}>
+        <option value={DEFAULT}>{t('voiceInput.systemDefaultInput')}</option>
         {!known && (
-          <SelectItem value={selected} className={ITEM}>
+          <option value={selected}>
             {value.pipewire?.label ?? t('voiceInput.savedInput')}{' '}{t('voiceInput.notFound')}
-          </SelectItem>
+          </option>
         )}
         {devices.length > 0 && (
-          <SelectGroup>
-            <SelectLabel className="text-muted">{t('voiceInput.inputs')}</SelectLabel>
+          <optgroup label={t('voiceInput.inputs')}>
             {devices.map((device, i) => (
-              <SelectItem key={device.deviceId} value={`dev:${device.deviceId}`} className={ITEM}>
+              <option key={device.deviceId} value={`dev:${device.deviceId}`}>
                 {device.label || t('voiceInput.input', { i: i + 1 })}
-              </SelectItem>
+              </option>
             ))}
-          </SelectGroup>
+          </optgroup>
         )}
         {sources.map(source => (
-          <SelectGroup key={source.name}>
-            <SelectLabel className="text-muted">{t('voiceInput.perChannel', { description: source.description })}</SelectLabel>
+          <optgroup key={source.name} label={t('voiceInput.perChannel', { description: source.description })}>
             {Array.from({ length: source.channels }, (_, channel) => (
-              <SelectItem key={channel} value={`pw:${channel}:${source.name}`} className={ITEM}>
+              <option key={channel} value={`pw:${channel}:${source.name}`}>
                 {channelLabel(source.description, channel)}
-              </SelectItem>
+              </option>
             ))}
-          </SelectGroup>
+          </optgroup>
         ))}
-      </SelectContent>
-    </Select>
+    </NativeSelect>
   );
 };

@@ -1,8 +1,9 @@
-import { AlertTriangle, Bot } from 'lucide-react';
+import { AlertTriangle, Bot, Settings2 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DeckId, PlayoutTrack, singleAutomationDeck } from '@/lib/playout/model';
 import { usePlayout } from '@/hooks/usePlayout';
+import { usePopout } from '@/hooks/usePopout';
 import { playoutService } from '@/services/playout/playoutService';
 import { droppedAudio } from '@/services/playout/pickAudio';
 import type { ChannelNameMap } from '@/services/settingsService';
@@ -13,9 +14,7 @@ import { Cartwall } from './Cartwall';
 import { Library } from './Library';
 import { MixEditor } from './MixEditor';
 import { VoiceTrackEditor } from './VoiceTrackEditor';
-import { PlayoutSettingsDialog } from './PlayoutSettingsDialog';
-import { BroadcastSettingsDialog } from './BroadcastSettingsDialog';
-import { LayoutMenu } from './LayoutMenu';
+import { SettingsWindow } from './settings/SettingsWindow';
 import { PlannerDialog } from './planner/PlannerDialog';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
@@ -95,6 +94,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   const [dropTarget, setDropTarget] = useState<CartwallPlace | null>(null);
   const { layout, update, reset } = usePlayoutLayout();
   const wide = useMediaQuery('(min-width: 80rem)');
+  const { popout, open: openPopout } = usePopout('playout-settings', t('settings.windowTitle'), 'popup,width=980,height=780');
   const deckIds = playout.deckIds;
   const playoutOnly = usePlayoutOnly();
   const maxChannels = mixerModel === 'X-Air 16' ? 12 : 16;
@@ -109,6 +109,10 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   );
 
   const refuse = (message: string) => toast({ title: t('panel.notLoaded'), description: message, variant: 'destructive' });
+
+  const openSettings = () => {
+    if (!openPopout()) toast({ title: t('settings.blocked'), variant: 'destructive' });
+  };
 
   const dropIntoDeck = (deck: DeckId, itemId: string) => {
     if (!playoutService.loadItemIntoDeck(deck, itemId)) refuse(t('panel.playerPlaying', { id: deck }));
@@ -290,9 +294,14 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             entries={playout.library.entries}
             className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
           />
-          <LayoutMenu layout={layout} onChange={update} onReset={reset} />
-          <BroadcastSettingsDialog settings={playout.settings.broadcast} status={playout.broadcast} news={playout.news} automation={playout.settings.automation} />
-          <PlayoutSettingsDialog settings={playout.settings} maxChannels={maxChannels} channelNames={channelNames} analysis={playout.analysis} />
+          <button
+            type="button"
+            onClick={openSettings}
+            className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
+            title={t('settings.buttonTitle')}
+          >
+            <Settings2 size={16} /> {t('settings.button')}
+          </button>
           {extraActions}
         </div>
       </div>
@@ -381,6 +390,18 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
           <div className="h-[34rem]">{library}</div>
           {layout.cartwall !== 'hidden' && cartwall(false)}
         </div>
+      )}
+
+      {popout && (
+        <SettingsWindow
+          popout={popout}
+          playout={playout}
+          maxChannels={maxChannels}
+          channelNames={channelNames}
+          layout={layout}
+          onLayout={update}
+          onLayoutReset={reset}
+        />
       )}
 
       {/* Voice tracks get their own editor: placed between the items around them */}
