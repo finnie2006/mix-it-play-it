@@ -75,6 +75,8 @@ export interface PlaylistItem extends PlayoutTrack {
   linkNext?: boolean;
   /** Put in by a news source that plays every hour. */
   hourly?: boolean;
+  /** Put in from the day's plan: when its block starts (ms since epoch). */
+  planAt?: number;
 }
 
 export type FixedMode = 'hard' | 'soft';
@@ -474,6 +476,7 @@ export const toStorable = (settings: PlayoutSettings): PlayoutSettings => {
       fill: item.fill,
       linkNext: item.linkNext,
       hourly: item.hourly,
+      planAt: item.planAt,
     }));
   const kept = new Set(playlist.map(item => item.id));
   return {
@@ -672,10 +675,11 @@ export const formatTimeOfDay = (seconds: number) => {
 export const fixedTimeAt = (time: string | undefined, now: number, grace = 60_000): number | null => {
   const seconds = parseTimeOfDay(time);
   if (seconds === null) return null;
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const at = today.getTime() + seconds * 1000;
-  return at < now - grace ? at + 24 * 3600 * 1000 : at;
+  // By the clock, also on a day the clock changes
+  const at = new Date(now);
+  at.setHours(0, 0, seconds, 0);
+  if (at.getTime() < now - grace) at.setDate(at.getDate() + 1);
+  return at.getTime();
 };
 
 // ---------- now playing ----------

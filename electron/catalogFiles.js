@@ -103,6 +103,18 @@ export async function readPlayStats(dir) {
   return stats;
 }
 
+/** Everything on air since a moment (ms since epoch), from the as-run log. */
+export async function readRecent(dir, since) {
+  const found = [];
+  for (const file of await logFiles(dir)) {
+    const rows = await readLog(file).catch(() => []);
+    // Newest day first. A day that is wholly older ends it; an unreadable or empty one does not
+    if (rows.length && rows.every(row => row.at < since)) break;
+    for (const { at, path, artist, title } of rows) if (at >= since) found.push({ at, path, artist, title });
+  }
+  return found;
+}
+
 /** The last times a track (by path) or an artist (by name) was on air, newest first. */
 export async function readHistory(dir, { path, artist }, limit = 200) {
   const wanted = artist?.trim().toLowerCase();

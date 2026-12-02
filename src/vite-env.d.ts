@@ -170,6 +170,20 @@ interface ElectronCatalogAPI {
   exportCsv: (name: string, rows: Array<Array<string | number>>) => Promise<boolean>;
 }
 
+interface ElectronPlannerAPI {
+  /** null when there is none yet. */
+  load: () => Promise<unknown>;
+  save: (planner: unknown) => Promise<boolean>;
+  /** Everything on air since then (ms since epoch), from the as-run log. */
+  recent: (since: number) => Promise<Array<{ at: number; path: string; artist: string; title: string }>>;
+  /** The dates ("2026-12-03") that were planned, oldest first. */
+  days: () => Promise<string[]>;
+  /** null when that date was not planned. */
+  loadDay: (date: string) => Promise<unknown>;
+  saveDay: (date: string, plan: unknown) => Promise<boolean>;
+  deleteDay: (date: string) => Promise<void>;
+}
+
 interface SavedPlaylistInfo {
   name: string;
   savedAt: number;
@@ -263,6 +277,7 @@ interface ElectronAPI {
   playout?: ElectronPlayoutAPI;
   broadcast?: ElectronBroadcastAPI;
   catalog?: ElectronCatalogAPI;
+  planner?: ElectronPlannerAPI;
   playlists?: ElectronPlaylistsAPI;
   backup?: ElectronBackupAPI;
   updater?: ElectronUpdaterAPI;

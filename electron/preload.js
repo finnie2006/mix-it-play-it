@@ -116,6 +116,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     exportCsv: (name, rows) => ipcRenderer.invoke('catalog-export-csv', name, rows),
   },
 
+  // The format planner: formats and settings, and what was on air lately
+  planner: {
+    load: () => ipcRenderer.invoke('planner-load'),
+    save: (planner) => ipcRenderer.invoke('planner-save', planner),
+    recent: (since) => ipcRenderer.invoke('planner-recent', since),
+    days: () => ipcRenderer.invoke('planner-days'),
+    loadDay: (date) => ipcRenderer.invoke('planner-day-load', date),
+    saveDay: (date, plan) => ipcRenderer.invoke('planner-day-save', date, plan),
+    deleteDay: (date) => ipcRenderer.invoke('planner-day-delete', date),
+  },
+
   // Saved playlists, and M3U files
   playlists: {
     list: () => ipcRenderer.invoke('playlists-list'),

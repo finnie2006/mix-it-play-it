@@ -48,10 +48,13 @@ const broadcast = {
 const playout = {
   describe: vi.fn(async (_paths: string[]) => [] as Array<Partial<LibraryEntry>>),
   checkFiles: vi.fn(async (_paths: string[]) => [] as string[]),
+  saveData: vi.fn(async () => true),
 };
 vi.stubGlobal('window', { addEventListener: () => {}, electronAPI: { broadcast, playout } });
 
 const { PlayoutService } = await import('./playoutService');
+const { PlanRunner } = await import('./planRunner');
+const { dateKey } = await import('@/lib/playout/planner');
 type Track = { id: string; title: string; path: string; duration?: number; fill?: boolean };
 
 const track = (id: string, duration?: number): Track => ({ id, title: id, path: `/m/${id}.mp3`, duration });
@@ -387,5 +390,154 @@ describe('news files', () => {
     service.updateBroadcast({ ...b, news: [{ ...b.news[0], download: { enabled: true, url: 'http://server/n.mp3', minute: 0, user: 'studio', password: 'pw' } }] });
     await service.downloadNews('n1');
     expect(broadcast.newsDownload).toHaveBeenCalledWith('http://server/n.mp3', '/m/news.mp3', { user: 'studio', password: 'pw' });
+  });
+});
+
+describe('planned hours', () => {
+  const hourAt = () => {
+    const hour = new Date();
+    hour.setHours(hour.getHours() + 1, 0, 0, 0);
+    return hour.getTime();
+  };
+  const clock = (at: number) => new Date(at).toTimeString().slice(0, 8);
+  /** An old hour with a song on air and some left, an item added by hand, and the next hour. */
+  const twoHours = (next: object = {}) => {
+    const at = hourAt();
+    const service = new PlayoutService();
+    service.addPlanned([track('old1', 200), track('old2', 200), track('old3', 200)], at - 3600_000);
+    service.addToPlaylist([track('mine', 200)]);
+    service.addPlanned([{ ...track('new1', 200), fixedTime: clock(at), fixedMode: 'hard', ...next }, track('new2', 200)], at);
+    return { service, at };
+  };
+  const ids = (service: InstanceType<typeof PlayoutService>) => service.getSettings().playlist.map(p => p.id);
+  afterEach(() => vi.useRealTimers());
+
+  it('drop what is left of the hour before when the next one starts, but not items added by hand', async () => {
+    const { service, at } = twoHours();
+    service.setAutomation(true);
+    await service.playDeck('A');
+    service.checkSchedule(at - 10_000);
+    vi.useFakeTimers({ now: at, toFake: ['Date'] });
+    service.checkSchedule(at);
+    await vi.waitFor(() => expect(service.getSnapshot().decks.B.item?.id).toBe('new1'));
+    await vi.waitFor(() => expect(ids(service)).not.toContain('old2'));
+    expect(ids(service)).toEqual(['old1', 'new1', 'mine', 'new2']);
+    expect(voiceOf('old1').fading).toBe(true);
+    voiceOf('old1').finishFade();
+    await vi.waitFor(() => expect(service.getSnapshot().decks.A.item?.id).toBe('mine'));
+  });
+
+  it('drop it through one player too', async () => {
+    const { service, at } = twoHours();
+    service.setAutomationDeck('A');
+    service.setAutomation(true);
+    await service.playDeck('A');
+    service.checkSchedule(at - 10_000);
+    await vi.waitFor(() => expect(voiceOf('new1')).toBeTruthy());
+    vi.useFakeTimers({ now: at, toFake: ['Date'] });
+    service.checkSchedule(at);
+    await vi.waitFor(() => expect(service.getSnapshot().decks.A.item?.id).toBe('new1'));
+    expect(ids(service)).toEqual(['old1', 'new1', 'mine', 'new2']);
+  });
+
+  it('keep everything when the next hour is started early by hand, or without automation', async () => {
+    const { service, at } = twoHours();
+    service.setAutomation(true);
+    vi.useFakeTimers({ now: at - 30 * 60_000, toFake: ['Date'] });
+    service.loadItemIntoDeck('B', 'new1');
+    await service.playDeck('B');
+    expect(ids(service)).toHaveLength(6);
+    const other = twoHours();
+    vi.setSystemTime(at);
+    other.service.loadItemIntoDeck('B', 'new1');
+    await other.service.playDeck('B');
+    expect(ids(other.service)).toHaveLength(6);
+  });
+
+  it('follow the hourly news instead of cutting it off', async () => {
+    const { service, at } = twoHours();
+    const b = service.getSettings().broadcast;
+    service.updateBroadcast({ ...b, news: [{ id: 'n1', name: 'News', path: '/m/hourly.mp3', maxAgeMinutes: 20, download: { enabled: false, url: '', minute: 58 }, play: { enabled: true, minute: 0, mode: 'hard' } }] });
+    broadcast.newsStat.mockResolvedValueOnce([{ path: '/m/hourly.mp3', mtimeMs: at - 60_000, size: 10 }]);
+    playout.describe.mockResolvedValueOnce([]);
+    await service.checkNews(at - 30_000);
+    service.setAutomation(true);
+    await service.playDeck('A');
+    service.checkHourlyNews(at - 19_000);
+    const list = service.getSettings().playlist;
+    const news = list.find(p => p.hourly)!;
+    expect(list.find(p => p.id === 'new1')!.fixedTime).toBeUndefined();
+    expect(list.indexOf(news)).toBe(list.findIndex(p => p.id === 'new1') - 1);
+    service.checkSchedule(at - 10_000);
+    vi.useFakeTimers({ now: at, toFake: ['Date'] });
+    service.checkSchedule(at);
+    await vi.waitFor(() => expect(voiceOf('hourly')?.playing).toBe(true));
+    expect(ids(service)).toEqual(['old1', news.id, 'mine', 'new1', 'new2']);
+  });
+
+  it('forget a start time that has passed, but not one set by hand', () => {
+    const { service, at } = twoHours();
+    service.setFixedTime('old2', '03:33', 'hard');
+    service.clearPassedPlanTimes(at + 60_000);
+    expect(service.getSettings().playlist.find(p => p.id === 'new1')!.fixedTime).toBeTruthy();
+    service.clearPassedPlanTimes(at + 20 * 60_000);
+    expect(service.getSettings().playlist.find(p => p.id === 'new1')!.fixedTime).toBeUndefined();
+    expect(service.getSettings().playlist.find(p => p.id === 'old2')!.fixedTime).toBe('03:33');
+  });
+
+  it('are still known as planned after a restart', () => {
+    const { service, at } = twoHours();
+    expect(new PlayoutService().getSettings().playlist.find(p => p.id === 'new2')!.planAt).toBe(at);
+    expect(service.hasUpcoming()).toBe(true);
+  });
+
+  it.each([[true, 1], [false, 2]])('come on air by themselves, hour after hour (one player: %s)', async single => {
+    localStorage.removeItem('planner-loaded');
+    const at = hourAt();
+    const block = (start: number, name: string) => ({
+      start, until: start + 3600_000, mode: 'hard', formatId: 'f', formatName: 'F', skipped: [],
+      items: [1, 2, 3].map((n, i) => ({
+        at: start + i * 200_000, length: 200, lineId: 'l', lineNumber: 1,
+        item: { ...track(`${name}${n}`, 200), ...(i ? {} : { fixedTime: clock(start), fixedMode: 'hard' }) },
+      })),
+    });
+    const blocks = [block(at, 'a'), block(at + 3600_000, 'b')];
+    const planner = {
+      getState: () => ({ ready: true, planner: { play: true, autoPlan: false } }),
+      loadDay: async (date: string) => ({ blocks: blocks.filter(b => dateKey(b.start) === date) }),
+    };
+    vi.useFakeTimers({ now: at - 40 * 60_000, toFake: ['Date'] });
+    const service = new PlayoutService();
+    const runner = new PlanRunner(planner as never, service);
+    const titles = () => service.getSettings().playlist.map(p => p.title);
+    if (single) service.setAutomationDeck('A');
+    service.addToPlaylist([track('mine', 200)]);
+    service.setAutomation(true);
+    await service.playDeck('A');
+    await runner.tick(at - 40 * 60_000);
+    expect(titles()).toHaveLength(1);
+    await runner.tick(at - 29 * 60_000);
+    await runner.tick(at - 28 * 60_000);
+    expect(titles()).toHaveLength(4);
+    const goOn = async (start: number) => {
+      vi.setSystemTime(start - 10_000);
+      service.checkSchedule(start - 10_000);
+      vi.setSystemTime(start);
+      service.checkSchedule(start);
+    };
+    const onAir = () => (['A', 'B'] as const).filter(id => service.getSnapshot().decks[id].status === 'playing').map(id => service.getSnapshot().decks[id].item!);
+    const first = service.getSettings().playlist[1];
+    await goOn(at);
+    await vi.waitFor(() => expect(onAir().map(item => item.id)).toContain(first.id));
+    // What was on air before has faded out
+    voices.filter(voice => voice.fading).forEach(voice => voice.finishFade());
+    vi.setSystemTime(at + 31 * 60_000);
+    await runner.tick(at + 31 * 60_000);
+    const second = service.getSettings().playlist.find(p => p.planAt === at + 3600_000)!;
+    await goOn(at + 3600_000);
+    await vi.waitFor(() => expect(onAir().map(item => item.id)).toContain(second.id));
+    // What the first hour had left is gone; the second hour is complete
+    await vi.waitFor(() => expect(service.getSettings().playlist.filter(p => p.planAt === at && !p.played && p.id !== first.id)).toEqual([]));
+    expect(service.getSettings().playlist.filter(p => p.planAt === at + 3600_000)).toHaveLength(3);
   });
 });

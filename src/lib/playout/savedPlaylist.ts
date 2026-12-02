@@ -6,7 +6,7 @@ export const toSavedItems = (playlist: PlaylistItem[]): Array<Partial<PlaylistIt
     .filter(item => (item.path || item.streamUrl) && !item.hourly)
     .map(item => {
       const rest: Partial<PlaylistItem> = { ...item };
-      for (const key of ['id', 'played', 'blobUrl', 'fallback'] as const) delete rest[key];
+      for (const key of ['id', 'played', 'blobUrl', 'fallback', 'planAt'] as const) delete rest[key];
       return rest;
     });
 

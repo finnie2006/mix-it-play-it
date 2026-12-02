@@ -1890,6 +1890,7 @@ export class PlayoutService {
     if (item.kind === 'stream' && item.streamUrl) this.streamTitles.delete(item.streamUrl);
     this.onAir.set(item.id, { startedAt: Date.now(), deck: id });
     if (item.kind !== 'voice') this.announce(item);
+    if (item.hourly || (item.planAt !== undefined && item.fixedTime)) this.dropOvertaken();
   }
 
   private finishAsRun(item: PlaylistItem, ended: AsRunEntry['ended']) {
@@ -2138,15 +2139,29 @@ export class PlayoutService {
       const { playlist } = this.settings;
       // Placed by hand already, or before a restart
       if (playlist.some(p => p.path === source.path && !p.played && fixedTimeAt(p.fixedTime, now) === at)) continue;
-      const kept = playlist.filter(p => !(p.hourly && p.played && p.path === source.path));
-      if (kept.length !== playlist.length) this.commit({ playlist: kept });
+      const sameTime = (p: PlaylistItem) => {
+        const fixed = p.planAt !== undefined && !p.played && !this.isPlayingItem(p.id) ? fixedTimeAt(p.fixedTime, now) : null;
+        return fixed !== null && Math.abs(fixed - at) < 60_000;
+      };
+      // A planned hour that starts at this time follows the news instead of cutting it off
+      const planned = playlist.find(sameTime);
+      const kept = playlist.filter(p => !(p.hourly && p.played && p.path === source.path)).map(p => {
+        if (!sameTime(p)) return p;
+        const rest = { ...p };
+        delete rest.fixedTime;
+        delete rest.fixedMode;
+        return rest;
+      });
+      if (planned || kept.length !== playlist.length) this.commit({ playlist: kept });
+      // Right before that hour, so a fill block that led up to it now leads up to the news
+      const before = planned ? kept.findIndex(p => p.id === planned.id) : -1;
       this.addToPlaylist([{
         ...tracksFromPaths([source.path])[0],
         title: source.name || titleFromPath(source.path),
         fixedTime: clock,
         fixedMode: source.play.mode,
         hourly: true,
-      } as PlaylistItem], this.nextInsertIndex());
+      } as PlaylistItem], before >= 0 ? before : this.nextInsertIndex());
     }
   }
 
@@ -2571,6 +2586,58 @@ export class PlayoutService {
     } finally {
       this.fallbackPending = false;
     }
+  }
+
+  // ---------- broadcast: planned hours ----------
+
+  /** Puts a planned hour at the end of the playlist. */
+  addPlanned(items: PlaylistItem[], planAt: number) {
+    this.addToPlaylist(items.map(item => ({ ...item, planAt })));
+  }
+
+  /** Something is still to come, apart from fallback tracks and what is on air. */
+  hasUpcoming() {
+    return this.settings.playlist.some(p => !p.played && !p.fallback && !this.isPlayingItem(p.id) && !(p.path && this.missing.has(p.path)));
+  }
+
+  /**
+   * A new hour begins at its time: what is left of the planned hours before it goes, or it would
+   * all play later on. Items that were not planned stay.
+   */
+  dropOvertaken(now = Date.now()) {
+    if (!this.settings.automation) return;
+    const { playlist } = this.settings;
+    const current = Math.max(-Infinity, ...playlist.map(p => p.planAt ?? -Infinity).filter(at => at <= now + 60_000));
+    const busy = (id: DeckId) => !!this.decks[id].slot.voice?.playing || this.deckSnapshot(id).status === 'paused';
+    const gone = new Set(
+      playlist
+        .filter(p => p.planAt !== undefined && p.planAt < current && !p.played)
+        .filter(p => !this.deckIds().some(id => this.settings.deckItems[id] === p.id && (busy(id) || this.onAir.has(p.id))))
+        .map(p => p.id),
+    );
+    if (!gone.size) return;
+    const waiting = this.deckIds().filter(id => gone.has(this.settings.deckItems[id] ?? ''));
+    this.commit({ playlist: playlist.filter(p => !gone.has(p.id)) });
+    for (const id of waiting) this.setDeckItem(id, null);
+    this.fillEmptyDecks();
+    this.note(`${gone.size} planned items left out: their hour is over`);
+  }
+
+  /** The start times of planned hours that have passed no longer count (they would come back tomorrow). */
+  clearPassedPlanTimes(now = Date.now()) {
+    // Only the hour's own start: another time was set by hand
+    const passed = (p: PlaylistItem) => p.planAt !== undefined && p.planAt < now - this.scheduleGrace()
+      && fixedTimeAt(p.fixedTime, p.planAt, 0) === p.planAt;
+    if (!this.settings.playlist.some(passed)) return;
+    this.commit({
+      playlist: this.settings.playlist.map(p => {
+        if (!passed(p)) return p;
+        const rest = { ...p };
+        delete rest.fixedTime;
+        delete rest.fixedMode;
+        return rest;
+      }),
+    });
   }
 
   // ---------- playlist ----------

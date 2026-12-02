@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module of the Electron main process
-import { parseCsvLine, readCatalog, readHistory, readPlayStats, writeCatalog } from '../../../electron/catalogFiles.js';
+import { parseCsvLine, readCatalog, readHistory, readPlayStats, readRecent, writeCatalog } from '../../../electron/catalogFiles.js';
 
 let dir = '';
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mipi-catalog-')); });
@@ -50,5 +50,10 @@ describe('as-run history', () => {
     expect(titles(await readHistory(dir, { path: '/a.mp3' }))).toEqual(['One', 'One']);
     expect(titles(await readHistory(dir, { artist: 'Queen' }))).toEqual(['One', 'Say "hi"; now', 'One']);
     expect(await readHistory(dir, {})).toEqual([]);
+  });
+  it('gives everything on air since a moment', async () => {
+    const recent = await readRecent(dir, new Date('2026-01-01T10:30:00').getTime());
+    expect(recent.map((use: { title: string }) => use.title).sort()).toEqual(['One', 'Say "hi"; now', 'Two']);
+    expect(await readRecent(dir, new Date('2026-01-03').getTime())).toEqual([]);
   });
 });

@@ -2,10 +2,11 @@ import { APP_MODE_KEY } from './appModeService';
 import { SettingsService } from './settingsService';
 import { playoutService } from './playout/playoutService';
 import { catalogService } from './playout/catalogService';
+import { plannerService } from './playout/plannerService';
 
 /**
  * A backup of everything set up in the app: settings, scenes, and the playout with its
- * playlist, cartwall, outputs, mix points and music database. Made by hand, and once a day by itself.
+ * playlist, cartwall, outputs, mix points, music database and formats. Made by hand, and once a day by itself.
  */
 
 const BACKUP_VERSION = '2.1';
@@ -45,6 +46,7 @@ export const createBackup = async () => ({
   })),
   playout: await playoutService.backupData(),
   catalog: await catalogService.backup().catch(() => null),
+  planner: await plannerService.backup().catch(() => null),
   playlists: await window.electronAPI?.playlists?.all().catch(() => []) ?? [],
   backupDate: new Date().toISOString(),
   backupVersion: BACKUP_VERSION,
@@ -70,6 +72,7 @@ export const restoreBackup = async (json: string) => {
     }
   }
   if (isObject(backup.catalog)) await catalogService.restore(backup.catalog);
+  if (isObject(backup.planner)) await plannerService.restore(backup.planner);
   if (isObject(backup.playout)) await playoutService.restoreData(backup.playout);
   SettingsService.saveSettings(core as unknown as ReturnType<typeof SettingsService.loadSettings>);
   if (!backup.backupVersion) return;

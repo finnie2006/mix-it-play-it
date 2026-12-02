@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
 import { registerBroadcast } from './broadcastMain.js';
 import { registerCatalog } from './catalogMain.js';
+import { registerPlanner } from './plannerMain.js';
 import { registerStreams } from './streamMain.js';
 import { registerPlaylists } from './playlistMain.js';
 import { registerBackup } from './backupMain.js';
@@ -593,6 +594,7 @@ app.whenReady().then(async () => {
   registerPlayout();
   registerBroadcast();
   registerCatalog();
+  registerPlanner();
   registerStreams();
   registerBackup();
   registerPlaylists();

@@ -25,6 +25,7 @@ import { usePlayoutOnly } from '@/services/appModeService';
 import { startDailyBackup } from '@/services/backupService';
 import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
+import { planRunner } from '@/services/playout/planRunner';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { useT } from '@/i18n/useT';
@@ -120,7 +121,10 @@ const Index = () => {
   }, [autoConnect, connect]);
 
   // Players and carts are preloaded at startup so fader start works before the Playout tab is opened
-  useEffect(() => playoutService.warmUp(), []);
+  useEffect(() => {
+    playoutService.warmUp();
+    planRunner.start();
+  }, []);
 
   useEffect(() => startDailyBackup(), []);
 
