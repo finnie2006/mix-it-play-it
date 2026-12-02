@@ -1974,7 +1974,10 @@ export class PlayoutService {
   async checkNews(now = Date.now()) {
     const sources = this.settings.broadcast.news.filter(source => source.path);
     const api = broadcastApi();
-    if (!sources.length || this.newsChecking || !api?.newsStat) return;
+    if (this.newsChecking || !api?.newsStat) return;
+    // Only an address: the first download gives it a file
+    for (const source of this.settings.broadcast.news) if (!source.path) this.maybeDownloadNews(source, now);
+    if (!sources.length) return;
     this.newsChecking = true;
     try {
       const stats = await api.newsStat(sources.map(source => source.path));
@@ -2092,7 +2095,7 @@ export class PlayoutService {
   /** Scheduled download: every hour from the set minute on, until it worked (retries now and then). */
   private maybeDownloadNews(source: NewsSource, now: number) {
     const { download } = source;
-    if (!download.enabled || !download.url || !source.path) return;
+    if (!download.enabled || !isStreamUrl(download.url)) return;
     const date = new Date(now);
     if (date.getMinutes() < download.minute) return;
     const hour = `${date.toDateString()} ${date.getHours()}`;
@@ -2106,13 +2109,15 @@ export class PlayoutService {
     const source = this.settings.broadcast.news.find(s => s.id === sourceId);
     const api = broadcastApi();
     if (!source || !api?.newsDownload || this.newsDownloading.has(sourceId)) return;
-    if (!source.download.url || !source.path) return;
+    if (!isStreamUrl(source.download.url)) return;
     const now = new Date();
     this.newsDownloading.add(sourceId);
     this.notify();
     let result: { ok: true; bytes: number } | { ok: false; error: string };
     try {
-      result = await api.newsDownload(source.download.url, source.path);
+      const path = source.path || await this.giveNewsPath(source);
+      const { url, user = '', password = '' } = source.download;
+      result = await (user || password ? api.newsDownload(url, path, { user, password }) : api.newsDownload(url, path));
     } catch (error) {
       result = { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
@@ -2127,6 +2132,15 @@ export class PlayoutService {
     // Pick up the new file right away
     this.newsCheckedAt = 0;
     this.notify();
+  }
+
+  /** A news source with only an address: the app keeps its file in its own folder. */
+  private async giveNewsPath(source: NewsSource): Promise<string> {
+    const path = await broadcastApi()?.newsPath?.(source.id, source.download.url);
+    if (!path) throw new Error('Choose a file to save the download in');
+    const { broadcast } = this.settings;
+    this.commit({ broadcast: { ...broadcast, news: broadcast.news.map(s => (s.id === source.id && !s.path ? { ...s, path } : s)) } });
+    return path;
   }
 
   /** Puts a news file in the playlist (by default as the next item). */

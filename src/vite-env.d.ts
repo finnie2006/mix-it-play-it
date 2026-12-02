@@ -132,8 +132,10 @@ interface ElectronBroadcastAPI {
   listFallback: (folder: string) => Promise<string[]>;
   /** News files: size and modification time (null when the file is not there). */
   newsStat?: (paths: string[]) => Promise<Array<{ path: string; mtimeMs: number; size: number } | null>>;
+  /** Where the app keeps a downloaded news file when no file was chosen for it. */
+  newsPath?: (id: string, url: string) => Promise<string>;
   /** Downloads a news file over the old one. */
-  newsDownload?: (url: string, path: string) => Promise<{ ok: true; bytes: number } | { ok: false; error: string }>;
+  newsDownload?: (url: string, path: string, auth?: { user: string; password: string }) => Promise<{ ok: true; bytes: number } | { ok: false; error: string }>;
   /** One channel of a multichannel PipeWire input (Linux), for voice tracks. */
   voiceCapture: {
     start: (options: { source: string; rate: number; channel: number }) =>

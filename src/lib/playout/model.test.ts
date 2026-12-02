@@ -165,7 +165,7 @@ describe('stream and timing items in storage', () => {
   it('keep news sources and the soft limit', () => {
     const settings = defaultPlayoutSettings();
     settings.broadcast.softMaxLate = 90;
-    settings.broadcast.news = [{ id: 'n', name: 'News', path: '/n.mp3', maxAgeMinutes: 15, download: { enabled: true, url: 'https://x/n.mp3', minute: 57 } }];
+    settings.broadcast.news = [{ id: 'n', name: 'News', path: '/n.mp3', maxAgeMinutes: 15, download: { enabled: true, url: 'https://x/n.mp3', minute: 57, user: 'u', password: 'p' } }];
     const back = fromStored(JSON.parse(JSON.stringify(toStorable(settings))));
     expect(back.broadcast.softMaxLate).toBe(90);
     expect(back.broadcast.news).toEqual(settings.broadcast.news);

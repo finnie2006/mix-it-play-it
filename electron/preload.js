@@ -94,8 +94,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     listFallback: (folder) => ipcRenderer.invoke('fallback-list', folder),
     /** News files: size and modification time (null when missing). */
     newsStat: (paths) => ipcRenderer.invoke('news-stat', paths),
+    /** Where the app keeps a downloaded news file when no file was chosen. */
+    newsPath: (id, url) => ipcRenderer.invoke('news-path', id, url),
     /** Downloads a news file over the old one. */
-    newsDownload: (url, path) => ipcRenderer.invoke('news-download', url, path),
+    newsDownload: (url, path, auth) => ipcRenderer.invoke('news-download', url, path, auth),
     // One channel of a multichannel PipeWire input, for voice tracks (Linux)
     voiceCapture: {
       start: (options) => ipcRenderer.invoke('voice-native-start', options),

@@ -119,8 +119,8 @@ export interface NewsSource {
   path: string;
   /** Older than this when it is about to play (or at the hour): a warning. */
   maxAgeMinutes: number;
-  /** Optional: the app fetches the file itself, every hour at this minute (0-59). */
-  download: { enabled: boolean; url: string; minute: number };
+  /** Optional: the app fetches the file itself, every hour at this minute (0-59); with a login if the server asks for one. */
+  download: { enabled: boolean; url: string; minute: number; user?: string; password?: string };
 }
 
 export const newNewsSource = (): NewsSource => ({
@@ -564,6 +564,8 @@ const newsFromStored = (raw: Partial<NewsSource> | null | undefined): NewsSource
       enabled: bool(download.enabled, false),
       url: text(download.url, ''),
       minute: Math.round(finite(download.minute, d.download.minute, 0, 59)),
+      user: text(download.user, '') || undefined,
+      password: text(download.password, '') || undefined,
     },
   }];
 };

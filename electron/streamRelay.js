@@ -6,7 +6,7 @@
 import http from 'http';
 import https from 'https';
 import { promises as fsp } from 'fs';
-import { extname, isAbsolute } from 'path';
+import { dirname, extname, isAbsolute, join } from 'path';
 import { Transform, Readable } from 'stream';
 import { IcyStripper } from './icy.js';
 
@@ -26,6 +26,21 @@ const isWebUrl = value => {
   }
 };
 
+/** A login only follows a redirect within the same server, or from its http to its https address. */
+function mayPassLogin(from, to) {
+  const a = new URL(from);
+  const b = new URL(to);
+  return a.origin === b.origin || (a.hostname === b.hostname && a.protocol === 'http:' && !a.port && b.protocol === 'https:' && !b.port);
+}
+
+/** HTTP basic auth header; none without a user name or password. */
+function loginHeader(auth) {
+  const part = value => (typeof value === 'string' ? value : '');
+  const user = part(auth?.user);
+  const password = part(auth?.password);
+  return user || password ? { Authorization: `Basic ${Buffer.from(`${user}:${password}`, 'utf8').toString('base64')}` } : {};
+}
+
 /**
  * GET with redirects. Node's http client, not fetch: it also accepts the "ICY 200 OK"
  * answer of older Shoutcast servers. Resolves with the response once the headers are in.
@@ -40,7 +55,9 @@ function request(url, headers, redirects = 0) {
         if (redirects >= MAX_REDIRECTS) return reject(new Error('Too many redirects'));
         const next = new URL(location, url).toString();
         if (!isWebUrl(next)) return reject(new Error('Redirect to an unsupported address'));
-        return resolve(request(next, headers, redirects + 1));
+        const onward = { ...headers };
+        if (!mayPassLogin(url, next)) delete onward.Authorization;
+        return resolve(request(next, onward, redirects + 1));
       }
       resolve(res);
     });
@@ -97,18 +114,32 @@ export async function statFiles(paths) {
   }));
 }
 
-/** Downloads a news file over the old one: written alongside first, then moved over it. */
-export async function downloadNews(url, path) {
+/** Where the app keeps a downloaded news file when no file was chosen for it. */
+export function newsPath(dir, id, url) {
+  if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)) throw new Error('Not a news source');
+  if (!isWebUrl(url)) throw new Error('The address must start with http:// or https://');
+  const ext = extname(new URL(url).pathname).toLowerCase();
+  return join(dir, `${id}${NEWS_EXTENSIONS.has(ext) ? ext : '.mp3'}`);
+}
+
+/**
+ * Downloads a news file over the old one: written alongside first, then moved over it.
+ * `auth`: { user, password } for a server that asks for a login (HTTP basic auth).
+ */
+export async function downloadNews(url, path, auth) {
   if (!isWebUrl(url)) throw new Error('The address must start with http:// or https://');
   if (typeof path !== 'string' || !isAbsolute(path) || !NEWS_EXTENSIONS.has(extname(path).toLowerCase())) {
     throw new Error('The file must be an audio file (mp3, wav, …) with a full path');
   }
-  const res = await request(url, {});
+  const res = await request(url, loginHeader(auth));
   if (res.statusCode !== 200) {
     res.resume();
-    throw new Error(`The server answered ${res.statusCode}`);
+    throw new Error(res.statusCode === 401 || res.statusCode === 403
+      ? `User name or password refused (${res.statusCode})`
+      : `The server answered ${res.statusCode}`);
   }
   const temp = `${path}.download`;
+  await fsp.mkdir(dirname(path), { recursive: true });
   const file = await fsp.open(temp, 'w');
   let bytes = 0;
   try {

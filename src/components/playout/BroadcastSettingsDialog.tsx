@@ -76,7 +76,7 @@ const NewsSourceEditor: React.FC<{
           onChange={e => onChange({ path: e.target.value })}
           className={`${FIELD} min-w-0 flex-1 font-mono`}
           aria-label={t('news.file')}
-          placeholder={t('news.filePlaceholder')}
+          placeholder={t(source.download.enabled ? 'news.fileOptional' : 'news.filePlaceholder')}
         />
         <Button variant="outline" size="sm" className={SMALL_BUTTON} disabled={!desktop} onClick={() => void chooseFile()}>
           <FolderOpen size={14} /> {t('news.choose')}
@@ -138,11 +138,35 @@ const NewsSourceEditor: React.FC<{
               variant="outline"
               size="sm"
               className={SMALL_BUTTON}
-              disabled={!desktop || !source.path || !isStreamUrl(source.download.url) || status?.downloading}
+              disabled={!desktop || !isStreamUrl(source.download.url) || status?.downloading}
               onClick={() => void playoutService.downloadNews(source.id)}
             >
               <Download size={14} /> {status?.downloading ? t('news.downloading') : t('news.downloadNow')}
             </Button>
+          </div>
+        )}
+        {source.download.enabled && (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={source.download.user ?? ''}
+                onChange={e => onChange({ download: { ...source.download, user: e.target.value || undefined } })}
+                className={`${FIELD} w-48`}
+                placeholder={t('news.user')}
+                aria-label={t('news.user')}
+                autoComplete="off"
+              />
+              <Input
+                type="password"
+                value={source.download.password ?? ''}
+                onChange={e => onChange({ download: { ...source.download, password: e.target.value || undefined } })}
+                className={`${FIELD} w-48`}
+                placeholder={t('news.password')}
+                aria-label={t('news.password')}
+                autoComplete="new-password"
+              />
+            </div>
+            {source.download.password && <p className="text-xs text-muted">{t('broadcast.passwordStored')}</p>}
           </div>
         )}
         {status?.lastDownload && (

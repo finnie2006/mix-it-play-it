@@ -42,7 +42,8 @@ const broadcast = {
   publishNowPlaying: vi.fn(async (_payload: NowPlayingPayload) => ({})),
   listFallback: vi.fn(async (_folder: string) => [] as string[]),
   newsStat: vi.fn(async (_paths: string[]) => [] as Array<{ path: string; mtimeMs: number; size: number } | null>),
-  newsDownload: vi.fn(async (_url: string, _path: string) => ({ ok: true as const, bytes: 1000 })),
+  newsDownload: vi.fn(async (_url: string, _path: string, _auth?: { user: string; password: string }) => ({ ok: true as const, bytes: 1000 })),
+  newsPath: vi.fn(async (id: string, _url: string) => `/data/news/${id}.mp3`),
 };
 const playout = {
   describe: vi.fn(async (_paths: string[]) => [] as Array<Partial<LibraryEntry>>),
@@ -274,5 +275,24 @@ describe('news files', () => {
     await service.checkNews(Date.now());
     expect(broadcast.newsDownload).toHaveBeenCalledTimes(1);
     broadcast.newsStat.mockReset();
+  });
+
+  it('needs only an address: the app keeps the file itself', async () => {
+    broadcast.newsDownload.mockClear();
+    const service = newsService();
+    const b = service.getSettings().broadcast;
+    service.updateBroadcast({ ...b, news: [{ ...b.news[0], path: '', download: { enabled: true, url: 'http://server/nieuws.mp3', minute: 0 } }] });
+    await service.checkNews(Date.now());
+    await vi.waitFor(() => expect(broadcast.newsDownload).toHaveBeenCalledWith('http://server/nieuws.mp3', '/data/news/n1.mp3'));
+    expect(service.getSettings().broadcast.news[0].path).toBe('/data/news/n1.mp3');
+  });
+
+  it('sends the login along', async () => {
+    broadcast.newsDownload.mockClear();
+    const service = newsService();
+    const b = service.getSettings().broadcast;
+    service.updateBroadcast({ ...b, news: [{ ...b.news[0], download: { enabled: true, url: 'http://server/n.mp3', minute: 0, user: 'studio', password: 'pw' } }] });
+    await service.downloadNews('n1');
+    expect(broadcast.newsDownload).toHaveBeenCalledWith('http://server/n.mp3', '/m/news.mp3', { user: 'studio', password: 'pw' });
   });
 });

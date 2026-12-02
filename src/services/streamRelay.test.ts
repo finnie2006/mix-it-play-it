@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module of the Electron main process
-import { downloadNews, serveStream, statFiles } from '../../electron/streamRelay.js';
+import { downloadNews, newsPath, serveStream, statFiles } from '../../electron/streamRelay.js';
 
 const METAINT = 16;
 const audio = (fill: number) => Buffer.alloc(METAINT, fill);
@@ -35,6 +35,17 @@ beforeAll(async () => {
     } else if (req.url === '/news.mp3') {
       res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
       res.end(Buffer.from('new news'));
+    } else if (req.url === '/private.mp3') {
+      const ok = req.headers.authorization === `Basic ${Buffer.from('studio:gehéim').toString('base64')}`;
+      res.writeHead(ok ? 200 : 401);
+      res.end(ok ? 'private news' : '');
+    } else if (req.url === '/to-private') {
+      res.writeHead(302, { Location: '/private.mp3' });
+      res.end();
+    } else if (req.url === '/elsewhere') {
+      // Another server as far as logins go: other host name
+      res.writeHead(302, { Location: `http://localhost:${req.socket.localPort}/private.mp3` });
+      res.end();
     } else if (req.url === '/empty.mp3') {
       res.writeHead(200);
       res.end();
@@ -99,9 +110,31 @@ describe('news download', () => {
     expect(await readFile(path, 'utf8')).toBe('old news');
   });
 
+  it('logs in when the server asks for it, also after a redirect on the same server', async () => {
+    const path = join(dir, 'private.mp3');
+    const auth = { user: 'studio', password: 'gehéim' };
+    await expect(downloadNews(`${base}/private.mp3`, path)).rejects.toThrow('refused (401)');
+    await expect(downloadNews(`${base}/private.mp3`, path, { ...auth, password: 'x' })).rejects.toThrow('refused (401)');
+    expect(await downloadNews(`${base}/private.mp3`, path, auth)).toEqual({ bytes: 12 });
+    expect(await downloadNews(`${base}/to-private`, path, auth)).toEqual({ bytes: 12 });
+  });
+
+  it('does not pass the login on to another server', async () => {
+    await expect(downloadNews(`${base}/elsewhere`, join(dir, 'other.mp3'), { user: 'studio', password: 'gehéim' })).rejects.toThrow();
+  });
+
   it('only writes audio files over http(s)', async () => {
     await expect(downloadNews('ftp://x/news.mp3', join(dir, 'a.mp3'))).rejects.toThrow('http');
     await expect(downloadNews(`${base}/news.mp3`, join(dir, 'evil.sh'))).rejects.toThrow('audio file');
     await expect(downloadNews(`${base}/news.mp3`, 'relative/news.mp3')).rejects.toThrow('audio file');
+  });
+});
+
+describe('news without a chosen file', () => {
+  it('gets a file in the app folder, with the extension of the address', () => {
+    expect(newsPath('/data/news', 'news-1', 'http://server/a/latest.WAV?x=1')).toBe(join('/data/news', 'news-1.wav'));
+    expect(newsPath('/data/news', 'news-1', 'http://server/latest')).toBe(join('/data/news', 'news-1.mp3'));
+    expect(() => newsPath('/data/news', '../evil', 'http://server/a.mp3')).toThrow();
+    expect(() => newsPath('/data/news', 'news-1', 'file:///etc/passwd')).toThrow();
   });
 });
