@@ -43,7 +43,7 @@ import { SettingsService } from '@/services/settingsService';
 import { DEFAULT_NORMALIZE, normalizeGain } from '@/lib/playout/loudness';
 import { SILENT, TrackAnalysis } from '@/lib/playout/analyze';
 import { AUTO_CUE_VERSION } from '@/lib/playout/waveform';
-import { LoadOptions, Voice, VoiceEvents, createVoice, probeDuration, trackUrl } from './audioEngine';
+import { LoadOptions, Voice, VoiceEvents, createVoice, outputs, probeDuration, trackUrl } from './audioEngine';
 import { ScheduledStart, planPlaylist, scheduledStarts } from '@/lib/playout/schedule';
 import { analyzeTrack } from './analysis';
 
@@ -147,6 +147,10 @@ export interface PlayoutSnapshot {
   broadcast: BroadcastStatus;
   /** The news files (and other files that are replaced regularly). */
   news: NewsStatus[];
+  /** Clearing, removing or moving playlist items can be undone. */
+  canUndoPlaylist: boolean;
+  /** Players and the cartwall whose audio output is not connected. */
+  outputsLost: Array<DeckId | 'cartwall'>;
 }
 
 export interface BroadcastStatus {
@@ -175,6 +179,14 @@ const NEWS_CHECK_MS = 10_000;
 const NEWS_DUE_WINDOW_MS = 5 * 60 * 1000;
 /** A failed news download is tried again after this long (within the same hour). */
 const NEWS_RETRY_MS = 30_000;
+/** Audio outputs are looked at this often (and whenever the browser reports a change). */
+const OUTPUT_CHECK_MS = 5000;
+const OUTPUT_SETTLE_MS = 500;
+/** Automation: a file that plays but does not move on for this long is skipped (a dropped network drive). */
+const STALL_MS = 6000;
+/** Skipping a failed item waits at most this long for the check which files can be read. */
+const FAIL_CHECK_MS = 1000;
+const MAX_UNDO = 20;
 /** A stream fades out over its last seconds, and the next item starts there. */
 const STREAM_TAIL_SECONDS = 2;
 
@@ -249,6 +261,12 @@ class VoiceSlot {
     this.voice = null;
   }
 
+  /** The output went away: nothing to play on until it is back. */
+  lost() {
+    this.dispose();
+    this.outputError = 'Output unavailable: This audio output is not connected';
+  }
+
   /** Hands the voice out (it is no longer this slot's). */
   take(): Voice | null {
     const voice = this.voice;
@@ -291,6 +309,12 @@ interface DeckRuntime {
 const AUTOMATION_TICK_MS = 20;
 const FILE_CHECK_MS = 60_000;
 const DATA_SAVE_DELAY_MS = 1000;
+
+/** Playlist items that were removed or moved, and the playlist before that. */
+interface PlaylistUndo {
+  before: PlaylistItem[];
+  itemIds: string[];
+}
 
 interface CartRuntime {
   slot: VoiceSlot;
@@ -357,6 +381,15 @@ export class PlayoutService {
   private newsDownloading = new Set<string>();
   private newsStale = new Set<string>();
   private newsDueAt = new Map<string, number | null>();
+  private playlistUndo: PlaylistUndo[] = [];
+  /** What played on an output that went away, to carry on when it is back. */
+  private lostDecks = new Map<DeckId, { itemId: string; position: number; at: number; playing: boolean }>();
+  private outputTimer: ReturnType<typeof setInterval> | undefined;
+  private outputsChecking = false;
+  /** Where each player's audio last moved on, to notice one that hangs. */
+  private lastMoved = new Map<DeckId, { voice: Voice; position: number; at: number }>();
+  /** A backup was put back: nothing may overwrite it until the window reloads. */
+  private frozen = false;
   private newsCheckedAt = 0;
   private newsChecking = false;
 
@@ -387,6 +420,7 @@ export class PlayoutService {
   }
 
   private save() {
+    if (this.frozen) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toStorable(this.settings)));
     } catch (error) {
@@ -430,6 +464,7 @@ export class PlayoutService {
     this.scheduleFileCheck();
     if (!this.fileCheckInterval && playoutApi()) this.fileCheckInterval = setInterval(() => void this.checkFiles(), FILE_CHECK_MS);
     this.startBroadcastTimer();
+    this.startOutputWatch();
     this.streamTitleOff ??= playoutApi()?.onStreamTitle?.((url, title) => this.onStreamTitle(url, title)) ?? null;
     void this.resumeAfterCrash();
     this.notify();
@@ -537,6 +572,11 @@ export class PlayoutService {
           downloading: this.newsDownloading.has(source.id),
         };
       }),
+      canUndoPlaylist: this.playlistUndo.length > 0,
+      outputsLost: [
+        ...deckIds.filter(id => this.decks[id].slot.outputError),
+        ...([...this.carts.values()].some(runtime => runtime.slot.outputError) ? ['cartwall' as const] : []),
+      ],
     };
   }
 
@@ -770,6 +810,7 @@ export class PlayoutService {
 
   /** Saves mix points (browser storage, as a backup) and, in the desktop app, the data file. */
   private persistData() {
+    if (this.frozen) return;
     try {
       localStorage.setItem(CUES_KEY, JSON.stringify(this.cues));
     } catch (error) {
@@ -789,6 +830,26 @@ export class PlayoutService {
       cues: this.cues as PlayoutDataFile['cues'],
       analysis: this.analysis as unknown as PlayoutDataFile['analysis'],
     };
+  }
+
+  /** The playout's part of a backup: everything but the analysis (that is measured again). */
+  async backupData(): Promise<{ settings: unknown; cues: Record<string, TrackCues> }> {
+    await this.loadData();
+    return { settings: toStorable(this.settings), cues: this.cues };
+  }
+
+  /** Puts a backup's playout back in storage. The window has to reload after this. */
+  async restoreData(backup: { settings?: unknown; cues?: unknown }) {
+    const isObject = (value: unknown): value is object => !!value && typeof value === 'object' && !Array.isArray(value);
+    // Checked before anything is written
+    const settings = isObject(backup.settings) ? JSON.stringify(toStorable(fromStored(backup.settings))) : null;
+    await this.loadData();
+    const cues = isObject(backup.cues) ? { ...this.cues, ...(backup.cues as Record<string, TrackCues>) } : this.cues;
+    clearTimeout(this.dataSaveTimer);
+    await playoutApi()?.saveData({ ...this.dataFile(), cues: cues as PlayoutDataFile['cues'] });
+    this.frozen = true;
+    localStorage.setItem(CUES_KEY, JSON.stringify(cues));
+    if (settings) localStorage.setItem(STORAGE_KEY, settings);
   }
 
   /** Save dialog with all mix points and analysis. */
@@ -1075,10 +1136,19 @@ export class PlayoutService {
           this.finishDeck(id, true);
         }
       },
-      onError: message => {
-        if (holder.voice && holder.voice !== runtime.slot.voice) return;
+      onError: (message, wasPlaying) => {
+        const voice = holder.voice;
+        if (voice && runtime.tails.delete(voice)) {
+          runtime.voiceTails.delete(voice);
+          voice.dispose();
+          this.applyDucking();
+          this.notify();
+          return;
+        }
+        if (voice && voice !== runtime.slot.voice) return;
         runtime.error = message;
         this.notify();
+        if (wasPlaying && runtime.started) void this.failDeck(id, message);
       },
       onChange: () => this.notify(),
     };
@@ -1492,6 +1562,50 @@ export class PlayoutService {
     this.applyDucking();
   }
 
+  /**
+   * The item on a player failed while it played (file unreadable, network drive gone).
+   * Automation, or a link to the next item, goes on with what follows.
+   */
+  private async failDeck(id: DeckId, message: string) {
+    const runtime = this.decks[id];
+    const item = this.deckItem(id);
+    if (!item) return;
+    this.finishAsRun(item, 'stop');
+    console.warn(`Player ${id}: “${item.title}” failed: ${message}`);
+    this.note(`Player ${id}: “${item.title}” failed (${message})`);
+    this.applyDucking();
+    // Being faded out by hand: the fade's own end takes it from here
+    if (runtime.fading || !(this.settings.automation || item.linkNext)) return;
+    // With a whole drive gone, the rest of its files are skipped instead of tried one by one
+    await Promise.race([this.checkFiles(), new Promise(resolve => setTimeout(resolve, FAIL_CHECK_MS))]);
+    const voice = runtime.slot.voice;
+    if (this.deckItem(id)?.id !== item.id || runtime.error !== message) return;
+    if (voice?.playing) await voice.pause();
+    if (this.deckItem(id)?.id !== item.id) return;
+    this.finishDeck(id, true);
+  }
+
+  /** Automation: skips a file that plays but no longer moves on. */
+  checkStalled(now = Date.now()) {
+    for (const id of this.deckIds()) {
+      const { slot, fading } = this.decks[id];
+      const voice = slot.voice;
+      if (!this.settings.automation || !voice?.playing || voice.isLive || fading || !voice.outputRunning) {
+        this.lastMoved.delete(id);
+        continue;
+      }
+      const last = this.lastMoved.get(id);
+      if (!last || last.voice !== voice || last.position !== voice.position) {
+        this.lastMoved.set(id, { voice, position: voice.position, at: now });
+      } else if (now - last.at >= STALL_MS) {
+        this.lastMoved.delete(id);
+        const message = 'The audio stopped moving';
+        this.decks[id].error = message;
+        void this.failDeck(id, message);
+      }
+    }
+  }
+
   ejectDeck(id: DeckId) {
     if (this.deckSnapshot(id).status === 'playing') return;
     this.setDeckItem(id, null);
@@ -1571,6 +1685,7 @@ export class PlayoutService {
     const now = Date.now();
     this.checkSchedule(now);
     this.checkDeadAir(now);
+    this.checkStalled(now);
     if (now - this.newsCheckedAt >= NEWS_CHECK_MS) {
       this.newsCheckedAt = now;
       void this.checkNews(now);
@@ -1582,6 +1697,7 @@ export class PlayoutService {
   // ---------- broadcast: crash recovery ----------
 
   private saveResume(now = Date.now()) {
+    if (this.frozen) return;
     const decks = this.deckIds()
       .filter(id => this.decks[id].slot.voice?.playing && this.settings.deckItems[id])
       .map(id => ({
@@ -1628,20 +1744,124 @@ export class PlayoutService {
       const item = this.deckItem(entry.id);
       const voice = await this.deckVoice(entry.id);
       if (!item || !voice) continue;
-      const end = this.deckSnapshot(entry.id).end ?? item.duration;
-      const position = entry.position + elapsed;
-      this.decks[entry.id].started = true;
       if (entry.startedAt) this.onAir.set(item.id, { startedAt: entry.startedAt, deck: entry.id });
-      if (end !== undefined && position >= end - 0.5) {
-        // It would have ended meanwhile: carry on with what follows
-        this.note(`Restarted after a crash: “${item.title}” had ended, continuing with the next item`);
-        this.finishDeck(entry.id, true);
-        continue;
-      }
-      voice.seek(position);
-      await this.playDeck(entry.id);
-      this.note(`Restarted after a crash: player ${entry.id} continues “${item.title}” at ${Math.round(position)} s`);
+      await this.continueDeck(entry.id, item, voice, entry.position + elapsed, 'Restarted after a crash');
     }
+  }
+
+  /** Plays on at the position an interrupted item would have reached by now. */
+  private async continueDeck(id: DeckId, item: PlaylistItem, voice: Voice, position: number, why: string) {
+    const end = this.deckSnapshot(id).end ?? item.duration;
+    this.decks[id].started = true;
+    if (end !== undefined && position >= end - 0.5) {
+      // It would have ended meanwhile: carry on with what follows
+      this.note(`${why}: “${item.title}” had ended, continuing with the next item`);
+      this.finishDeck(id, true);
+      return;
+    }
+    voice.seek(position);
+    await this.playDeck(id);
+    this.note(`${why}: player ${id} continues “${item.title}” at ${Math.round(position)} s`);
+  }
+
+  // ---------- audio outputs that come and go ----------
+
+  private startOutputWatch() {
+    if (this.outputTimer) return;
+    this.outputTimer = setInterval(() => void this.checkOutputs(), OUTPUT_CHECK_MS);
+    navigator.mediaDevices?.addEventListener?.('devicechange', () => setTimeout(() => void this.checkOutputs(), OUTPUT_SETTLE_MS));
+  }
+
+  /** Notices outputs that were unplugged, and takes them into use again when they are back. */
+  async checkOutputs(now = Date.now()) {
+    if (this.outputsChecking) return;
+    this.outputsChecking = true;
+    try {
+      const { decks, cartwall, preview } = this.settings;
+      const used = [...this.deckIds().map(id => decks[id].output), cartwall.output, preview];
+      const lost = await outputs.refresh(used.some(output => output.pipewire));
+      if (lost.size) this.loseOutputs(lost, now);
+      await this.recoverOutputs();
+    } catch (error) {
+      console.warn('Audio output check failed:', error);
+    } finally {
+      this.outputsChecking = false;
+    }
+  }
+
+  private loseOutputs(lost: ReadonlySet<string>, now: number) {
+    const gone = (slot: VoiceSlot) => !!slot.voice && lost.has(slot.voice.deviceId);
+    const names: string[] = [];
+    for (const id of DECK_IDS) {
+      const runtime = this.decks[id];
+      for (const tail of runtime.tails) {
+        if (!lost.has(tail.deviceId)) continue;
+        runtime.tails.delete(tail);
+        runtime.voiceTails.delete(tail);
+        tail.dispose();
+      }
+      if (gone(runtime.standby)) {
+        runtime.standby.dispose();
+        runtime.standbyItemId = null;
+      }
+      if (!gone(runtime.slot)) continue;
+      const voice = runtime.slot.voice!;
+      const item = this.deckItem(id);
+      // One that was being faded out by hand does not come back
+      const playing = voice.playing && !runtime.fading;
+      if (item) {
+        this.lostDecks.set(id, { itemId: item.id, position: voice.position, at: now, playing });
+        this.finishAsRun(item, 'stop');
+      }
+      if (playing) this.stoppedByHand = false;
+      runtime.fading = false;
+      runtime.slot.lost();
+      names.push(`player ${id}`);
+    }
+    let carts = false;
+    for (const [cartId, runtime] of this.carts) {
+      if (!gone(runtime.slot)) continue;
+      this.finishCartAsRun(cartId, 'stop');
+      runtime.slot.lost();
+      carts = true;
+    }
+    if (carts) names.push('the cartwall');
+    if (gone(this.preview.slot)) this.preview.slot.dispose();
+    if (gone(this.previewNext.slot)) this.previewNext.slot.dispose();
+    if (gone(this.previewThird.slot)) this.previewThird.slot.dispose();
+    if (names.length) {
+      console.warn(`🔌 Audio output disconnected: ${names.join(', ')}`);
+      this.note(`Audio output disconnected: ${names.join(', ')}`);
+    }
+    this.applyDucking();
+    this.notify();
+  }
+
+  private async recoverOutputs() {
+    // Something else plays meanwhile (another output): then nothing starts by itself
+    const otherOnAir = this.playoutOnAir();
+    for (const id of this.deckIds()) {
+      const { slot } = this.decks[id];
+      if (!slot.outputError || !outputs.isAvailable(this.settings.decks[id].output)) continue;
+      const voice = await this.deckVoice(id);
+      if (!voice) continue;
+      console.log(`🔌 Player ${id}: audio output is back`);
+      const lost = this.lostDecks.get(id);
+      this.lostDecks.delete(id);
+      const item = this.deckItem(id);
+      if (!lost || !item || item.id !== lost.itemId) continue;
+      const elapsed = (Date.now() - lost.at) / 1000;
+      const resume = lost.playing && !otherOnAir && !this.stoppedByHand && !this.deckClosed(id)
+        && this.settings.broadcast.resumeAfterCrash && elapsed <= RESUME_MAX_SECONDS;
+      if (resume) await this.continueDeck(id, item, voice, lost.position + elapsed, 'Audio output is back');
+      else voice.seek(lost.position);
+    }
+    if (outputs.isAvailable(this.settings.cartwall.output)) {
+      for (const slot of this.settings.cartwall.carts) {
+        if (this.carts.get(slot.id)?.slot.outputError) await this.cartVoice(slot);
+      }
+    }
+    if (this.automationDeck && !this.decks[this.automationDeck].standby.voice) this.refreshStandby();
   }
 
   // ---------- broadcast: as-run log ----------
@@ -2214,6 +2434,8 @@ export class PlayoutService {
     for (const id of candidates) {
       const snap = this.deckSnapshot(id);
       if (snap.status === 'playing' || snap.status === 'paused') continue;
+      // Its output is not connected: nothing to blame the item for
+      if (this.decks[id].slot.outputError) continue;
       // A player stuck on an unreadable item skips it
       if (snap.status === 'error' && snap.item) {
         this.commit({ playlist: this.settings.playlist.map(p => (p.id === snap.item!.id ? { ...p, played: true } : p)) });
@@ -2286,6 +2508,33 @@ export class PlayoutService {
     return firstUnplayed < 0 ? this.settings.playlist.length : firstUnplayed;
   }
 
+  /** Remembers the playlist before items are removed from it (or one is moved). */
+  private rememberPlaylist(itemIds: string[]) {
+    if (!itemIds.length) return;
+    this.playlistUndo = [...this.playlistUndo, { before: this.settings.playlist, itemIds }].slice(-MAX_UNDO);
+  }
+
+  /**
+   * Undoes the last clear, remove or move. Only those items go back, behind the item they
+   * followed: whatever else happened to the playlist since then stays.
+   */
+  undoPlaylist() {
+    const undo = this.playlistUndo.at(-1);
+    if (!undo) return;
+    this.playlistUndo = this.playlistUndo.slice(0, -1);
+    let playlist = [...this.settings.playlist];
+    for (const itemId of undo.itemIds) {
+      const was = undo.before.findIndex(p => p.id === itemId);
+      const item = playlist.find(p => p.id === itemId) ?? undo.before[was];
+      playlist = playlist.filter(p => p.id !== itemId);
+      const ids = new Set(playlist.map(p => p.id));
+      const previous = undo.before.slice(0, was).reverse().find(p => ids.has(p.id));
+      playlist.splice(previous ? playlist.findIndex(p => p.id === previous.id) + 1 : 0, 0, item);
+    }
+    this.commit({ playlist });
+    this.fillEmptyDecks();
+  }
+
   removeFromPlaylist(itemId: string) {
     for (const id of this.deckIds()) {
       if (this.settings.deckItems[id] === itemId) {
@@ -2293,12 +2542,16 @@ export class PlayoutService {
         this.setDeckItem(id, null);
       }
     }
+    this.rememberPlaylist(this.settings.playlist.filter(p => p.id === itemId).map(p => p.id));
     this.commit({ playlist: this.settings.playlist.filter(p => p.id !== itemId) });
     this.fillEmptyDecks();
   }
 
   movePlaylistItem(from: number, to: number) {
-    this.commit({ playlist: moveItem(this.settings.playlist, from, to) });
+    const playlist = moveItem(this.settings.playlist, from, to);
+    if (playlist === this.settings.playlist) return;
+    this.rememberPlaylist([this.settings.playlist[from].id]);
+    this.commit({ playlist });
   }
 
   setPlayed(itemId: string, played: boolean) {
@@ -2309,7 +2562,9 @@ export class PlayoutService {
 
   clearPlayed() {
     const loaded = new Set(Object.values(this.settings.deckItems));
-    this.commit({ playlist: this.settings.playlist.filter(p => !p.played || loaded.has(p.id)) });
+    const playlist = this.settings.playlist.filter(p => !p.played || loaded.has(p.id));
+    this.rememberPlaylist(this.settings.playlist.filter(p => !playlist.includes(p)).map(p => p.id));
+    this.commit({ playlist });
   }
 
   clearPlaylist() {
@@ -2317,7 +2572,9 @@ export class PlayoutService {
       if (this.deckSnapshot(id).status !== 'playing') this.setDeckItem(id, null);
     }
     const loaded = new Set(Object.values(this.settings.deckItems));
-    this.commit({ playlist: this.settings.playlist.filter(p => loaded.has(p.id)) });
+    const playlist = this.settings.playlist.filter(p => loaded.has(p.id));
+    this.rememberPlaylist(this.settings.playlist.filter(p => !loaded.has(p.id)).map(p => p.id));
+    this.commit({ playlist });
   }
 
   /** Fills in tags and duration for new tracks (from the library cache in the desktop app). */
@@ -2597,6 +2854,7 @@ export class PlayoutService {
         },
         onError: message => {
           runtime.error = message;
+          this.finishCartAsRun(slot.id, 'stop');
           this.notify();
         },
         onChange: () => this.notify(),

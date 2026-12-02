@@ -52,9 +52,11 @@ interface ElectronPlayoutAPI {
   onLibraryProgress: (callback: (progress: { done: number; total: number }) => void) => () => void;
   /** Linux: PipeWire outputs with more than two channels. */
   listMultichannelSinks: () => Promise<Array<{ name: string; description: string; channels: number }>>;
+  /** Linux: connected outputs by name; the serial changes when one is plugged in again. Null when not known. */
+  pipewireSinkSerials?: () => Promise<Record<string, string> | null>;
   /** Linux: creates (or reuses) a stereo output on one channel pair; resolves with its device label. */
   ensurePairOutput: (sinkName: string, offset: number) =>
-    Promise<{ success: true; label: string } | { success: false; message: string }>;
+    Promise<{ success: true; label: string; serial: string } | { success: false; message: string }>;
   /** Mix points and analysis from the app's data folder; null on first run. */
   loadData: () => Promise<PlayoutDataFile | null>;
   saveData: (data: PlayoutDataFile) => Promise<boolean>;
@@ -142,6 +144,13 @@ interface ElectronBroadcastAPI {
   };
 }
 
+/** Daily backups in the app's data folder. */
+interface ElectronBackupAPI {
+  hasToday: () => Promise<boolean>;
+  saveToday: (json: string) => Promise<void>;
+  openFolder: () => Promise<string>;
+}
+
 type UpdateStatus = 'idle' | 'unsupported' | 'checking' | 'none' | 'available' | 'downloading' | 'downloaded' | 'error';
 
 interface UpdateState {
@@ -205,6 +214,7 @@ interface ElectronAPI {
   nativeAudio?: ElectronNativeAudioAPI;
   playout?: ElectronPlayoutAPI;
   broadcast?: ElectronBroadcastAPI;
+  backup?: ElectronBackupAPI;
   updater?: ElectronUpdaterAPI;
 }
 

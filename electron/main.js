@@ -4,6 +4,7 @@ import { dirname, join } from 'path';
 import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain.js';
 import { registerBroadcast } from './broadcastMain.js';
 import { registerStreams } from './streamMain.js';
+import { registerBackup } from './backupMain.js';
 import { registerUpdater } from './updater.js';
 import { registerDashboardWindow } from './dashboardWindow.js';
 import { mainText, setMainLanguage } from './mainText.js';
@@ -590,6 +591,7 @@ app.whenReady().then(async () => {
   registerPlayout();
   registerBroadcast();
   registerStreams();
+  registerBackup();
   registerUpdater();
   Menu.setApplicationMenu(buildAppMenu());
   // The port first: the window is told where the bridge is

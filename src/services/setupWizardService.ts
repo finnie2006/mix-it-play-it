@@ -96,7 +96,7 @@ export const loadInitialWizardState = (): WizardState => {
   // Custom HTTP can run next to the playout (an on-air light), so it does not rule it out
   const linkedDecks = playoutService.faderStartChannels();
   const usesPlayout = linkedDecks.length > 0 && (!hasRadio || settings.radioSoftware.type === 'http');
-  const software: WizardSoftware = usesPlayout ? 'playout' : hasRadio ? settings.radioSoftware.type : 'mairlist';
+  const software: WizardSoftware = usesPlayout ? 'playout' : hasRadio ? settings.radioSoftware.type : 'playout';
   const names = new Map((readJson<ChannelName[]>(CHANNEL_NAMES_KEY) ?? []).map(n => [n.channel, n.name]));
 
   const mics: WizardMic[] = settings.speakerMute.enabled

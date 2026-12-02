@@ -4,7 +4,7 @@
   "author": "Mix It Play It",
   "license": "MIT",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.1.1",
   "type": "module",
   "main": "electron/main.js",
   "homepage": "./",

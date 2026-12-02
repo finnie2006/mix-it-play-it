@@ -141,7 +141,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   );
 
   const playlist = (
-    <Playlist settings={playout.settings} deckIds={deckIds} playingDecks={playingDecks} decks={playout.decks} missing={playout.missing} news={playout.news} onRefused={refuse} onEditMix={setEditing} />
+    <Playlist settings={playout.settings} deckIds={deckIds} playingDecks={playingDecks} decks={playout.decks} missing={playout.missing} news={playout.news} canUndo={playout.canUndoPlaylist} onRefused={refuse} onEditMix={setEditing} />
   );
   const library = (
     <Library library={playout.library} folders={playout.settings.libraryFolders} preview={playout.preview} analysis={playout.analysis} onEditMix={setEditing} />
@@ -287,6 +287,15 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
           {extraActions}
         </div>
       </div>
+
+      {playout.outputsLost.length > 0 && (
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-bad bg-bad-soft px-4 py-2 text-sm text-ink">
+          <AlertTriangle size={16} className="shrink-0 text-bad" />
+          {t('panel.outputsLost', {
+            names: playout.outputsLost.map(id => (id === 'cartwall' ? t('panel.outputCartwall') : t('deck.player', { id }))).join(', '),
+          })}
+        </div>
+      )}
 
       {playout.news.filter(n => n.stale && n.dueAt !== null).map(n => (
         <div key={n.id} role="alert" className="flex items-center gap-2 rounded-lg border border-bad bg-bad-soft px-4 py-2 text-sm text-ink">

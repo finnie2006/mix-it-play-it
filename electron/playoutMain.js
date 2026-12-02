@@ -353,17 +353,46 @@ function run(cmd, args, timeoutMs = 3000) {
 }
 
 const VIRTUAL_PREFIX = 'mipi.playout.';
-const loopbacks = new Map(); // node name -> child process
+const loopbacks = new Map(); // node name -> { child, serial of the interface it plays into }
+
+async function readPipewireSinks() {
+  const dump = JSON.parse(await run('pw-dump', []));
+  return dump
+    .map(obj => obj?.info?.props)
+    .filter(p => p && p['media.class'] === 'Audio/Sink' && p['node.name']);
+}
 
 async function pipewireSinks() {
   if (process.platform !== 'linux') return [];
   try {
-    const dump = JSON.parse(await run('pw-dump', []));
-    return dump
-      .map(obj => obj?.info?.props)
-      .filter(p => p && p['media.class'] === 'Audio/Sink' && p['node.name']);
+    return await readPipewireSinks();
   } catch {
     return [];
+  }
+}
+
+/** Changes when an interface is unplugged and plugged in again. */
+const sinkSerial = p => String(p['object.serial'] ?? p['object.id'] ?? '');
+
+/** Connected outputs by name, with their serial; null when PipeWire does not answer. */
+async function pipewireSinkSerials() {
+  if (process.platform !== 'linux') return null;
+  try {
+    return Object.fromEntries((await readPipewireSinks()).map(p => [String(p['node.name']), sinkSerial(p)]));
+  } catch {
+    return null;
+  }
+}
+
+/** Ends our loopback for a pair and waits until its output is gone. */
+async function dropLoopback(nodeName) {
+  const loopback = loopbacks.get(nodeName);
+  if (!loopback) return;
+  loopbacks.delete(nodeName);
+  loopback.child.kill();
+  for (let i = 0; i < 20; i++) {
+    if (!(await pipewireSinks()).some(p => p['node.name'] === nodeName)) return;
+    await new Promise(r => setTimeout(r, 100));
   }
 }
 
@@ -385,9 +414,21 @@ export const pairLabel = (description, offset) => `${description} · USB ${offse
  * multichannel sink. Returns the label the renderer finds it under.
  */
 async function ensurePairOutput(sinkName, offset) {
-  const sinks = await pipewireSinks();
+  let sinks = await readPipewireSinks();
   const sink = sinks.find(p => p['node.name'] === sinkName);
-  if (!sink) throw new Error('This audio interface is not connected');
+  const hash = createHash('sha1').update(sinkName).digest('hex').slice(0, 8);
+  const nodeName = `${VIRTUAL_PREFIX}${hash}.${offset + 1}-${offset + 2}`;
+  if (!sink) {
+    // Its output would lead nowhere, also once the interface is back
+    await dropLoopback(nodeName);
+    throw new Error('This audio interface is not connected');
+  }
+  const serial = sinkSerial(sink);
+  const existing = loopbacks.get(nodeName);
+  if (existing && existing.serial !== serial) {
+    await dropLoopback(nodeName);
+    sinks = await readPipewireSinks();
+  }
   const positions = String(sink['audio.position'] || '').split(',').map(s => s.trim()).filter(Boolean);
   const channels = Number(sink['audio.channels']) || positions.length;
   if (offset < 0 || offset + 1 >= channels) throw new Error('This interface does not have those channels');
@@ -395,11 +436,9 @@ async function ensurePairOutput(sinkName, offset) {
   const right = positions[offset + 1] || `AUX${offset + 1}`;
   const description = String(sink['node.description'] || sinkName);
   const label = pairLabel(description, offset);
-  const hash = createHash('sha1').update(sinkName).digest('hex').slice(0, 8);
-  const nodeName = `${VIRTUAL_PREFIX}${hash}.${offset + 1}-${offset + 2}`;
 
   // Already there (ours, or left over from an earlier run): reuse it
-  if (sinks.some(p => p['node.name'] === nodeName)) return { label };
+  if (sinks.some(p => p['node.name'] === nodeName)) return { label, serial };
 
   const child = spawn('pw-loopback', [
     '-n', nodeName,
@@ -409,21 +448,24 @@ async function ensurePairOutput(sinkName, offset) {
     // Never fall back to another output if the interface goes away: that could put audio on the wrong speakers
     `--playback-props=target.object=${sinkName} audio.position=[${left} ${right}] stream.dont-remix=true node.dont-reconnect=true node.passive=true`,
   ], { stdio: 'ignore' });
-  loopbacks.set(nodeName, child);
-  child.on('exit', () => loopbacks.delete(nodeName));
-  child.on('error', () => loopbacks.delete(nodeName));
+  loopbacks.set(nodeName, { child, serial });
+  const forget = () => {
+    if (loopbacks.get(nodeName)?.child === child) loopbacks.delete(nodeName);
+  };
+  child.on('exit', forget);
+  child.on('error', forget);
 
   // Wait until PipeWire (and through it Chromium) can see the new output
   for (let i = 0; i < 20; i++) {
     await new Promise(r => setTimeout(r, 100));
-    if ((await pipewireSinks()).some(p => p['node.name'] === nodeName)) return { label };
+    if ((await pipewireSinks()).some(p => p['node.name'] === nodeName)) return { label, serial };
     if (child.exitCode !== null) break;
   }
   throw new Error('Could not create the output (is pw-loopback installed?)');
 }
 
 export function stopPlayout() {
-  for (const child of loopbacks.values()) child.kill();
+  for (const { child } of loopbacks.values()) child.kill();
   loopbacks.clear();
   void saveCache().catch(() => {});
 }
@@ -496,6 +538,7 @@ export function registerPlayout() {
   ipcMain.handle('playout-check-files', async (event, paths) =>
     Array.isArray(paths) ? missingFiles(paths.filter(p => typeof p === 'string').slice(0, 5000)) : []);
 
+  ipcMain.handle('playout-pw-serials', async () => pipewireSinkSerials());
   ipcMain.handle('playout-pw-sinks', async () => listMultichannelSinks());
 
   ipcMain.handle('playout-pw-ensure', async (event, sinkName, offset) => {

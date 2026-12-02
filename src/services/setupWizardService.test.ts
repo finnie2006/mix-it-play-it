@@ -33,6 +33,12 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('loadInitialWizardState', () => {
+  it('offers the built-in playout on a new installation', () => {
+    expect(loadInitialWizardState().software).toBe('playout');
+  });
+});
+
 describe('validateWizard', () => {
   it('accepts a normal studio', () => {
     expect(validateWizard(baseState())).toEqual([]);

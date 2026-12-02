@@ -142,3 +142,30 @@ describe('live stream voice', () => {
     expect(events.onEnded).not.toHaveBeenCalled();
   });
 });
+
+describe('file voice', () => {
+  it('no longer counts as playing once the file fails halfway, and says so once', async () => {
+    const events = { onEnded: vi.fn(), onError: vi.fn(), onChange: vi.fn() };
+    const voice = new Voice('', 0, events);
+    const element = FakeAudio.all.at(-1)!;
+    voice.load('mipi-media://local/x');
+    await voice.play();
+    expect(voice.playing).toBe(true);
+    // A media element that fails while playing does not become paused by itself
+    element.dispatchEvent(new Event('error'));
+    element.dispatchEvent(new Event('error'));
+    expect(voice.playing).toBe(false);
+    expect(events.onError).toHaveBeenCalledTimes(1);
+    expect(events.onError).toHaveBeenCalledWith(expect.any(String), true);
+  });
+
+  it('reports a file that will not start as one that was asked to play', async () => {
+    const events = { onEnded: vi.fn(), onError: vi.fn(), onChange: vi.fn() };
+    const voice = new Voice('', 0, events);
+    FakeAudio.all.at(-1)!.next = 'fail';
+    voice.load('mipi-media://local/x');
+    await voice.play();
+    expect(voice.playing).toBe(false);
+    expect(events.onError).toHaveBeenCalledWith('refused', true);
+  });
+});

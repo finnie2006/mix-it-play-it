@@ -33,6 +33,11 @@ type SinkAudioContextOptions = AudioContextOptions & { sinkId?: string };
 class OutputManager {
   private contexts = new Map<string, AudioContext>();
   private pairDevices = new Map<string, Promise<string>>();
+  /** Channel pairs in use: the browser device they became, and which connection of the interface they were made on. */
+  private pairs = new Map<string, { sink: string; deviceId: string; serial: string }>();
+  /** Outputs connected at the last look (null: not known). */
+  private present: ReadonlySet<string> | null = null;
+  private sinks: Readonly<Record<string, string>> | null = null;
 
   context(deviceId: string): AudioContext {
     let ctx = this.contexts.get(deviceId);
@@ -63,7 +68,11 @@ class OutputManager {
    */
   async resolve(output: OutputAssignment): Promise<string> {
     const pw = output.pipewire;
-    if (!pw) return output.deviceId;
+    if (!pw) {
+      const present = output.deviceId ? await presentOutputs() : null;
+      if (present && !present.has(output.deviceId)) throw new Error('This audio output is not connected');
+      return output.deviceId;
+    }
     const key = `${pw.sink}#${pw.offset}`;
     let pending = this.pairDevices.get(key);
     if (!pending) {
@@ -83,10 +92,61 @@ class OutputManager {
     for (let attempt = 0; attempt < 30; attempt++) {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const match = devices.find(d => d.kind === 'audiooutput' && d.label === result.label);
-      if (match) return match.deviceId;
+      if (match) {
+        this.pairs.set(`${sink}#${offset}`, { sink, deviceId: match.deviceId, serial: result.serial });
+        return match.deviceId;
+      }
       await new Promise(r => setTimeout(r, 100));
     }
     throw new Error(`Output “${result.label}” did not show up`);
+  }
+
+  /**
+   * Looks which outputs are connected. Returns the devices in use that are gone (unplugged,
+   * or unplugged and back since); what played on them has to be made again.
+   */
+  async refresh(withPipewire: boolean): Promise<Set<string>> {
+    const api = window.electronAPI?.playout;
+    this.present = await presentOutputs();
+    this.sinks = withPipewire ? await api?.pipewireSinkSerials?.() ?? null : null;
+    const lost = new Set<string>();
+    if (this.sinks) {
+      for (const [key, pair] of this.pairs) {
+        if (this.sinks[pair.sink] === pair.serial) continue;
+        lost.add(pair.deviceId);
+        this.pairs.delete(key);
+        this.pairDevices.delete(key);
+        // Lets the main process clean up the stereo output that now leads nowhere
+        if (!(pair.sink in this.sinks)) void api?.ensurePairOutput(pair.sink, Number(key.slice(key.lastIndexOf('#') + 1))).catch(() => {});
+      }
+    }
+    const gone = [...this.contexts.keys()].filter(id => id && this.present && !this.present.has(id));
+    if (gone.length) {
+      // Device lists can be incomplete for a moment while something is plugged in: look twice
+      await new Promise(r => setTimeout(r, 500));
+      const again = await presentOutputs();
+      if (again) {
+        this.present = again;
+        for (const id of gone) if (!again.has(id)) lost.add(id);
+      }
+    }
+    for (const id of lost) {
+      const ctx = this.contexts.get(id);
+      this.contexts.delete(id);
+      void ctx?.close().catch(() => {});
+      for (const [key, pair] of this.pairs) {
+        if (pair.deviceId !== id) continue;
+        this.pairs.delete(key);
+        this.pairDevices.delete(key);
+      }
+    }
+    return lost;
+  }
+
+  /** Connected at the last look (or not known: then it is worth a try). */
+  isAvailable(output: OutputAssignment): boolean {
+    if (output.pipewire) return !this.sinks || output.pipewire.sink in this.sinks;
+    return !output.deviceId || !this.present || this.present.has(output.deviceId);
   }
 
   /** Connects a stereo node to the given pair of the context's outputs. */
@@ -106,6 +166,17 @@ class OutputManager {
     return [splitter, merger];
   }
 }
+
+/** Ids of the connected outputs; null when the browser does not tell. */
+const presentOutputs = async (): Promise<Set<string> | null> => {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const ids = devices.filter(d => d.kind === 'audiooutput' && d.deviceId).map(d => d.deviceId);
+    return ids.length ? new Set(ids) : null;
+  } catch {
+    return null;
+  }
+};
 
 export const outputs = new OutputManager();
 
@@ -153,7 +224,8 @@ export interface LoadOptions {
 
 export interface VoiceEvents {
   onEnded: () => void;
-  onError: (message: string) => void;
+  /** `wasPlaying`: it was (or was asked to be) playing, and has stopped because of this. */
+  onError: (message: string, wasPlaying?: boolean) => void;
   onChange: () => void;
 }
 
@@ -194,8 +266,10 @@ export class Voice {
   private silenceTimeout = 0;
   /** Play was asked for and not undone by pause, stop or the end. */
   private wantPlaying = false;
+  /** A failure of what is loaded was reported (once is enough). */
+  private failed = false;
 
-  constructor(deviceId: string, channelOffset: number, private readonly events: VoiceEvents) {
+  constructor(readonly deviceId: string, channelOffset: number, private readonly events: VoiceEvents) {
     this.element = new Audio();
     // The media protocol answers with CORS headers; without this Web Audio would hear silence
     this.element.crossOrigin = 'anonymous';
@@ -236,7 +310,13 @@ export class Voice {
         if (this.wantPlaying) this.reconnect('the stream could not be read');
         return;
       }
-      if (this.loadedUrl) this.events.onError('File not found or format not supported');
+      if (!this.loadedUrl || this.failed) return;
+      // An element that fails halfway still counts as playing (not paused): stop it, or the
+      // dead-air protection would think there is audio
+      const wasPlaying = !this.element.paused;
+      this.failed = true;
+      this.element.pause();
+      this.events.onError('File not found or format not supported', wasPlaying);
     });
     for (const type of ['loadedmetadata', 'play', 'pause', 'durationchange'] as const) {
       this.element.addEventListener(type, () => this.events.onChange());
@@ -251,6 +331,7 @@ export class Voice {
     this.wantPlaying = false;
     this.element.pause();
     this.loadedUrl = url;
+    this.failed = false;
     this.cues = cues;
     this.live = !!options.live;
     this.liveOffset = 0;
@@ -287,6 +368,8 @@ export class Voice {
   }
   get position() { return (this.live ? this.liveOffset : 0) + (this.element.currentTime || 0); }
   get isLive() { return this.live; }
+  /** The output itself runs (a position that stands still is then the file's doing). */
+  get outputRunning() { return this.ctx.state === 'running'; }
   get duration() {
     const d = this.element.duration;
     return Number.isFinite(d) ? d : undefined;
@@ -382,6 +465,7 @@ export class Voice {
     if (!this.live || !this.wantPlaying || this.liveRetryPending) return;
     if (this.liveRetries >= STREAM_RETRIES) {
       console.warn(`📡 Stream lost (${reason}); giving up after ${STREAM_RETRIES} tries`);
+      // Not as "was playing": finish() below hands over
       this.events.onError(`Stream lost: ${reason}`);
       this.element.pause();
       this.finish();
@@ -432,7 +516,9 @@ export class Voice {
 
   /** Plays from where it is, or from cue in. */
   async play(fromStart = false) {
-    if (!this.loadedUrl) return;
+    const url = this.loadedUrl;
+    if (!url) return;
+    this.failed = false;
     this.clearTimers();
     if (this.ctx.state === 'suspended') await this.ctx.resume();
     if (this.live) return this.playLive(fromStart);
@@ -445,8 +531,10 @@ export class Voice {
       this.scheduleEnvelope(atStart && this.position <= cueIn + 0.1);
     } catch (error) {
       // A newer load() or pause() interrupting play() is not an error
-      if ((error as DOMException)?.name !== 'AbortError') {
-        this.events.onError(error instanceof Error ? error.message : 'Playback failed');
+      if ((error as DOMException)?.name !== 'AbortError' && this.loadedUrl === url && !this.failed) {
+        this.failed = true;
+        this.element.pause();
+        this.events.onError(error instanceof Error ? error.message : 'Playback failed', true);
       }
     }
   }

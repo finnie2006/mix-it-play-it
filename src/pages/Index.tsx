@@ -21,6 +21,7 @@ import { PlayoutPanel } from '@/components/playout/PlayoutPanel';
 import { PlayoutTab } from '@/components/playout/ServerPlayout';
 import { serverPlayoutSync } from '@/services/serverPlayoutSync';
 import { startOnAirReporter } from '@/services/onAirReporter';
+import { startDailyBackup } from '@/services/backupService';
 import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
@@ -115,6 +116,8 @@ const Index = () => {
 
   // Players and carts are preloaded at startup so fader start works before the Playout tab is opened
   useEffect(() => playoutService.warmUp(), []);
+
+  useEffect(() => startDailyBackup(), []);
 
   // While something is on air, closing the window asks first
   useEffect(() => startOnAirReporter(), []);

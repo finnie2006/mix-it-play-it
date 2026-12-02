@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     describe: (paths) => ipcRenderer.invoke('playout-describe', paths),
     onLibraryProgress: (callback) => subscribe('playout-library-progress', (_event, progress) => callback(progress)),
     listMultichannelSinks: () => ipcRenderer.invoke('playout-pw-sinks'),
+    pipewireSinkSerials: () => ipcRenderer.invoke('playout-pw-serials'),
     ensurePairOutput: (sinkName, offset) => ipcRenderer.invoke('playout-pw-ensure', sinkName, offset),
     loadData: () => ipcRenderer.invoke('playout-data-load'),
     saveData: (data) => ipcRenderer.invoke('playout-data-save', data),
@@ -102,6 +103,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       onData: (callback) => subscribe('voice-native-data', (_event, samples) => callback(samples)),
       onEnded: (callback) => subscribe('voice-native-ended', (_event, reason) => callback(reason)),
     },
+  },
+
+  // Daily backups in the app's data folder
+  backup: {
+    hasToday: () => ipcRenderer.invoke('backup-has-today'),
+    saveToday: (json) => ipcRenderer.invoke('backup-save-today', json),
+    openFolder: () => ipcRenderer.invoke('backup-open-folder'),
   },
 
   // Updates (GitHub releases)

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Link2, ListMusic, Mic, Newspaper, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Link2, ListMusic, Mic, Newspaper, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { DeckId, FixedMode, PlaylistItem, PlayoutSettings, PlayoutTrack, formatTime, formatTimeOfDay, parseTimeOfDay } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
@@ -21,13 +21,14 @@ interface PlaylistProps {
   missing: ReadonlySet<string>;
   /** News files, for their age next to the items that play them. */
   news: NewsStatus[];
+  canUndo: boolean;
   onRefused: (message: string) => void;
   onEditMix: (track: PlayoutTrack) => void;
 }
 
 const ICON_BUTTON = 'flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-raise-2 hover:text-ink disabled:pointer-events-none disabled:opacity-30';
 
-export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDecks, decks, missing, news, onRefused, onEditMix }) => {
+export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDecks, decks, missing, news, canUndo, onRefused, onEditMix }) => {
   const t = useT();
   const { playlist, deckItems } = settings;
   const [dropIndex, setDropIndex] = useState<number | null>(null);
@@ -130,6 +131,16 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
             {t('playlist.autoLoad')}
           </label>
           <VoiceTrackRecorder onRecorded={onEditMix} />
+          <button
+            type="button"
+            onClick={() => playoutService.undoPlaylist()}
+            className={ICON_BUTTON}
+            disabled={!canUndo}
+            title={t('playlist.undo')}
+            aria-label={t('playlist.undo')}
+          >
+            <Undo2 size={16} />
+          </button>
           <button
             type="button"
             onClick={() => playoutService.clearPlayed()}

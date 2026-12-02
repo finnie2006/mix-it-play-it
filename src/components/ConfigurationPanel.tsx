@@ -1,7 +1,12 @@
 import React, { useRef } from 'react';
-import { SettingsService, ChannelNameMap } from '@/services/settingsService';
+import type { ChannelNameMap } from '@/services/settingsService';
+import { createBackup, restoreBackup } from '@/services/backupService';
+import { isOnAir } from '@/services/onAirReporter';
+import { playoutService } from '@/services/playout/playoutService';
+import { useToast } from '@/hooks/use-toast';
+import { useT } from '@/i18n/useT';
 import { Button } from '@/components/ui/button';
-import { Download, Upload } from 'lucide-react';
+import { Download, FolderOpen, Upload } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RadioSoftwareConfig } from '@/components/RadioSoftwareConfig';
 import { FaderMappingConfig } from '@/components/FaderMappingConfig';
@@ -29,31 +34,14 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
   initialTab = 'radio'
 }) => {
 
+  const t = useT();
+  const { toast } = useToast();
+
   // Backup logic
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleBackup = () => {
-    // Gather ALL settings from localStorage
-    const comprehensiveBackup = {
-      // Core settings from SettingsService
-      coreSettings: SettingsService.loadSettings(),
-      
-      // Additional settings from other services
-      silenceDetection: JSON.parse(localStorage.getItem('silence-detection-config') || 'null'),
-      colorScheme: localStorage.getItem('color-scheme'),
-      channelNames: JSON.parse(localStorage.getItem('channel-names') || 'null'),
-      cloudSyncSettings: JSON.parse(localStorage.getItem('cloud-sync-settings') || 'null'),
-      advancedSettings: JSON.parse(localStorage.getItem('advancedSettings') || 'null'),
-      
-      // Scene configurations
-      scenes: JSON.parse(localStorage.getItem('mixer-scenes') || 'null'),
-      
-      // Backup metadata
-      backupDate: new Date().toISOString(),
-      backupVersion: '2.0', // Version to track backup format changes
-    };
-
-    const blob = new Blob([JSON.stringify(comprehensiveBackup, null, 2)], { type: 'application/json' });
+  const handleBackup = async () => {
+    const blob = new Blob([JSON.stringify(await createBackup(), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -70,66 +58,23 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
     fileInputRef.current?.click();
   };
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const imported = JSON.parse(event.target?.result as string);
-        
-        // Check if this is a comprehensive backup (v2.0+) or legacy backup
-        if (imported.backupVersion && imported.coreSettings) {
-          // New comprehensive backup format
-          console.log('📦 Restoring comprehensive backup from', imported.backupDate);
-          
-          // Restore core settings
-          if (imported.coreSettings) {
-            SettingsService.saveSettings(imported.coreSettings);
-          }
-          
-          // Restore additional settings
-          if (imported.silenceDetection) {
-            localStorage.setItem('silence-detection-config', JSON.stringify(imported.silenceDetection));
-          }
-          if (imported.colorScheme) {
-            localStorage.setItem('color-scheme', imported.colorScheme);
-          }
-          if (imported.channelNames) {
-            localStorage.setItem('channel-names', JSON.stringify(imported.channelNames));
-          }
-          if (imported.cloudSyncSettings) {
-            localStorage.setItem('cloud-sync-settings', JSON.stringify(imported.cloudSyncSettings));
-          }
-          if (imported.advancedSettings) {
-            localStorage.setItem('advancedSettings', JSON.stringify(imported.advancedSettings));
-          }
-          if (imported.scenes) {
-            localStorage.setItem('mixer-scenes', JSON.stringify(imported.scenes));
-          }
-          
-          alert('✅ Complete backup restored successfully! Page will reload.');
-        } else {
-          // Legacy backup format (just core settings)
-          console.log('📦 Restoring legacy backup');
-          SettingsService.saveSettings(imported);
-          alert('✅ Settings restored successfully! Page will reload.');
-        }
-        
-        if (onSettingsUpdate) onSettingsUpdate();
-        
-        // Reload to apply all changes
-        setTimeout(() => {
-          window.location.reload();
-        }, 500);
-      } catch (err) {
-        alert('❌ Failed to import settings: ' + err);
-        console.error('Import error:', err);
-      }
-    };
-    reader.readAsText(file);
+    try {
+      const json = await file.text();
+      // Restoring reloads the window, which would stop the playout
+      if (isOnAir(playoutService.getSnapshot())) throw new Error(t('backup.onAir'));
+      await restoreBackup(json);
+      toast({ title: t('backup.restored'), description: t('backup.reloading') });
+      onSettingsUpdate?.();
+      setTimeout(() => window.location.reload(), 1000);
+    } catch (error) {
+      toast({ title: t('backup.failed'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+    }
     // Reset input so same file can be re-imported if needed
-    e.target.value = '';
+    input.value = '';
   };
 
   return (
@@ -143,7 +88,7 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
           <p className="text-ink-2">Configure radio software integration, fader mappings, and speaker mute</p>
         </div>
         <div className="flex gap-2 items-center">
-          <Button variant="outline" className="flex items-center gap-2" onClick={handleBackup} title="Download complete backup (all settings, scenes, and configurations)">
+          <Button variant="outline" className="flex items-center gap-2" onClick={() => void handleBackup()} title="Download complete backup (all settings, scenes and the playout; includes saved passwords)">
             <Download size={16} />
             Backup All Settings
           </Button>
@@ -151,11 +96,17 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
             <Upload size={16} />
             Import Backup
           </Button>
+          {window.electronAPI?.backup && (
+            <Button variant="outline" className="flex items-center gap-2" onClick={() => void window.electronAPI?.backup?.openFolder()} title={t('backup.openFolderTitle')}>
+              <FolderOpen size={16} />
+              {t('backup.openFolder')}
+            </Button>
+          )}
           <input
             type="file"
             accept="application/json"
             ref={fileInputRef}
-            onChange={handleImport}
+            onChange={e => void handleImport(e)}
             style={{ display: 'none' }}
           />
         </div>

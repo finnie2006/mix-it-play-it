@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.1.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.1.1-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -95,6 +95,9 @@ drives mAirList, RadioDJ or anything with an HTTP API.
 - Dead-air protection: when nothing plays (or the mixer output goes silent) the next item
   starts, with a fallback folder for when the playlist runs out
 - Crash recovery: after a crash or forced restart, what was on air continues where it was
+- Failing files: automation skips a file that cannot be read or stops moving
+- Audio output recovery: an unplugged interface is reported, and used again once it is back
+- Daily backup of all settings and the playout, the last 14 kept; playlist undo
 - As-run log: every item that went on air, as a daily CSV for royalty reports
 - Now playing: to a text file (encoder, OBS), a webhook, or the Icecast/Shoutcast stream title
 - Connection alert when the mixer or the bridge drops out
@@ -266,7 +269,7 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- Release notes: [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
+- Release notes: [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 
