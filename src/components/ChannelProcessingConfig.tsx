@@ -54,6 +54,8 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 interface ChannelProcessingConfigProps {
   mixerModel: 'X-Air 16' | 'X-Air 18';
@@ -107,8 +109,8 @@ const RATIO_VALUES = [
 // Research sources: NPR, BBC Engineering, Waves Audio broadcast processors, industry standards
 const BROADCAST_PRESETS = {
   radio: {
-    name: 'Professional Radio',
-    description: 'Industry-standard FM/AM radio voice processing',
+    get name() { return tr('processing.professionalRadio'); },
+    get description() { return tr('processing.industryStandardFmAmRadio'); },
     hpf: { enabled: true, frequency: 85 }, // Remove proximity effect and room rumble
     gate: {
       enabled: true,
@@ -132,8 +134,8 @@ const BROADCAST_PRESETS = {
     },
   },
   podcast: {
-    name: 'Podcast/Streaming',
-    description: 'Optimized for spoken word content with natural dynamics',
+    get name() { return tr('processing.podcastStreaming'); },
+    get description() { return tr('processing.optimizedForSpokenWordContent'); },
     hpf: { enabled: true, frequency: 75 }, // Lighter HPF for warmer tone
     gate: {
       enabled: true,
@@ -157,8 +159,8 @@ const BROADCAST_PRESETS = {
     },
   },
   aggressive: {
-    name: 'High-Impact Broadcast',
-    description: 'Maximum loudness and consistency for competitive radio',
+    get name() { return tr('processing.highImpactBroadcast'); },
+    get description() { return tr('processing.maximumLoudnessAndConsistencyFor'); },
     hpf: { enabled: true, frequency: 100 }, // Aggressive HPF for clarity
     gate: {
       enabled: true,
@@ -182,8 +184,8 @@ const BROADCAST_PRESETS = {
     },
   },
   natural: {
-    name: 'Natural Voice',
-    description: 'Minimal processing for high-quality, transparent sound',
+    get name() { return tr('processing.naturalVoice'); },
+    get description() { return tr('processing.minimalProcessingForHighQuality'); },
     hpf: { enabled: true, frequency: 60 }, // Minimal HPF, only removes subsonic content
     gate: {
       enabled: false, // No gating for most natural sound
@@ -207,8 +209,8 @@ const BROADCAST_PRESETS = {
     },
   },
   voiceover: {
-    name: 'Voice-Over/Narration',
-    description: 'Optimized for voice-over work and narration',
+    get name() { return tr('processing.voiceOverNarration'); },
+    get description() { return tr('processing.optimizedForVoiceOverWork'); },
     hpf: { enabled: true, frequency: 90 }, // Clean low-end for clarity
     gate: {
       enabled: true,
@@ -232,8 +234,8 @@ const BROADCAST_PRESETS = {
     },
   },
   interview: {
-    name: 'Interview/Talk',
-    description: 'Multiple speakers with varying levels and distances',
+    get name() { return tr('processing.interviewTalk'); },
+    get description() { return tr('processing.multipleSpeakersWithVaryingLevels'); },
     hpf: { enabled: true, frequency: 80 },
     gate: {
       enabled: true,
@@ -257,8 +259,8 @@ const BROADCAST_PRESETS = {
     },
   },
   liveMusic: {
-    name: 'Live Music Performance',
-    description: 'Transparent processing for live music with punch',
+    get name() { return tr('processing.liveMusicPerformance'); },
+    get description() { return tr('processing.transparentProcessingForLiveMusic'); },
     hpf: { enabled: true, frequency: 40 }, // Minimal HPF preserves bass
     gate: {
       enabled: false, // No gating for music dynamics
@@ -282,8 +284,8 @@ const BROADCAST_PRESETS = {
     },
   },
   recordedMusic: {
-    name: 'Recorded Music Playback',
-    description: 'Clean, uncolored playback for pre-mastered content',
+    get name() { return tr('processing.recordedMusicPlayback'); },
+    get description() { return tr('processing.cleanUncoloredPlaybackForPre'); },
     hpf: { enabled: false, frequency: 20 }, // No HPF - preserve full spectrum
     gate: {
       enabled: false, // No gating for mastered content
@@ -312,6 +314,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
   isConnected,
   channelNames = {},
 }) => {
+  const t = useT();
   const maxChannels = 16;
   const [selectedChannel, setSelectedChannel] = useState(1);
   const [wsConnected, setWsConnected] = useState(false);
@@ -699,8 +702,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
     setCompressor(channel, preset.compressor);
 
     toast({
-      title: 'Preset Applied',
-      description: `"${preset.name}" applied to Channel ${channel}`,
+      title: t('processing.presetApplied'),
+      description: t('processing.appliedToChannel', { name: preset.name, channel }),
     });
   };
 
@@ -732,8 +735,8 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
       <Card className="p-8 bg-paper-2 border-rule text-center">
         <div className="text-muted">
           <Sliders className="mx-auto mb-4" size={48} />
-          <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
-          <p>Connect to your X-Air mixer to configure channel processing.</p>
+          <h3 className="text-xl font-semibold mb-2">{t('ui.mixerNotConnected')}</h3>
+          <p>{t('processing.connectToYourXAir')}</p>
         </div>
       </Card>
     );
@@ -744,7 +747,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Sliders size={20} className="text-muted" />
-          <h3 className="text-lg font-semibold text-ink">Channel Processing</h3>
+          <h3 className="text-lg font-semibold text-ink">{t('processing.channelProcessing')}</h3>
         </div>
 
         <div className="flex items-center gap-3">
@@ -752,7 +755,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
             <div
               className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-ok' : 'bg-bad'}`}
             />
-            {wsConnected ? 'Connected' : 'Disconnected'}
+            {wsConnected ? t('ui.connected') : t('ui.disconnected')}
           </Badge>
         </div>
       </div>
@@ -761,7 +764,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
       <Card className="p-4 bg-paper-2 border-rule">
         <div className="space-y-4">
           <div className="flex items-center gap-4">
-            <Label className="text-ink-2">Select Channel:</Label>
+            <Label className="text-ink-2">{t('processing.selectChannel')}</Label>
             <Select
               value={String(selectedChannel)}
               onValueChange={(val) => setSelectedChannel(parseInt(val))}
@@ -774,7 +777,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                   const channelName = channelNames[ch];
                   return (
                     <SelectItem key={ch} value={String(ch)} className="text-ink">
-                      Channel {ch}{channelName ? ` (${channelName})` : ''}
+                      {t('processing.channel', { ch })}{channelName ? ` (${channelName})` : ''}
                     </SelectItem>
                   );
                 })}
@@ -783,7 +786,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
           </div>
 
           <div>
-            <Label className="text-ink-2 mb-3 block">Quick Presets:</Label>
+            <Label className="text-ink-2 mb-3 block">{t('processing.quickPresets')}</Label>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
               {Object.entries(BROADCAST_PRESETS).map(([key, preset]) => (
                 <Button
@@ -809,7 +812,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
         <TabsList className="grid w-full grid-cols-3 bg-paper-2">
           <TabsTrigger value="hpf" className="data-[state=active]:bg-raise">
             <Filter size={16} className="mr-2" />
-            High-Pass Filter
+            {t('processing.highPassFilter')}
           </TabsTrigger>
           <TabsTrigger value="gate" className="data-[state=active]:bg-raise">
             <Gauge size={16} className="mr-2" />
@@ -827,9 +830,9 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <h4 className="text-ink font-semibold mb-1">High-Pass Filter</h4>
+                  <h4 className="text-ink font-semibold mb-1">{t('processing.highPassFilter')}</h4>
                   <p className="text-sm text-muted">
-                    Remove low-frequency rumble and noise
+                    {t('processing.removeLowFrequencyRumbleAnd')}
                   </p>
                 </div>
                 <Button
@@ -848,7 +851,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <Label className="text-ink-2">Frequency: {currentHPF.frequency} Hz</Label>
+                  <Label className="text-ink-2">{t('processing.frequencyHz', { frequency: currentHPF.frequency })}</Label>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -884,25 +887,25 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
               <div className="bg-raise p-4 rounded text-sm text-ink-2 border border-rule">
                 <p className="font-medium mb-2 flex items-center gap-2">
-                  💡 High-Pass Filter Guide
+                  {t('processing.highPassFilterGuide')}
                 </p>
                 <div className="space-y-2 text-muted">
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">60-75 Hz:</span> Warm, natural tone
+                      <span className="text-ink-2 font-medium">60-75 Hz:</span>{' '}{t('processing.warmNaturalTone')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">80-90 Hz:</span> Broadcast standard
+                      <span className="text-ink-2 font-medium">80-90 Hz:</span>{' '}{t('processing.broadcastStandard')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">100-120 Hz:</span> Extra clarity
+                      <span className="text-ink-2 font-medium">100-120 Hz:</span>{' '}{t('processing.extraClarity')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">120+ Hz:</span> Thin/telephone effect
+                      <span className="text-ink-2 font-medium">120+ Hz:</span>{' '}{t('processing.thinTelephoneEffect')}
                     </div>
                   </div>
                   <p className="text-xs mt-2">
-                    ℹ️ Purpose: Removes subsonic noise, AC hum (50/60 Hz), handling noise, and proximity effect from close-mic techniques.
+                    {t('processing.purposeRemovesSubsonicNoiseAc')}
                   </p>
                 </div>
               </div>
@@ -918,7 +921,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                 <div>
                   <h4 className="text-ink font-semibold mb-1">Noise Gate</h4>
                   <p className="text-sm text-muted">
-                    Automatically mute when signal is below threshold
+                    {t('processing.automaticallyMuteWhenSignalIs')}
                   </p>
                 </div>
                 <Button
@@ -938,7 +941,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
               <div className="space-y-4">
                 {/* Mode */}
                 <div>
-                  <Label className="text-ink-2 mb-2 block">Mode</Label>
+                  <Label className="text-ink-2 mb-2 block">{t('ui.mode')}</Label>
                   <Select
                     value={currentGate.mode}
                     onValueChange={(val) =>
@@ -961,7 +964,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                 {/* Threshold */}
                 <div>
                   <Label className="text-ink-2 mb-2 block">
-                    Threshold: {currentGate.threshold} dB
+                    {t('processing.thresholdDb', { threshold: currentGate.threshold })}
                   </Label>
                   <Slider
                     value={[currentGate.threshold]}
@@ -1053,24 +1056,24 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
               <div className="bg-raise p-4 rounded text-sm text-ink-2 border border-rule">
                 <p className="font-medium mb-2 flex items-center gap-2">
-                  💡 Noise Gate Guide
+                  {t('processing.noiseGateGuide')}
                 </p>
                 <div className="space-y-2 text-muted">
                   <div className="grid grid-cols-1 gap-2 text-xs">
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Threshold:</span> Set 3-6 dB above room noise floor. Use headphones to find the sweet spot.
+                      <span className="text-ink-2 font-medium">{t('processing.threshold')}</span>{' '}{t('processing.set36DbAbove')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Attack:</span> Fast (0.5-2ms) for speech, slower (2-5ms) for singing to avoid clicks.
+                      <span className="text-ink-2 font-medium">Attack:</span>{' '}{t('processing.fast052msFor')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Hold:</span> 80-150ms bridges syllables in speech, 200-300ms for natural conversation.
+                      <span className="text-ink-2 font-medium">Hold:</span>{' '}{t('processing.80150msBridgesSyllablesIn')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Release:</span> 100-250ms for tight control, 300-500ms for transparent gating.
+                      <span className="text-ink-2 font-medium">Release:</span>{' '}{t('processing.100250msForTightControl')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Mode:</span> GATE for hard cutoff, EXP2/3 for gradual, natural reduction.
+                      <span className="text-ink-2 font-medium">{t('processing.mode')}</span>{' '}{t('processing.gateForHardCutoffExp2')}
                     </div>
                   </div>
                 </div>
@@ -1086,7 +1089,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-ink font-semibold mb-1">Compressor</h4>
-                  <p className="text-sm text-muted">Even out levels and add punch</p>
+                  <p className="text-sm text-muted">{t('processing.evenOutLevelsAndAdd')}</p>
                 </div>
                 <Button
                   onClick={() =>
@@ -1111,7 +1114,7 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
                 {/* Threshold */}
                 <div>
                   <Label className="text-ink-2 mb-2 block">
-                    Threshold: {currentCompressor.threshold} dB
+                    {t('processing.thresholdDb', { threshold: currentCompressor.threshold })}
                   </Label>
                   <Slider
                     value={[currentCompressor.threshold]}
@@ -1253,31 +1256,31 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
 
               <div className="bg-raise p-4 rounded text-sm text-ink-2 border border-rule">
                 <p className="font-medium mb-2 flex items-center gap-2">
-                  💡 Compression Guide
+                  {t('processing.compressionGuide')}
                 </p>
                 <div className="space-y-2 text-muted">
                   <div className="grid grid-cols-1 gap-2 text-xs">
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Ratio:</span> 1.5-2.5:1 subtle, 3-5:1 broadcast standard, 7-12:1 heavy, 20:1+ limiting
+                      <span className="text-ink-2 font-medium">Ratio:</span>{' '}{t('processing.15251')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Threshold:</span> -24 to -20dB light, -18 to -14dB medium, -12 to -8dB aggressive
+                      <span className="text-ink-2 font-medium">{t('processing.threshold')}</span>{' '}{t('processing.24To20dbLight18')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Attack:</span> 2-5ms catches peaks, 10-20ms preserves punch, 25+ms transparent
+                      <span className="text-ink-2 font-medium">Attack:</span>{' '}{t('processing.25msCatchesPeaks10')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Release:</span> 50-80ms fast/dense, 100-150ms balanced, 200-300ms slow/musical
+                      <span className="text-ink-2 font-medium">Release:</span>{' '}{t('processing.5080msFastDense100')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Knee:</span> 0-1 hard/aggressive, 2-3 balanced, 4-5 soft/transparent
+                      <span className="text-ink-2 font-medium">Knee:</span>{' '}{t('processing.01HardAggressive2')}
                     </div>
                     <div className="bg-paper-2 p-2 rounded">
-                      <span className="text-ink-2 font-medium">Makeup Gain:</span> Set to match perceived loudness. Typical: 50-80% of threshold value.
+                      <span className="text-ink-2 font-medium">Makeup Gain:</span>{' '}{t('processing.setToMatchPerceivedLoudness')}
                     </div>
                   </div>
                   <p className="text-xs mt-2 bg-info-soft border border-info/30 p-2 rounded">
-                    ⚡ Pro Tip: Aim for 3-6dB gain reduction on average speech. More than 10dB sounds over-processed.
+                    {t('processing.proTipAimFor3')}
                   </p>
                 </div>
               </div>
@@ -1287,12 +1290,12 @@ export const ChannelProcessingConfig: React.FC<ChannelProcessingConfigProps> = (
       </Tabs>
 
       <div className="text-xs text-muted bg-paper-2 p-3 rounded border border-rule">
-        <p className="font-medium mb-1 text-ink-2">Channel Processing:</p>
+        <p className="font-medium mb-1 text-ink-2">{t('processing.channelProcessing2')}</p>
         <ul className="list-disc list-inside space-y-0.5">
-          <li>HPF removes low-frequency noise and rumble</li>
-          <li>Gate automatically mutes when signal is too quiet</li>
-          <li>Compressor evens out volume levels for consistent broadcast quality</li>
-          <li>Use presets for quick setup, then fine-tune to taste</li>
+          <li>{t('processing.hpfRemovesLowFrequencyNoise')}</li>
+          <li>{t('processing.gateAutomaticallyMutesWhenSignal')}</li>
+          <li>{t('processing.compressorEvensOutVolumeLevels')}</li>
+          <li>{t('processing.usePresetsForQuickSetup')}</li>
         </ul>
       </div>
     </div>

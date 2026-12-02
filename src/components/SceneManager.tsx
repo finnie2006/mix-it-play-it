@@ -14,12 +14,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useT } from '@/i18n/useT';
 
 interface SceneManagerProps {
   isConnected?: boolean;
 }
 
 export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false }) => {
+  const t = useT();
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [currentSceneId, setCurrentSceneId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -56,13 +58,13 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
     try {
       await sceneService.loadScene(sceneId);
       toast({
-        title: "Scene Loaded",
-        description: `Successfully loaded scene: ${sceneName || `Scene ${sceneId + 1}`}`,
+        title: t('scene.sceneLoaded'),
+        description: t('scene.successfullyLoadedScene', { sceneName: sceneName || t('scene.scene', { sceneId: sceneId + 1 }) }),
       });
     } catch (error) {
       toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to load scene",
+        title: t('ui.error'),
+        description: error instanceof Error ? error.message : t('scene.failedToLoadScene'),
         variant: "destructive",
       });
     } finally {
@@ -80,15 +82,15 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
     try {
       await sceneService.saveScene(saveSceneId, saveSceneName);
       toast({
-        title: "Scene Saved",
-        description: `Successfully saved to scene ${saveSceneId + 1}${saveSceneName ? `: ${saveSceneName}` : ''}`,
+        title: t('scene.sceneSaved'),
+        description: t('scene.successfullySavedToScene', { saveSceneId: saveSceneId + 1, value: saveSceneName ? `: ${saveSceneName}` : '' }),
       });
       setIsSaveDialogOpen(false);
       setSaveSceneName('');
     } catch (error) {
       toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to save scene",
+        title: t('ui.error'),
+        description: error instanceof Error ? error.message : t('scene.failedToSaveScene'),
         variant: "destructive",
       });
     } finally {
@@ -108,7 +110,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
   const sceneGroups = [];
   for (let i = 0; i < 64; i += 16) {
     sceneGroups.push({
-      name: `Scenes ${i + 1}-${i + 16}`,
+      name: t('scene.scenes', { i: i + 1, i2: i + 16 }),
       scenes: Array.from({ length: 16 }, (_, idx) => {
         const sceneId = i + idx;
         const scene = scenes.find(s => s.id === sceneId);
@@ -123,15 +125,15 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-ink">
             <Film className="text-muted" size={20} />
-            Scene Manager
+            {t('scene.sceneManager')}
           </CardTitle>
           <CardDescription className="text-ink-2">
-            Connect to mixer to manage scenes
+            {t('scene.connectToMixerToManage')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <p className="text-muted text-sm">
-            Mixer connection required to load and save scenes.
+            {t('scene.mixerConnectionRequiredToLoad')}
           </p>
         </CardContent>
       </Card>
@@ -143,10 +145,10 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-ink">
           <Film className="text-muted" size={20} />
-          Scene Manager
+          {t('scene.sceneManager')}
         </CardTitle>
         <CardDescription className="text-ink-2">
-          Save and load mixer configurations for different show formats
+          {t('scene.saveAndLoadMixerConfigurations')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -154,9 +156,9 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
           <div className="flex items-center gap-2">
             <CheckCircle className="text-ok" size={16} />
             <span className="text-sm text-ink-2">
-              Current Scene: {currentSceneId !== null ? 
-                (scenes.find(s => s.id === currentSceneId)?.name || `Scene ${currentSceneId + 1}`) : 
-                'None'}
+              {t('scene.currentScene')}{' '}{currentSceneId !== null ?
+                (scenes.find(s => s.id === currentSceneId)?.name || t('scene.scene2', { currentSceneId: currentSceneId + 1 })) :
+                t('ui.none')}
             </span>
           </div>
           <Button
@@ -166,7 +168,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
             className="border-rule text-ink-2 hover:bg-raise"
           >
             <RefreshCw size={14} className="mr-2" />
-            Refresh
+            {t('scene.refresh')}
           </Button>
         </div>
 
@@ -199,7 +201,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                     <p className={`text-sm mb-3 truncate ${
                       hasName ? 'text-ink font-medium' : 'text-muted italic'
                     }`}>
-                      {hasName ? scene.name : 'Empty'}
+                      {hasName ? scene.name : t('scene.empty')}
                     </p>
 
                     <div className="flex gap-2">
@@ -210,7 +212,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                         className="flex-1 bg-primary hover:bg-primary/85 text-on-fill h-8"
                       >
                         <Play size={12} className="mr-1" />
-                        Load
+                        {t('ui.load')}
                       </Button>
                       <Button
                         onClick={() => openSaveDialog(scene.id)}
@@ -220,7 +222,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                         className="flex-1 border-rule text-ink-2 hover:bg-raise h-8"
                       >
                         <Save size={12} className="mr-1" />
-                        Save
+                        {t('ui.save')}
                       </Button>
                     </div>
                   </div>
@@ -234,26 +236,26 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
         <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
           <DialogContent className="bg-paper-2 border-rule text-ink">
             <DialogHeader>
-              <DialogTitle className="text-ink">Save Current Mixer State</DialogTitle>
+              <DialogTitle className="text-ink">{t('scene.saveCurrentMixerState')}</DialogTitle>
               <DialogDescription className="text-ink-2">
-                Save the current mixer configuration to scene {saveSceneId + 1}
+                {t('scene.saveTheCurrentMixerConfiguration', { saveSceneId: saveSceneId + 1 })}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label htmlFor="scene-name" className="text-ink">
-                  Scene Name (Optional)
+                  {t('scene.sceneNameOptional')}
                 </Label>
                 <Input
                   id="scene-name"
                   value={saveSceneName}
                   onChange={(e) => setSaveSceneName(e.target.value)}
-                  placeholder="e.g., Morning Show, News Hour, Music Automation"
+                  placeholder={t('scene.eGMorningShowNews')}
                   className="bg-raise border-rule text-ink"
                   maxLength={32}
                 />
                 <p className="text-xs text-muted">
-                  Give this scene a descriptive name to easily identify it later
+                  {t('scene.giveThisSceneADescriptive')}
                 </p>
               </div>
 
@@ -262,8 +264,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                   <p className="flex items-start gap-2 text-sm text-bad">
                     <AlertTriangle size={16} className="mt-0.5 shrink-0 text-bad" />
                     <span>
-                      Slot #{saveSceneId + 1} already contains <strong className="text-ink">"{existingSaveScene?.name}"</strong>.
-                      Saving replaces it permanently with the current mixer state.
+                      {t('scene.slotAlreadyContains', { saveSceneId: saveSceneId + 1 })}{' '}<strong className="text-ink">"{existingSaveScene?.name}"</strong>{t('scene.savingReplacesItPermanentlyWith')}
                     </span>
                   </p>
                   <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
@@ -273,12 +274,12 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                       onChange={(e) => setOverwriteAcknowledged(e.target.checked)}
                       className="h-4 w-4 accent-bad"
                     />
-                    Yes, overwrite "{existingSaveScene?.name}"
+                    {t('scene.yesOverwrite', { name: existingSaveScene?.name ?? '' })}
                   </label>
                 </div>
               ) : (
                 <p className="text-xs text-warn">
-                  Anything stored in slot #{saveSceneId + 1} on the mixer will be replaced.
+                  {t('scene.anythingStoredInSlotOn', { saveSceneId: saveSceneId + 1 })}
                 </p>
               )}
             </div>
@@ -288,7 +289,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                 variant="outline"
                 className="border-rule text-ink-2 hover:bg-raise"
               >
-                Cancel
+                {t('ui.cancel')}
               </Button>
               <Button
                 onClick={handleSaveScene}
@@ -298,7 +299,7 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
                   : 'bg-ok hover:bg-ok/85 text-on-fill'}
               >
                 <Save size={16} className="mr-2" />
-                {isLoading ? 'Saving...' : saveSlotOccupied ? 'Overwrite Scene' : 'Save Scene'}
+                {isLoading ? t('scene.saving') : saveSlotOccupied ? t('scene.overwriteScene') : t('scene.saveScene')}
               </Button>
             </div>
           </DialogContent>
@@ -306,16 +307,16 @@ export const SceneManager: React.FC<SceneManagerProps> = ({ isConnected = false 
 
         <ConfirmDialog
           open={pendingLoad !== null}
-          title="Load scene?"
+          title={t('scene.loadScene')}
           description={
             <>
               <p>
-                Load <strong className="text-ink">{pendingLoad?.name || `Scene ${(pendingLoad?.id ?? 0) + 1}`}</strong> (#{(pendingLoad?.id ?? 0) + 1}) on the mixer?
+                {t('scene.confirmLoad')}{' '}<strong className="text-ink">{pendingLoad?.name || t('scene.scene3', { value: (pendingLoad?.id ?? 0) + 1 })}</strong>{' '}{t('scene.onTheMixer', { value: (pendingLoad?.id ?? 0) + 1 })}
               </p>
-              <p>All current mixer settings that are not saved in a scene will be replaced.</p>
+              <p>{t('scene.allCurrentMixerSettingsThat')}</p>
             </>
           }
-          confirmLabel="Load scene"
+          confirmLabel={t('scene.loadScene2')}
           onConfirm={handleLoadScene}
           onCancel={() => setPendingLoad(null)}
           busy={isLoading}

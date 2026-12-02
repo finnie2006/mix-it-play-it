@@ -16,16 +16,28 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle,
+  FolderPlus,
   History,
   Mic,
   Minus,
   Music,
   Plus,
   Radio,
+  Search,
   Speaker,
+  Volume2,
   Wand2,
+  X,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { OutputSelect } from '@/components/playout/OutputSelect';
+import { useOutputDevices } from '@/hooks/useOutputDevices';
+import { useT } from '@/i18n/useT';
+import { locale } from '@/i18n/i18n';
+import type { OutputAssignment } from '@/lib/playout/model';
+import { isOnAir } from '@/services/onAirReporter';
+import { playTestTone } from '@/services/playout/audioEngine';
+import { playoutService } from '@/services/playout/playoutService';
 import {
   CHANNEL_COUNT,
   DEFAULT_PORTS,
@@ -35,7 +47,9 @@ import {
   clampName,
   defaultPlayerCommands,
   describeChanges,
-  getBackupDate,
+  findMixers,
+  getBackupDates,
+  type FoundMixer,
   loadInitialWizardState,
   markWizardDone,
   playoutDecks,
@@ -44,6 +58,7 @@ import {
   validateWizard,
   writeNamesToMixer,
 } from '@/services/setupWizardService';
+import { t as tr } from '@/i18n/i18n';
 
 interface SetupWizardProps {
   open: boolean;
@@ -54,12 +69,12 @@ interface SetupWizardProps {
 }
 
 const STEPS = [
-  { title: 'Welcome', icon: Wand2 },
-  { title: 'Software', icon: Radio },
-  { title: 'Microphones', icon: Mic },
-  { title: 'Players', icon: Music },
-  { title: 'Monitoring', icon: Speaker },
-  { title: 'Review', icon: CheckCircle },
+  { get title() { return tr('wizard.welcome'); }, icon: Wand2 },
+  { get title() { return tr('wizard.software'); }, icon: Radio },
+  { get title() { return tr('wizard.microphones'); }, icon: Mic },
+  { get title() { return tr('ui.players'); }, icon: Music },
+  { get title() { return tr('wizard.monitoring'); }, icon: Speaker },
+  { get title() { return tr('wizard.review'); }, icon: CheckCircle },
 ] as const;
 
 const MAX_MICS = 8;
@@ -67,11 +82,11 @@ const MAX_PLAYERS = 8;
 const MAX_PLAYOUT_PLAYERS = 3;
 
 const SOFTWARE_OPTIONS: { value: WizardSoftware; label: string; hint: string }[] = [
-  { value: 'playout', label: 'Built-in playout', hint: 'The players in the Playout tab, started by the mixer faders' },
-  { value: 'mairlist', label: 'mAirList', hint: 'Players start/stop via the mAirList remote API' },
-  { value: 'radiodj', label: 'RadioDJ', hint: 'Commands via the RadioDJ REST plugin' },
-  { value: 'http', label: 'Custom HTTP', hint: 'Webhook set up in the Radio Software tab' },
-  { value: 'none', label: 'None / other', hint: 'Only mic & monitoring setup, no player commands' },
+  { value: 'playout', get label() { return tr('wizard.builtInPlayout'); }, get hint() { return tr('wizard.thePlayersInThePlayout'); } },
+  { value: 'mairlist', label: 'mAirList', get hint() { return tr('wizard.playersStartStopViaThe'); } },
+  { value: 'radiodj', label: 'RadioDJ', get hint() { return tr('wizard.commandsViaTheRadiodjRest'); } },
+  { value: 'http', get label() { return tr('ui.customHttp'); }, get hint() { return tr('wizard.webhookSetUpInThe'); } },
+  { value: 'none', get label() { return tr('wizard.noneOther'); }, get hint() { return tr('wizard.onlyMicMonitoringSetupNo'); } },
 ];
 
 const inputClass = 'bg-raise border-rule text-ink';
@@ -99,20 +114,23 @@ const ChannelSelect: React.FC<{ value: number; onChange: (ch: number) => void; i
   </select>
 );
 
-const Counter: React.FC<{ label: string; value: number; max: number; onChange: (n: number) => void }> = ({ label, value, max, onChange }) => (
+const Counter: React.FC<{ label: string; value: number; max: number; onChange: (n: number) => void }> = ({ label, value, max, onChange }) => {
+  const t = useT();
+  return (
   <div className="flex items-center gap-3">
     <span className="text-ink">{label}</span>
     <Button size="sm" variant="outline" className="border-rule text-ink hover:bg-raise h-8 w-8 p-0"
-      onClick={() => onChange(Math.max(0, value - 1))} disabled={value === 0} aria-label={`Fewer ${label}`}>
+      onClick={() => onChange(Math.max(0, value - 1))} disabled={value === 0} aria-label={t('wizard.fewer', { label })}>
       <Minus size={14} />
     </Button>
     <span className="w-6 text-center text-lg font-semibold text-ink tabular-nums">{value}</span>
     <Button size="sm" variant="outline" className="border-rule text-ink hover:bg-raise h-8 w-8 p-0"
-      onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={`More ${label}`}>
+      onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label={t('wizard.more', { label })}>
       <Plus size={14} />
     </Button>
   </div>
 );
+};
 
 export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, onApplied, isConnected }) => {
   const { toast } = useToast();
@@ -121,7 +139,13 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
   const [confirmApply, setConfirmApply] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [backupDate, setBackupDate] = useState(getBackupDate);
+  const [restoreDate, setRestoreDate] = useState('');
+  const [found, setFound] = useState<FoundMixer[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [testing, setTesting] = useState<number | null>(null);
+  const t = useT();
+  const { devices, sinks } = useOutputDevices(open && state.software === 'playout' && step === 3);
+  const [backupDates, setBackupDates] = useState(getBackupDates);
 
   // Start from the current configuration every time the wizard opens
   // (adjusting state during render, so the first frame already shows fresh values).
@@ -130,7 +154,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
     setWasOpen(open);
     if (open) {
       setState(loadInitialWizardState());
-      setBackupDate(getBackupDate());
+      setBackupDates(getBackupDates());
+      setFound(null);
       setStep(0);
     }
   }
@@ -215,17 +240,17 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
       if (state.writeNamesToMixer && isConnected) {
         try {
           const count = await writeNamesToMixer(state);
-          namesNote = ` ${count} channel names sent to the mixer.`;
+          namesNote = t('wizard.channelNamesSentToThe', { count });
         } catch (error) {
-          namesNote = ` Channel names were NOT sent to the mixer (${error instanceof Error ? error.message : 'error'}).`;
+          namesNote = t('wizard.channelNamesWereNotSent', { value: error instanceof Error ? error.message : 'error' });
         }
       }
-      toast({ title: 'Setup complete', description: `Your configuration has been saved. A backup of the previous settings was kept.${namesNote}` });
+      toast({ title: t('wizard.setupComplete'), description: t('wizard.yourConfigurationHasBeenSaved', { namesNote }) });
       setConfirmApply(false);
       onApplied(state);
       onOpenChange(false);
     } catch (error) {
-      toast({ title: 'Setup failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: t('wizard.setupFailed'), description: error instanceof Error ? error.message : t('ui.unknownError'), variant: 'destructive' });
     } finally {
       setBusy(false);
     }
@@ -233,14 +258,52 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
   const handleRestore = () => {
     try {
-      restoreBackup();
-      toast({ title: 'Settings restored', description: 'The configuration from before the last wizard run is back.' });
+      restoreBackup(restoreDate || undefined);
+      toast({ title: t('wizard.settingsRestored'), description: t('wizard.theConfigurationFromBeforeThe') });
       setConfirmRestore(false);
       onApplied(null);
       onOpenChange(false);
     } catch (error) {
-      toast({ title: 'Restore failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: t('ui.restoreFailed'), description: error instanceof Error ? error.message : t('ui.unknownError'), variant: 'destructive' });
     }
+  };
+
+  const search = async () => {
+    setSearching(true);
+    try {
+      const mixers = await findMixers();
+      setFound(mixers);
+      // Just one: that must be it
+      if (mixers.length === 1) update({ mixerIP: mixers[0].ip });
+    } catch (error) {
+      toast({ title: t('wizard.searchFailed'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const testOutput = async (index: number, output: OutputAssignment) => {
+    setTesting(index);
+    try {
+      // The tone comes out on the mixer: never over a programme
+      if (isOnAir(playoutService.getSnapshot())) throw new Error(t('wizard.testOnAir'));
+      await playTestTone(output);
+    } catch (error) {
+      toast({ title: t('wizard.testFailed'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+    } finally {
+      setTesting(null);
+    }
+  };
+
+  const addFolder = async () => {
+    const folder = await window.electronAPI?.playout?.pickFolder();
+    if (folder) setState(prev => (prev.libraryFolders.includes(folder) ? prev : { ...prev, libraryFolders: [...prev.libraryFolders, folder] }));
+  };
+
+  /** Where a wizard player plays: chosen here, or what its player has now. */
+  const outputOf = (player: WizardState['players'][number], index: number): OutputAssignment | null => {
+    const deck = decks[index];
+    return player.output ?? (deck ? playoutService.getSettings().decks[deck].output : null);
   };
 
   const isLastStep = step === STEPS.length - 1;
@@ -252,15 +315,15 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-ink">
               <Wand2 className="text-muted" size={20} />
-              Studio Setup Wizard
+              {t('wizard.studioSetupWizard')}
             </DialogTitle>
             <DialogDescription className="text-ink-2">
-              Step {step + 1} of {STEPS.length}: {STEPS[step].title}
+              {t('wizard.stepOf', { step: step + 1, length: STEPS.length, title: STEPS[step].title })}
             </DialogDescription>
           </DialogHeader>
 
           {/* Step indicator */}
-          <ol className="grid grid-cols-6 gap-1" aria-label="Wizard steps">
+          <ol className="grid grid-cols-6 gap-1" aria-label={t('wizard.wizardSteps')}>
             {STEPS.map(({ title, icon: Icon }, i) => (
               <li key={title}>
                 <button
@@ -283,24 +346,26 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
             {step === 0 && (
               <div className="space-y-4 text-ink-2">
                 <p>
-                  This wizard sets up the app for your studio in a few steps: which radio software you use,
-                  how many microphones and audio players you have, and how you monitor.
+                  {t('wizard.thisWizardSetsUpThe')}
                 </p>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
-                  <li>Nothing is saved until you confirm on the last step.</li>
-                  <li>Your current settings are backed up automatically before anything is changed.</li>
-                  <li>The wizard never loads or saves mixer scenes.</li>
-                  <li>Channel names are only sent to the mixer if you explicitly choose to.</li>
+                  <li>{t('wizard.nothingIsSavedUntilYou')}</li>
+                  <li>{t('wizard.yourCurrentSettingsAreBacked')}</li>
+                  <li>{t('wizard.theWizardNeverLoadsOr')}</li>
+                  <li>{t('wizard.channelNamesAreOnlySent')}</li>
                 </ul>
-                {backupDate && (
+                {backupDates.length > 0 && (
                   <div className="flex flex-col gap-3 rounded-md border border-rule bg-paper-3 p-3 sm:flex-row sm:items-center sm:justify-between">
                     <p className="flex items-center gap-2 text-sm">
                       <History size={16} className="text-muted" />
-                      Backup from before the last wizard run: {new Date(backupDate).toLocaleString()}
+                      {t('wizard.backups')}
                     </p>
+                    <select value={restoreDate || backupDates[0]} onChange={e => setRestoreDate(e.target.value)} className={selectClass} aria-label={t('wizard.backups')}>
+                      {backupDates.map(date => <option key={date} value={date}>{new Date(date).toLocaleString(locale())}</option>)}
+                    </select>
                     <Button size="sm" variant="outline" className="border-rule text-ink hover:bg-raise"
                       onClick={() => setConfirmRestore(true)}>
-                      Restore backup
+                      {t('wizard.restoreBackup')}
                     </Button>
                   </div>
                 )}
@@ -329,34 +394,50 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                 </div>
                 {state.software === 'playout' && (
                   <p className="text-sm text-ink-2">
-                    Opening a player's fader starts it, closing it stops it. Choose the music folders and each player's audio output in
-                    the Playout tab afterwards (Outputs & fader start). Custom HTTP, if you use it, stays on.
+                    {t('wizard.playoutHelp')}
                   </p>
+                )}
+                {state.software === 'playout' && window.electronAPI?.playout && (
+                  <div className="space-y-2 rounded-md border border-rule p-3">
+                    <p className="text-sm font-medium text-ink">{t('wizard.folders')}</p>
+                    {state.libraryFolders.map(folder => (
+                      <div key={folder} className="flex items-center gap-2 rounded-md bg-raise px-3 py-1.5 text-sm text-ink">
+                        <span className="min-w-0 flex-1 truncate font-mono" title={folder}>{folder}</span>
+                        <button type="button" className="text-muted hover:text-ink" aria-label={t('wizard.removeFolder', { folder })}
+                          onClick={() => update({ libraryFolders: state.libraryFolders.filter(f => f !== folder) })}>
+                          <X size={16} />
+                        </button>
+                      </div>
+                    ))}
+                    <Button size="sm" variant="outline" className="border-rule text-ink hover:bg-raise" onClick={() => void addFolder()}>
+                      <FolderPlus size={16} className="mr-1" /> {t('wizard.addFolder')}
+                    </Button>
+                  </div>
                 )}
                 {state.software === 'http' && (
                   <p className="text-sm text-ink-2">
-                    The URL, method and headers come from Settings → Radio Software. The player commands below fill in <code>{'{command}'}</code>.
+                    {t('wizard.theUrlMethodAndHeaders')}{' '}<code>{'{command}'}</code>.
                   </p>
                 )}
                 {(state.software === 'mairlist' || state.software === 'radiodj') && (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1">
-                      <Label htmlFor="wiz-host" className="text-ink">Host</Label>
+                      <Label htmlFor="wiz-host" className="text-ink">{t('ui.host')}</Label>
                       <Input id="wiz-host" value={state.host} onChange={e => update({ host: e.target.value })} className={inputClass} placeholder="localhost" />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="wiz-port" className="text-ink">Port</Label>
+                      <Label htmlFor="wiz-port" className="text-ink">{t('ui.port')}</Label>
                       <Input id="wiz-port" type="number" value={state.port} onChange={e => update({ port: Number(e.target.value) })} className={inputClass} />
                     </div>
                     {state.software === 'mairlist' && (
                       <div className="space-y-1">
-                        <Label htmlFor="wiz-user" className="text-ink">Username (optional)</Label>
+                        <Label htmlFor="wiz-user" className="text-ink">{t('wizard.usernameOptional')}</Label>
                         <Input id="wiz-user" value={state.username} onChange={e => update({ username: e.target.value })} className={inputClass} />
                       </div>
                     )}
                     <div className="space-y-1">
                       <Label htmlFor="wiz-pass" className="text-ink">
-                        {state.software === 'radiodj' ? 'Auth key' : 'Password (optional)'}
+                        {state.software === 'radiodj' ? t('wizard.authKey') : t('wizard.passwordOptional')}
                       </Label>
                       <Input id="wiz-pass" type="password" value={state.password} onChange={e => update({ password: e.target.value })} className={inputClass} />
                     </div>
@@ -367,36 +448,36 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
             {step === 2 && (
               <div className="space-y-4">
-                <Counter label="Microphones" value={state.mics.length} max={MAX_MICS} onChange={setMicCount} />
+                <Counter label={t('wizard.microphones')} value={state.mics.length} max={MAX_MICS} onChange={setMicCount} />
                 {state.mics.length > 0 && (
                   <div className="space-y-2">
                     {state.mics.map((mic, i) => (
                       <div key={i} className="flex flex-wrap items-center gap-2 rounded-md bg-raise p-2">
-                        <span className="w-14 text-sm text-muted">Mic {i + 1}</span>
+                        <span className="w-14 text-sm text-muted">{t('wizard.mic', { i: i + 1 })}</span>
                         <ChannelSelect value={mic.channel} onChange={channel => updateMic(i, { channel })} />
                         <Input value={mic.name} maxLength={12} onChange={e => updateMic(i, { name: clampName(e.target.value) })}
-                          className={`${inputClass} h-9 w-40`} aria-label={`Mic ${i + 1} name`} />
+                          className={`${inputClass} h-9 w-40`} aria-label={t('wizard.micName', { i: i + 1 })} />
                       </div>
                     ))}
                   </div>
                 )}
                 {state.mics.length > 0 && (
                   <div className="space-y-2 rounded-md border border-rule p-3">
-                    <p className="text-sm font-medium text-ink">When a mic is open, mute the studio speakers via</p>
+                    <p className="text-sm font-medium text-ink">{t('wizard.whenAMicIsOpen')}</p>
                     <div className="flex flex-wrap items-center gap-3">
                       <select value={state.speakerMuteType} onChange={e => update({ speakerMuteType: e.target.value as WizardState['speakerMuteType'] })} className={selectClass}>
-                        <option value="bus">Bus</option>
-                        <option value="muteGroup">Mute group</option>
-                        <option value="none">Nothing (only show "on air" indicator)</option>
+                        <option value="bus">{t('wizard.bus')}</option>
+                        <option value="muteGroup">{t('wizard.muteGroup')}</option>
+                        <option value="none">{t('wizard.nothingOnlyShowOnAir')}</option>
                       </select>
                       {state.speakerMuteType === 'bus' && (
-                        <select value={state.speakerMuteBus} onChange={e => update({ speakerMuteBus: Number(e.target.value) })} className={selectClass} aria-label="Bus">
-                          {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>Bus {n}</option>)}
+                        <select value={state.speakerMuteBus} onChange={e => update({ speakerMuteBus: Number(e.target.value) })} className={selectClass} aria-label={t('wizard.bus')}>
+                          {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{t('wizard.bus2', { n })}</option>)}
                         </select>
                       )}
                       {state.speakerMuteType === 'muteGroup' && (
-                        <select value={state.speakerMuteGroup} onChange={e => update({ speakerMuteGroup: Number(e.target.value) })} className={selectClass} aria-label="Mute group">
-                          {[1, 2, 3, 4].map(n => <option key={n} value={n}>Mute group {n}</option>)}
+                        <select value={state.speakerMuteGroup} onChange={e => update({ speakerMuteGroup: Number(e.target.value) })} className={selectClass} aria-label={t('wizard.muteGroup')}>
+                          {[1, 2, 3, 4].map(n => <option key={n} value={n}>{t('wizard.muteGroup2', { n })}</option>)}
                         </select>
                       )}
                     </div>
@@ -407,34 +488,45 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
             {step === 3 && (
               <div className="space-y-4">
-                <Counter label="Audio players" value={state.players.length} max={state.software === 'playout' ? MAX_PLAYOUT_PLAYERS : MAX_PLAYERS} onChange={setPlayerCount} />
+                <Counter label={t('wizard.audioPlayers')} value={state.players.length} max={state.software === 'playout' ? MAX_PLAYOUT_PLAYERS : MAX_PLAYERS} onChange={setPlayerCount} />
                 {state.software === 'none' && state.players.length > 0 && (
-                  <p className="text-sm text-warn">No radio software selected: players get a channel name, but no start/stop commands.</p>
+                  <p className="text-sm text-warn">{t('wizard.noRadioSoftwareSelectedPlayers')}</p>
                 )}
                 {state.software === 'playout' && state.players.length > MAX_PLAYOUT_PLAYERS && (
-                  <p className="text-sm text-warn">The built-in playout has at most {MAX_PLAYOUT_PLAYERS} players.</p>
+                  <p className="text-sm text-warn">{t('wizard.theBuiltInPlayoutHas', { MAX_PLAYOUT_PLAYERS })}</p>
                 )}
                 {state.players.map((p, i) => (
                   <div key={i} className="space-y-2 rounded-md bg-raise p-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-16 text-sm text-muted">Player {(state.software === 'playout' && decks[i]) || i + 1}</span>
+                      <span className="w-16 text-sm text-muted">{t('wizard.player')}{' '}{(state.software === 'playout' && decks[i]) || i + 1}</span>
                       <ChannelSelect value={p.channel} onChange={channel => updatePlayer(i, { channel })} />
-                      {p.isStereo && <span className="text-xs text-muted">+ Ch {p.channel + 1}</span>}
+                      {p.isStereo && <span className="text-xs text-muted">{t('wizard.ch', { value: p.channel + 1 })}</span>}
                       <Input value={p.name} maxLength={12} onChange={e => updatePlayer(i, { name: clampName(e.target.value) })}
-                        className={`${inputClass} h-9 w-40`} aria-label={`Player ${i + 1} name`} />
+                        className={`${inputClass} h-9 w-40`} aria-label={t('wizard.playerName', { i: i + 1 })} />
                       <label className="flex items-center gap-2 text-sm text-ink-2">
                         <Switch checked={p.isStereo} onCheckedChange={isStereo => updatePlayer(i, { isStereo })} />
                         Stereo
                       </label>
                     </div>
+                    {state.software === 'playout' && outputOf(p, i) && (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div className="min-w-64 flex-1">
+                          <OutputSelect output={outputOf(p, i)!} devices={devices} sinks={sinks} onOutput={output => updatePlayer(i, { output })} />
+                        </div>
+                        <Button variant="outline" className="border-rule text-ink hover:bg-raise" disabled={testing !== null}
+                          title={t('wizard.testTitle')} onClick={() => void testOutput(i, outputOf(p, i)!)}>
+                          <Volume2 size={16} className="mr-1" /> {t('wizard.test')}
+                        </Button>
+                      </div>
+                    )}
                     {sendsCommands(state.software) && (
                       <div className="grid gap-2 sm:grid-cols-2">
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted">Fader up → command</Label>
+                          <Label className="text-xs text-muted">{t('wizard.faderUpCommand')}</Label>
                           <Input value={p.startCommand} onChange={e => updatePlayer(i, { startCommand: e.target.value })} className={`${inputClass} h-9 font-mono text-sm`} />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted">Fader down → command (optional)</Label>
+                          <Label className="text-xs text-muted">{t('wizard.faderDownCommandOptional')}</Label>
                           <Input value={p.stopCommand} onChange={e => updatePlayer(i, { stopCommand: e.target.value })} className={`${inputClass} h-9 font-mono text-sm`} />
                         </div>
                       </div>
@@ -449,30 +541,44 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                 <div className="space-y-3 rounded-md border border-rule p-3">
                   <label className="flex items-center gap-3 text-ink">
                     <Switch checked={state.busMeterEnabled} onCheckedChange={busMeterEnabled => update({ busMeterEnabled })} />
-                    Show a meter for my monitor bus (CRM / headphones)
+                    {t('wizard.showAMeterForMy')}
                   </label>
                   {state.busMeterEnabled && (
                     <div className="flex flex-wrap items-center gap-2">
-                      <select value={state.busMeterBus} onChange={e => update({ busMeterBus: Number(e.target.value) })} className={selectClass} aria-label="Monitor bus">
-                        {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>Bus {n}</option>)}
+                      <select value={state.busMeterBus} onChange={e => update({ busMeterBus: Number(e.target.value) })} className={selectClass} aria-label={t('wizard.monitorBus')}>
+                        {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{t('wizard.bus2', { n })}</option>)}
                       </select>
-                      <Input value={state.busMeterLabel} onChange={e => update({ busMeterLabel: e.target.value })} className={`${inputClass} h-9 w-32`} aria-label="Bus label" />
+                      <Input value={state.busMeterLabel} onChange={e => update({ busMeterLabel: e.target.value })} className={`${inputClass} h-9 w-32`} aria-label={t('wizard.busLabel')} />
                     </div>
                   )}
                   <div className="flex items-center gap-2">
-                    <Label htmlFor="wiz-main" className="text-ink">Main LR label</Label>
+                    <Label htmlFor="wiz-main" className="text-ink">{t('wizard.mainLrLabel')}</Label>
                     <Input id="wiz-main" value={state.mainLabel} onChange={e => update({ mainLabel: e.target.value })} className={`${inputClass} h-9 w-32`} />
                   </div>
                 </div>
                 <div className="space-y-3 rounded-md border border-rule p-3">
                   <label className="flex items-center gap-3 text-ink">
                     <Switch checked={state.autoConnect} onCheckedChange={autoConnect => update({ autoConnect })} />
-                    Connect to the mixer automatically on startup
+                    {t('wizard.connectToTheMixerAutomatically')}
                   </label>
                   {state.autoConnect && (
                     <div className="space-y-1">
-                      <Label htmlFor="wiz-ip" className="text-ink">Mixer IP address</Label>
-                      <Input id="wiz-ip" value={state.mixerIP} onChange={e => update({ mixerIP: e.target.value })} className={`${inputClass} w-48`} placeholder="192.168.1.10" />
+                      <Label htmlFor="wiz-ip" className="text-ink">{t('wizard.mixerIpAddress')}</Label>
+                      <div className="flex flex-wrap gap-2">
+                        <Input id="wiz-ip" value={state.mixerIP} onChange={e => update({ mixerIP: e.target.value })} className={`${inputClass} w-48`} placeholder="192.168.1.10" />
+                        <Button variant="outline" className="border-rule text-ink hover:bg-raise" disabled={searching} onClick={() => void search()}>
+                          <Search size={16} className="mr-1" /> {searching ? t('wizard.searching') : t('wizard.search')}
+                        </Button>
+                      </div>
+                      {found?.length === 0 && <p className="text-sm text-warn">{t('wizard.noneFound')}</p>}
+                      {found?.map(mixer => (
+                        <button key={mixer.ip} type="button" onClick={() => update({ mixerIP: mixer.ip })} aria-pressed={state.mixerIP === mixer.ip}
+                          className={`flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm ${state.mixerIP === mixer.ip ? 'border-ink bg-raise' : 'border-rule hover:bg-raise'}`}>
+                          <span className="font-medium text-ink">{mixer.name || mixer.model}</span>
+                          <span className="text-muted">{mixer.model}</span>
+                          <span className="ml-auto font-mono text-ink-2">{mixer.ip}</span>
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -483,31 +589,31 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
               <div className="space-y-4 text-sm">
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="rounded-md bg-raise p-3">
-                    <div className="text-muted">Software</div>
+                    <div className="text-muted">{t('wizard.software')}</div>
                     <div className="text-ink">
                       {SOFTWARE_OPTIONS.find(o => o.value === state.software)?.label}
                       {(state.software === 'mairlist' || state.software === 'radiodj') && ` @ ${state.host}:${state.port}`}
                     </div>
                   </div>
                   <div className="rounded-md bg-raise p-3">
-                    <div className="text-muted">Microphones</div>
+                    <div className="text-muted">{t('wizard.microphones')}</div>
                     <div className="text-ink">
-                      {state.mics.length === 0 ? 'None' : state.mics.map(m => `${m.name} (ch ${m.channel})`).join(', ')}
+                      {state.mics.length === 0 ? t('ui.none') : state.mics.map(m => `${m.name} (ch ${m.channel})`).join(', ')}
                     </div>
                     {state.mics.length > 0 && (
                       <div className="text-xs text-muted">
-                        Speakers: {state.speakerMuteType === 'bus' ? `mute bus ${state.speakerMuteBus}` : state.speakerMuteType === 'muteGroup' ? `mute group ${state.speakerMuteGroup}` : 'indicator only'}
+                        {t('wizard.speakers')}{' '}{state.speakerMuteType === 'bus' ? t('wizard.muteBus', { speakerMuteBus: state.speakerMuteBus }) : state.speakerMuteType === 'muteGroup' ? t('wizard.muteGroup3', { speakerMuteGroup: state.speakerMuteGroup }) : t('wizard.indicatorOnly')}
                       </div>
                     )}
                   </div>
                   <div className="rounded-md bg-raise p-3 sm:col-span-2">
-                    <div className="text-muted">Players</div>
-                    {state.players.length === 0 ? <div className="text-ink">None</div> : (
+                    <div className="text-muted">{t('ui.players')}</div>
+                    {state.players.length === 0 ? <div className="text-ink">{t('ui.none')}</div> : (
                       <ul className="text-ink">
                         {state.players.map((p, i) => (
                           <li key={i}>
                             {p.name} (ch {p.channel}{p.isStereo ? `/${p.channel + 1}` : ''})
-                            {state.software === 'playout' && <span className="text-xs text-muted"> fader start of player {decks[i]}</span>}
+                            {state.software === 'playout' && <span className="text-xs text-muted"> {t('wizard.faderStartOf', { id: decks[i] ?? '' })}</span>}
                             {sendsCommands(state.software) && <span className="font-mono text-xs text-muted"> {p.startCommand}{p.stopCommand && ` / ${p.stopCommand}`}</span>}
                           </li>
                         ))}
@@ -518,18 +624,18 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
                 {changes.existingMappingCount > 0 && (
                   <div className="space-y-2 rounded-md border border-warn/40 bg-warn-soft p-3">
-                    <p className="font-medium text-warn">You already have {changes.existingMappingCount} fader mapping(s). What should happen to them?</p>
+                    <p className="font-medium text-warn">{t('wizard.youAlreadyHaveFaderMapping', { existingMappingCount: changes.existingMappingCount })}</p>
                     <label className="flex items-start gap-2 text-ink">
                       <input type="radio" name="mapping-mode" checked={state.mappingMode === 'merge'} onChange={() => update({ mappingMode: 'merge' })} className="mt-1 accent-ok" />
-                      <span>Keep mappings on other channels; only replace those on the player channels above</span>
+                      <span>{t('wizard.keepMappingsOnOtherChannels')}</span>
                     </label>
                     <label className="flex items-start gap-2 text-ink">
                       <input type="radio" name="mapping-mode" checked={state.mappingMode === 'replace'} onChange={() => update({ mappingMode: 'replace' })} className="mt-1 accent-bad" />
-                      <span>Remove all existing mappings and use only the wizard's</span>
+                      <span>{t('wizard.removeAllExistingMappingsAnd')}</span>
                     </label>
                     <p className="text-xs text-muted">
-                      {changes.removedMappings.length} removed, {changes.keptMappingCount} kept, {changes.newMappingCount} added.
-                      {changes.removedMappings.length > 0 && ` Removed: ${changes.removedMappings.map(m => `${m.description} (ch ${m.channel})`).join(', ')}.`}
+                      {t('wizard.removedKeptAdded', { length: changes.removedMappings.length, keptMappingCount: changes.keptMappingCount, newMappingCount: changes.newMappingCount })}
+                      {changes.removedMappings.length > 0 && t('wizard.removed', { value: changes.removedMappings.map(m => `${m.description} (ch ${m.channel})`).join(', ') })}
                     </p>
                   </div>
                 )}
@@ -543,11 +649,11 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                     className="mt-1 accent-ok"
                   />
                   <span>
-                    Also write these channel names to the mixer
+                    {t('wizard.alsoWriteTheseChannelNames')}
                     <span className="block text-xs text-muted">
                       {isConnected
-                        ? 'Changes the names in the live mixer state. Scenes on the mixer are not touched.'
-                        : 'Connect to the mixer to enable this. Names are always saved in the app.'}
+                        ? t('wizard.changesTheNamesInThe')
+                        : t('wizard.connectToTheMixerTo')}
                     </span>
                   </span>
                 </label>
@@ -555,7 +661,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                 {errors.length > 0 && (
                   <div className="rounded-md border border-bad/50 bg-bad-soft p-3">
                     <p className="mb-1 flex items-center gap-2 font-medium text-bad">
-                      <AlertTriangle size={16} /> Fix these before applying:
+                      <AlertTriangle size={16} />{' '}{t('wizard.fixTheseBeforeApplying')}
                     </p>
                     <ul className="list-disc pl-5 text-bad">
                       {errors.map(err => <li key={err}>{err}</li>)}
@@ -569,16 +675,16 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
           <div className="flex items-center justify-between gap-2 border-t border-rule pt-4">
             <Button variant="outline" className="border-rule text-ink-2 hover:bg-raise"
               onClick={() => (step === 0 ? handleOpenChange(false) : setStep(step - 1))}>
-              {step === 0 ? 'Skip for now' : <><ArrowLeft size={16} className="mr-1" /> Back</>}
+              {step === 0 ? t('wizard.skipForNow') : <><ArrowLeft size={16} className="mr-1" />{' '}{t('wizard.back')}</>}
             </Button>
             {isLastStep ? (
               <Button onClick={() => setConfirmApply(true)} disabled={errors.length > 0 || busy}
                 className="bg-primary hover:bg-primary/85 text-on-fill">
-                <CheckCircle size={16} className="mr-1" /> Apply setup
+                <CheckCircle size={16} className="mr-1" />{' '}{t('wizard.applySetup')}
               </Button>
             ) : (
               <Button onClick={() => setStep(step + 1)} className="bg-primary hover:bg-primary/85 text-on-fill">
-                Next <ArrowRight size={16} className="ml-1" />
+                {t('wizard.next')}{' '}<ArrowRight size={16} className="ml-1" />
               </Button>
             )}
           </div>
@@ -587,14 +693,14 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
       <ConfirmDialog
         open={confirmApply}
-        title="Apply setup?"
+        title={t('wizard.applySetup2')}
         description={
           <>
-            <p>This replaces your radio software, player fader start, speaker mute, monitoring and auto-connect settings with the wizard's choices.</p>
-            <p>A backup of the current settings is saved first; you can restore it from the wizard's first step.</p>
+            <p>{t('wizard.thisReplacesYourRadioSoftware')}</p>
+            <p>{t('wizard.aBackupOfTheCurrent')}</p>
           </>
         }
-        confirmLabel="Apply setup"
+        confirmLabel={t('wizard.applySetup')}
         onConfirm={handleApply}
         onCancel={() => setConfirmApply(false)}
         busy={busy}
@@ -602,9 +708,9 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
       <ConfirmDialog
         open={confirmRestore}
-        title="Restore backup?"
-        description={<p>Your current app settings will be replaced by the backup from {backupDate ? new Date(backupDate).toLocaleString() : ''}.</p>}
-        confirmLabel="Restore"
+        title={t('wizard.restoreBackup2')}
+        description={<p>{t('wizard.restoreText', { date: backupDates.length ? new Date(restoreDate || backupDates[0]).toLocaleString(locale()) : '' })}</p>}
+        confirmLabel={t('ui.restore')}
         onConfirm={handleRestore}
         onCancel={() => setConfirmRestore(false)}
       />

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Shield, Unlock, Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useT } from '@/i18n/useT';
 
 interface PasswordUnlockModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
   onClose,
   allowClose = true
 }) => {
+  const t = useT();
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [attempts, setAttempts] = useState(0);
@@ -39,8 +41,8 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
     
     if (!password.trim()) {
       toast({
-        title: "Password Required",
-        description: "Please enter the password to unlock.",
+        title: t('password.passwordRequired'),
+        description: t('password.pleaseEnterThePasswordTo'),
         variant: "destructive",
       });
       return;
@@ -53,23 +55,23 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
       setPassword('');
       setAttempts(0);
       toast({
-        title: "Unlocked",
-        description: "Interface unlocked successfully.",
+        title: t('password.unlocked'),
+        description: t('password.interfaceUnlockedSuccessfully'),
       });
     } else {
       setAttempts(prev => prev + 1);
       setPassword('');
       toast({
-        title: "Incorrect Password",
-        description: `Invalid password. Attempt ${attempts + 1}/5.`,
+        title: t('password.incorrectPassword'),
+        description: t('password.invalidPasswordAttempt5', { attempts: attempts + 1 }),
         variant: "destructive",
       });
 
       // Show warning after 3 attempts
       if (attempts >= 2) {
         toast({
-          title: "Security Warning",
-          description: "Multiple failed attempts detected.",
+          title: t('password.securityWarning'),
+          description: t('password.multipleFailedAttemptsDetected'),
           variant: "destructive",
         });
       }
@@ -102,21 +104,21 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
         <DialogHeader className="relative">
           <DialogTitle className="flex items-center gap-2 text-center justify-center text-ink">
             <Shield size={20} className="text-warn" />
-            Interface Locked
+            {t('password.interfaceLocked')}
           </DialogTitle>
           {/* Removed custom close button to avoid duplicate; using built-in one from DialogContent */}
         </DialogHeader>
         
         <div className="space-y-6 py-4">
           <div className="text-center text-sm text-ink-2">
-            <p>This interface is password protected.</p>
-            <p>Enter the password to continue.</p>
+            <p>{t('password.thisInterfaceIsPasswordProtected')}</p>
+            <p>{t('password.enterThePasswordToContinue')}</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="unlock-password" className="text-sm text-ink">
-                Password
+                {t('password.password')}
               </Label>
               <div className="relative">
                 <Input
@@ -124,7 +126,7 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password"
+                  placeholder={t('password.enterPassword')}
                   className="pr-10 bg-raise border-rule text-ink placeholder:text-muted focus:border-ok"
                   autoFocus
                 />
@@ -146,21 +148,20 @@ export const PasswordUnlockModal: React.FC<PasswordUnlockModalProps> = ({
 
             {attempts > 0 && (
               <div className="text-xs text-bad bg-bad-soft p-2 rounded border border-bad/30">
-                Failed attempts: {attempts}/5
+                {t('password.failedAttempts5', { attempts })}
               </div>
             )}
 
             <Button type="submit" className="w-full flex items-center gap-2 bg-primary hover:bg-primary/85 text-on-fill">
               <Unlock size={16} />
-              Unlock Interface
+              {t('password.unlockInterface')}
             </Button>
           </form>
 
           <div className="text-xs text-muted text-center bg-raise p-3 rounded border border-rule">
-            <p className="font-medium mb-1 text-ink-2">Security Notice:</p>
+            <p className="font-medium mb-1 text-ink-2">{t('password.securityNotice')}</p>
             <p>
-              The VU Meters & Clock dashboard is protected to prevent accidental 
-              changes during live broadcasts.
+              {t('password.theVuMetersClockDashboard')}
             </p>
           </div>
         </div>

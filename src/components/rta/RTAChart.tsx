@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { BANDS, BAND_COUNT, formatFrequency } from '@/lib/rta/bands';
 import { TOLERANCE_DB } from '@/lib/rta/analysis';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 export type ChartView = 'spectrum' | 'deviation';
 
@@ -64,6 +66,7 @@ const withAlpha = (color: string, alpha: number) => {
 
 /** Canvas 1/3-octave chart, redrawn every animation frame from refs to avoid React re-renders. */
 export const RTAChart: React.FC<RTAChartProps> = props => {
+  const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const propsRef = useRef(props);
@@ -132,7 +135,7 @@ export const RTAChart: React.FC<RTAChartProps> = props => {
         onPointerMove={handlePointerMove}
         onPointerLeave={() => (hoverRef.current = null)}
         role="img"
-        aria-label={props.view === 'spectrum' ? '1/3-octave spectrum' : 'Deviation from target curve'}
+        aria-label={props.view === 'spectrum' ? t('rta.13OctaveSpectrum') : t('rta.deviationFromTargetCurve')}
       />
     </div>
   );
@@ -320,12 +323,12 @@ function drawChart(
     const lines = [formatFrequency(BANDS[hover].nominal)];
     if (isSpectrum) {
       if (live) lines.push(`Live ${fmt(live[hover])}`);
-      if (props.measurementDb) lines.push(`Measured ${fmt(props.measurementDb[hover])}`);
-      if (props.targetDb) lines.push(`Target ${fmt(props.targetDb[hover])}`);
-      if (props.noiseFloorDb) lines.push(`Noise ${fmt(props.noiseFloorDb[hover])}`);
+      if (props.measurementDb) lines.push(tr('rta.measured', { value: fmt(props.measurementDb[hover]) }));
+      if (props.targetDb) lines.push(tr('rta.target', { value: fmt(props.targetDb[hover]) }));
+      if (props.noiseFloorDb) lines.push(tr('rta.noise', { value: fmt(props.noiseFloorDb[hover]) }));
     } else {
-      lines.push(`Deviation ${fmt(props.deviations?.[hover], true)}`);
-      if (props.correctedDeviations) lines.push(`After EQ ${fmt(props.correctedDeviations[hover], true)}`);
+      lines.push(tr('rta.deviation', { value: fmt(props.deviations?.[hover], true) }));
+      if (props.correctedDeviations) lines.push(tr('rta.afterEq2', { value: fmt(props.correctedDeviations[hover], true) }));
     }
 
     ctx.font = '12px ui-sans-serif, system-ui, sans-serif';

@@ -1,11 +1,13 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n/useT';
 
 const MIN_DB = -60;
 const toPercent = (db: number) => Math.max(0, Math.min(100, ((db - MIN_DB) / -MIN_DB) * 100));
 
 /** Horizontal dBFS meter with RMS bar, peak tick and target zone (−35 … −15 dBFS). */
 export const LevelMeter: React.FC<{ rmsDbfs: number; peakDbfs: number; active: boolean }> = ({ rmsDbfs, peakDbfs, active }) => {
+  const t = useT();
   const rms = active ? toPercent(rmsDbfs) : 0;
   const peak = active ? toPercent(peakDbfs) : 0;
   const clipping = active && peakDbfs >= -1;
@@ -30,7 +32,7 @@ export const LevelMeter: React.FC<{ rmsDbfs: number; peakDbfs: number; active: b
       </div>
       <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-muted">
         <span>RMS {fmt(rmsDbfs)} dBFS</span>
-        <span className={cn(clipping && 'font-semibold text-bad')}>{clipping ? 'CLIP' : `Peak ${fmt(peakDbfs)}`}</span>
+        <span className={cn(clipping && 'font-semibold text-bad')}>{clipping ? 'CLIP' : t('rta.peak', { value: fmt(peakDbfs) })}</span>
       </div>
     </div>
   );

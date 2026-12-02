@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Volume2, VolumeX, Play, Pause, Plus } from 'lucide-react';
 import { faderMappingService } from '@/services/faderMappingService';
 import { MiniVUMeter } from './MiniVUMeter';
+import { useT } from '@/i18n/useT';
 
 interface FaderChannelProps {
   channel: number;
@@ -26,6 +27,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
   vuLevel = -90,
   onConfigureClick
 }) => {
+  const t = useT();
   const mapping = faderMappingService.getMappingForChannel(channel);
   const hasMapping = mapping !== undefined;
   const faderState = faderMappingService.getFaderState(channel);
@@ -86,7 +88,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
             )}
             {isMuted && (
               <Badge variant="destructive" className="bg-bad text-on-fill">
-                MUTED
+                {t('fader.muted')}
               </Badge>
             )}
           </div>
@@ -96,7 +98,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
       <div className="space-y-3">
         <div>
           <div className="flex justify-between text-sm mb-1">
-            <span className="text-muted">Fader Position</span>
+            <span className="text-muted">{t('fader.faderPosition')}</span>
             <span className="text-ink font-mono">{Math.round(value)}%</span>
           </div>
           <Progress 
@@ -105,9 +107,9 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
           />
           {hasMapping && (
             <div className="flex justify-between text-xs text-muted mt-1">
-              <span>Threshold: {mapping.threshold}%</span>
+              <span>{t('ui.threshold', { threshold: mapping.threshold })}</span>
               <span className={value >= mapping.threshold ? 'text-ok' : 'text-muted'}>
-                {value >= mapping.threshold ? '✓ Above' : '✗ Below'}
+                {value >= mapping.threshold ? t('fader.above') : t('fader.below')}
               </span>
             </div>
           )}
@@ -121,7 +123,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
               <div className="flex items-center gap-2">
                 <Volume2 size={14} className="text-muted" />
                 <span className="text-ink-2">
-                  Trigger at {mapping.threshold}%
+                  {t('fader.triggerAt', { threshold: mapping.threshold })}
                   {mapping.isStereo && " (Stereo)"}
                 </span>
               </div>
@@ -130,7 +132,7 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
               </div>
               {faderState?.lastTriggered && (
                 <div className="text-xs text-ok">
-                  Last triggered: {new Date(faderState.lastTriggered).toLocaleTimeString()}
+                  {t('fader.lastTriggered', { value: new Date(faderState.lastTriggered).toLocaleTimeString() })}
                 </div>
               )}
             </div>
@@ -145,11 +147,11 @@ export const FaderChannel: React.FC<FaderChannelProps> = ({
                 className="flex items-center gap-2 text-muted hover:text-ink hover:bg-raise transition-colors"
               >
                 <Plus size={16} />
-                Configure Fader
+                {t('fader.configureFader')}
               </Button>
             </div>
             <div className="text-xs text-muted text-center">
-              Click to map this fader to a radio command
+              {t('fader.clickToMapThisFader')}
             </div>
           </div>
         )}

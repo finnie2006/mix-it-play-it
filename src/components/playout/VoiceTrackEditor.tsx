@@ -9,6 +9,8 @@ import { decodeTrack } from '@/services/playout/audioEngine';
 import { playoutService } from '@/services/playout/playoutService';
 import { usePlayout } from '@/hooks/usePlayout';
 import { cssColor, drawWave, formatPrecise, parsePrecise, useWidth } from './waveDraw';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 interface VoiceTrackEditorProps {
   /** The voice track (a playlist item); null closes the editor. */
@@ -66,6 +68,7 @@ const useEnvelope = (track: PlaylistItem | null) => {
 };
 
 const Body: React.FC<{ itemId: string; onClose: () => void }> = ({ itemId, onClose }) => {
+  const t = useT();
   const playout = usePlayout();
   const playlist = playout.settings.playlist;
   const index = playlist.findIndex(p => p.id === itemId);
@@ -189,7 +192,7 @@ const Body: React.FC<{ itemId: string; onClose: () => void }> = ({ itemId, onClo
     onClose();
   };
 
-  if (!voice) return <p className="p-6 text-muted">This voice track is no longer in the playlist.</p>;
+  if (!voice) return <p className="p-6 text-muted">{t('voiceEdit.thisVoiceTrackIsNo')}</p>;
   const error = voiceWave.error ?? prevWave.error ?? nextWave.error;
 
   return (
@@ -197,21 +200,20 @@ const Body: React.FC<{ itemId: string; onClose: () => void }> = ({ itemId, onClo
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2"><Mic size={18} /> {voice.title}</DialogTitle>
         <DialogDescription className="text-ink-2">
-          Drag the voice track sideways to where it comes in over the end of the item before it, and the next item to where
-          it starts under the voice. Drag the voice track&apos;s edges to trim it. While the voice plays, the music ducks by{' '}
-          {duck} dB. <kbd className="font-mono">Space</kbd> plays it on the preview output.
+          {t('voiceEdit.dragTheVoiceTrackSideways')}{' '}
+          {t('voiceEdit.db', { duck })}{' '}<kbd className="font-mono">{t('ui.space')}</kbd>{' '}{t('voiceEdit.playsItOnThePreview')}
         </DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={() => (playStart ? stop() : void play())} disabled={!ready} className={playStart ? 'bg-ok text-on-fill hover:bg-ok/90' : ''}>
           {playStart ? <Square size={16} /> : <Play size={16} />}
-          {playStart ? 'Stop' : 'Play'}
+          {playStart ? t('ui.stop') : t('ui.play')}
         </Button>
         {prev && (
           <div className="flex items-center gap-1 text-sm text-muted">
-            from
-            <div className="flex rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label="Seconds before the voice">
+            {t('ui.from')}
+            <div className="flex rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label={t('voiceEdit.secondsBeforeTheVoice')}>
               {LEADS.map(seconds => (
                 <button
                   key={seconds}
@@ -225,13 +227,13 @@ const Body: React.FC<{ itemId: string; onClose: () => void }> = ({ itemId, onClo
                 </button>
               ))}
             </div>
-            before the voice
+            {t('voiceEdit.beforeTheVoice')}
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">
-          <ToolButton onClick={() => zoom(1 / 1.6)} aria-label="Zoom in"><Plus size={14} /></ToolButton>
-          <ToolButton onClick={() => zoom(1.6)} aria-label="Zoom out"><Minus size={14} /></ToolButton>
-          <ToolButton onClick={() => setView(fitView())}><Scan size={14} /> Fit</ToolButton>
+          <ToolButton onClick={() => zoom(1 / 1.6)} aria-label={t('ui.zoomIn')}><Plus size={14} /></ToolButton>
+          <ToolButton onClick={() => zoom(1.6)} aria-label={t('ui.zoomOut')}><Minus size={14} /></ToolButton>
+          <ToolButton onClick={() => setView(fitView())}><Scan size={14} />{' '}{t('voiceEdit.fit')}</ToolButton>
         </div>
       </div>
 
@@ -239,7 +241,7 @@ const Body: React.FC<{ itemId: string; onClose: () => void }> = ({ itemId, onClo
 
       {!ready || !view ? (
         <div className="flex h-72 items-center justify-center gap-2 text-muted">
-          <Loader2 size={18} className="animate-spin" /> Reading the audio…
+          <Loader2 size={18} className="animate-spin" />{' '}{t('voiceEdit.readingTheAudio')}
         </div>
       ) : (
         <Lanes
@@ -280,38 +282,38 @@ const Body: React.FC<{ itemId: string; onClose: () => void }> = ({ itemId, onClo
 
       <div className="grid gap-3 md:grid-cols-3">
         <fieldset className="space-y-2 rounded-md border border-rule p-3" disabled={!prev}>
-          <legend className="px-1 text-sm font-semibold">Item before</legend>
-          <TimeField label="Voice comes in at" color="--color-warn" value={prev ? prevSN : undefined} onChange={setPrevStartNext} />
+          <legend className="px-1 text-sm font-semibold">{t('voiceEdit.itemBefore')}</legend>
+          <TimeField label={t('voiceEdit.voiceComesInAt')} color="--color-warn" value={prev ? prevSN : undefined} onChange={setPrevStartNext} />
           <p className="text-xs text-muted">
-            {prev ? `Talks over the last ${formatSeconds(prevEnd - prevSN)} of “${displayTitle(prev)}”.` : 'The voice track is the first item.'}
+            {prev ? t('voiceEdit.talksOverTheLastOf', { value: formatSeconds(prevEnd - prevSN), value2: displayTitle(prev) }) : t('voiceEdit.theVoiceTrackIsThe')}
           </p>
         </fieldset>
         <fieldset className="space-y-2 rounded-md border border-rule p-3">
-          <legend className="px-1 text-sm font-semibold">Voice track</legend>
+          <legend className="px-1 text-sm font-semibold">{t('ui.voiceTrack')}</legend>
           <div className="grid grid-cols-2 gap-2">
             <TimeField label="Cue in" color="--color-ok" value={vIn} onChange={v => setVoice({ cueIn: v })} />
             <TimeField label="Cue out" color="--color-bad" value={voiceCues.cueOut} onChange={v => setVoice({ cueOut: v })} />
             <NumberField label="Fade in (s)" value={voiceCues.fadeIn} onChange={v => setVoice({ fadeIn: v })} />
             <NumberField label="Fade out (s)" value={voiceCues.fadeOut} onChange={v => setVoice({ fadeOut: v })} />
           </div>
-          <p className="text-xs text-muted">Length on air {formatSeconds(vOut - vIn)}.</p>
+          <p className="text-xs text-muted">{t('voiceEdit.lengthOnAir', { value: formatSeconds(vOut - vIn) })}</p>
         </fieldset>
         <fieldset className="space-y-2 rounded-md border border-rule p-3" disabled={!next}>
-          <legend className="px-1 text-sm font-semibold">Item after</legend>
-          <TimeField label="Starts at (in the voice)" color="--color-info" value={voiceCues.startNext} onChange={v => setVoice({ startNext: v })} />
+          <legend className="px-1 text-sm font-semibold">{t('voiceEdit.itemAfter')}</legend>
+          <TimeField label={t('voiceEdit.startsAtInTheVoice')} color="--color-info" value={voiceCues.startNext} onChange={v => setVoice({ startNext: v })} />
           <p className="text-xs text-muted">
             {next
               ? vOut - vSN > 0.05
-                ? `“${displayTitle(next)}” starts ${formatSeconds(vOut - vSN)} before the voice ends (ducked until then).`
-                : `“${displayTitle(next)}” starts when the voice ends.`
-              : 'Nothing after the voice track yet.'}
+                ? t('voiceEdit.startsBeforeTheVoiceEnds', { value: displayTitle(next), value2: formatSeconds(vOut - vSN) })
+                : t('voiceEdit.startsWhenTheVoiceEnds', { value: displayTitle(next) })
+              : t('voiceEdit.nothingAfterTheVoiceTrack')}
           </p>
         </fieldset>
       </div>
 
       <DialogFooter className="gap-2">
-        <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2 hover:text-ink" onClick={onClose}>Cancel</Button>
-        <Button onClick={save}>Save</Button>
+        <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2 hover:text-ink" onClick={onClose}>{t('ui.cancel')}</Button>
+        <Button onClick={save}>{t('ui.save')}</Button>
       </DialogFooter>
     </>
   );
@@ -347,12 +349,13 @@ interface LanesProps {
 }
 
 const LANE_STYLE: Record<Lane, { peak: string; rms: string; label: string }> = {
-  prev: { peak: '--color-ink-2', rms: '--color-muted', label: 'Before' },
-  voice: { peak: '--color-info', rms: '--color-ink', label: 'Voice' },
-  next: { peak: '--color-ink-2', rms: '--color-muted', label: 'After' },
+  prev: { peak: '--color-ink-2', rms: '--color-muted', get label() { return tr('voiceEdit.before'); } },
+  voice: { peak: '--color-info', rms: '--color-ink', get label() { return tr('voiceEdit.voice'); } },
+  next: { peak: '--color-ink-2', rms: '--color-muted', get label() { return tr('voiceEdit.after'); } },
 };
 
 const Lanes: React.FC<LanesProps> = ({ view, lanes, voiceStart, voiceEnd, nextStart, duck, playhead, onPan, onZoom, startDrag, onDrag }) => {
+  const t = useT();
   const [ref, width] = useWidth<HTMLDivElement>();
   const canvases = useRef<Record<Lane, HTMLCanvasElement | null>>({ prev: null, voice: null, next: null });
   const drag = useRef<Drag | null>(null);
@@ -408,8 +411,8 @@ const Lanes: React.FC<LanesProps> = ({ view, lanes, voiceStart, voiceEnd, nextSt
         }
       }
       ctx.globalAlpha = 1;
-      const line = (t: number, color: string, label?: string) => {
-        const x = xOf(t);
+      const line = (time: number, color: string, label?: string) => {
+        const x = xOf(time);
         if (x < -1 || x > width + 1) return;
         ctx.fillStyle = color;
         ctx.fillRect(Math.round(x) - 1, 0, 2, LANE_HEIGHT);
@@ -418,16 +421,16 @@ const Lanes: React.FC<LanesProps> = ({ view, lanes, voiceStart, voiceEnd, nextSt
           ctx.fillText(label, Math.min(width - 70, x + 4), 13);
         }
       };
-      if (lane === 'prev') line(voiceStart, colors.warn, 'voice in');
+      if (lane === 'prev') line(voiceStart, colors.warn, t('voiceEdit.voiceIn'));
       if (lane === 'voice') {
         line(voiceStart, colors.ok, 'cue in');
         line(voiceEnd, colors.bad);
-        line(nextStart, colors.info, 'next');
+        line(nextStart, colors.info, t('voiceEdit.next'));
       }
       if (lane === 'next') line(nextStart, colors.info, 'start');
       if (playhead !== null) line(playhead, colors.ink);
     });
-  }, [lanes, view, width, xOf, voiceStart, voiceEnd, nextStart, duck, playhead]);
+  }, [lanes, view, width, xOf, voiceStart, voiceEnd, nextStart, duck, playhead, t]);
 
   const timeAt = (event: React.PointerEvent | React.WheelEvent) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -441,7 +444,7 @@ const Lanes: React.FC<LanesProps> = ({ view, lanes, voiceStart, voiceEnd, nextSt
         return (
           <div key={lane} className="relative overflow-hidden rounded-md border border-rule bg-raise">
             <span className="pointer-events-none absolute left-2 top-1 z-10 max-w-[60%] truncate rounded bg-paper-2/80 px-1.5 text-xs text-ink-2">
-              {LANE_STYLE[lane].label}: {spec?.title ?? (lane === 'next' ? 'nothing after the voice track' : 'nothing before the voice track')}
+              {LANE_STYLE[lane].label}: {spec?.title ?? (lane === 'next' ? t('voiceEdit.nothingAfterTheVoiceTrack2') : t('voiceEdit.nothingBeforeTheVoiceTrack'))}
             </span>
             <canvas
               ref={el => {
@@ -486,6 +489,7 @@ const ToolButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ c
 const TimeField: React.FC<{ label: string; color: string; value: number | undefined; onChange: (value: number | undefined) => void }> = ({
   label, color, value, onChange,
 }) => {
+  const t = useT();
   const [text, setText] = useState(formatPrecise(value));
   const [last, setLast] = useState(value);
   if (value !== last) {
@@ -508,7 +512,7 @@ const TimeField: React.FC<{ label: string; color: string; value: number | undefi
         onChange={e => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={e => e.key === 'Enter' && commit()}
-        placeholder="not set"
+        placeholder={t('ui.notSet')}
         className="border-rule bg-raise font-mono text-ink"
       />
     </label>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { VoiceInput } from '@/lib/playout/model';
+import { useT } from '@/i18n/useT';
 
 const ITEM = 'text-ink hover:bg-raise-2';
 const DEFAULT = 'default';
@@ -45,6 +46,7 @@ interface VoiceInputSelectProps {
 
 /** Where voice tracks are recorded from, chosen like the players' outputs. */
 export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onChange, disabled, className = '' }) => {
+  const t = useT();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [sources, setSources] = useState<MultichannelSource[]>([]);
 
@@ -81,29 +83,29 @@ export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onCha
 
   return (
     <Select value={selected} onValueChange={change} disabled={disabled}>
-      <SelectTrigger className={`border-rule bg-raise text-ink ${className}`} aria-label="Voice track input">
+      <SelectTrigger className={`border-rule bg-raise text-ink ${className}`} aria-label={t('ui.voiceTrackInput')}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-80 border-rule bg-paper-2">
-        <SelectItem value={DEFAULT} className={ITEM}>System default input</SelectItem>
+        <SelectItem value={DEFAULT} className={ITEM}>{t('voiceInput.systemDefaultInput')}</SelectItem>
         {!known && (
           <SelectItem value={selected} className={ITEM}>
-            {value.pipewire?.label ?? 'Saved input'} (not found)
+            {value.pipewire?.label ?? t('voiceInput.savedInput')}{' '}{t('voiceInput.notFound')}
           </SelectItem>
         )}
         {devices.length > 0 && (
           <SelectGroup>
-            <SelectLabel className="text-muted">Inputs</SelectLabel>
+            <SelectLabel className="text-muted">{t('voiceInput.inputs')}</SelectLabel>
             {devices.map((device, i) => (
               <SelectItem key={device.deviceId} value={`dev:${device.deviceId}`} className={ITEM}>
-                {device.label || `Input ${i + 1}`}
+                {device.label || t('voiceInput.input', { i: i + 1 })}
               </SelectItem>
             ))}
           </SelectGroup>
         )}
         {sources.map(source => (
           <SelectGroup key={source.name}>
-            <SelectLabel className="text-muted">{source.description} (per channel)</SelectLabel>
+            <SelectLabel className="text-muted">{t('voiceInput.perChannel', { description: source.description })}</SelectLabel>
             {Array.from({ length: source.channels }, (_, channel) => (
               <SelectItem key={channel} value={`pw:${channel}:${source.name}`} className={ITEM}>
                 {channelLabel(source.description, channel)}

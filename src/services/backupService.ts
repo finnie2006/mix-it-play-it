@@ -42,6 +42,7 @@ export const createBackup = async () => ({
     return value === null ? [] : [[key, value]];
   })),
   playout: await playoutService.backupData(),
+  playlists: await window.electronAPI?.playlists?.all().catch(() => []) ?? [],
   backupDate: new Date().toISOString(),
   backupVersion: BACKUP_VERSION,
 });
@@ -60,6 +61,11 @@ export const restoreBackup = async (json: string) => {
     throw new Error('This is not a settings backup');
   }
   if (isObject(backup.playout)) await playoutService.restoreData(backup.playout);
+  if (Array.isArray(backup.playlists)) {
+    for (const list of backup.playlists as unknown[]) {
+      if (isObject(list) && typeof list.name === 'string' && Array.isArray(list.items)) await window.electronAPI?.playlists?.save(list.name, list.items);
+    }
+  }
   SettingsService.saveSettings(core as unknown as ReturnType<typeof SettingsService.loadSettings>);
   if (!backup.backupVersion) return;
   for (const [field, key] of Object.entries(JSON_FIELDS)) {

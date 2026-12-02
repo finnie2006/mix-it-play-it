@@ -11,6 +11,8 @@ import { usePlayout } from '@/hooks/usePlayout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Artwork } from './Artwork';
 import { cssColor, drawWave, formatPrecise, parsePrecise, useWidth } from './waveDraw';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 interface MarkerSpec {
   key: CueMarker;
@@ -22,10 +24,10 @@ interface MarkerSpec {
 }
 
 const MARKERS: MarkerSpec[] = [
-  { key: 'cueIn', label: 'Cue in', hotkey: 'I', color: '--color-ok', help: 'Playback starts here' },
-  { key: 'introEnd', label: 'Intro end', hotkey: 'T', color: '--color-info', help: 'Players count down to the vocals' },
-  { key: 'startNext', label: 'Start next', hotkey: 'N', color: '--color-warn', help: 'Players count down to the next item' },
-  { key: 'cueOut', label: 'Cue out', hotkey: 'O', color: '--color-bad', help: 'Playback ends here' },
+  { key: 'cueIn', label: 'Cue in', hotkey: 'I', color: '--color-ok', get help() { return tr('mix.playbackStartsHere'); } },
+  { key: 'introEnd', get label() { return tr('mix.introEnd'); }, hotkey: 'T', color: '--color-info', get help() { return tr('mix.playersCountDownToThe'); } },
+  { key: 'startNext', get label() { return tr('mix.startNext'); }, hotkey: 'N', color: '--color-warn', get help() { return tr('mix.playersCountDownToThe2'); } },
+  { key: 'cueOut', label: 'Cue out', hotkey: 'O', color: '--color-bad', get help() { return tr('mix.playbackEndsHere'); } },
 ];
 
 const MIN_SPAN = 1;
@@ -48,6 +50,7 @@ export const MixEditor: React.FC<MixEditorProps> = ({ track, onClose }) => (
 );
 
 const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({ track, onClose }) => {
+  const t = useT();
   const playout = usePlayout();
   const [env, setEnv] = useState<Envelope | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +112,7 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
         const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
         setNextEnv({ id, env: computeEnvelope(channels, buffer.sampleRate) });
       })
-      .catch(e => current && setError(`Next track: ${e instanceof Error ? e.message : String(e)}`));
+      .catch(e => current && setError(t('mix.nextTrack', { value: e instanceof Error ? e.message : String(e) })));
     return () => {
       current = false;
     };
@@ -201,7 +204,7 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
   };
 
   const chooseNext = (id: string) => {
-    if (nextDirty && !window.confirm('Discard the changes to the next track’s mix points?')) return;
+    if (nextDirty && !window.confirm(t('mix.discardTheChangesToThe'))) return;
     const next = candidates.find(item => item.id === id);
     setNextId(id);
     setNextCues(next ? playoutService.getCues(next) : {});
@@ -248,9 +251,9 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
       <DialogHeader className="flex-row items-center gap-3 space-y-0">
         <Artwork path={track.path} className="h-12 w-12 rounded-md" />
         <div className="min-w-0 flex-1 space-y-1">
-          <DialogTitle className="truncate pr-8">Mix editor · {displayTitle(track)}</DialogTitle>
-          <DialogDescription className="sr-only">Mix points of this track, and its transition into the next one</DialogDescription>
-          <div className="flex rounded-md border border-rule bg-raise p-0.5 w-fit" role="tablist" aria-label="Editor">
+          <DialogTitle className="truncate pr-8">{t('mix.mixEditor', { value: displayTitle(track) })}</DialogTitle>
+          <DialogDescription className="sr-only">{t('mix.mixPointsOfThisTrack')}</DialogDescription>
+          <div className="flex rounded-md border border-rule bg-raise p-0.5 w-fit" role="tablist" aria-label={t('mix.editor')}>
             <button
               type="button"
               role="tab"
@@ -258,7 +261,7 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
               onClick={() => { if (transitionPlaying) void playoutService.previewStop(); setMode('track'); }}
               className={`rounded px-3 py-1 text-sm ${mode === 'track' ? 'bg-primary text-on-fill' : 'text-ink-2 hover:text-ink'}`}
             >
-              This track
+              {t('mix.thisTrack')}
             </button>
             <button
               type="button"
@@ -268,7 +271,7 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
               disabled={!env}
               className={`flex items-center gap-1.5 rounded px-3 py-1 text-sm disabled:opacity-40 ${mode === 'transition' ? 'bg-primary text-on-fill' : 'text-ink-2 hover:text-ink'}`}
             >
-              <ArrowRightLeft size={14} /> Transition to next
+              <ArrowRightLeft size={14} />{' '}{t('mix.transitionToNext')}
             </button>
           </div>
         </div>
@@ -300,28 +303,27 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
       <>
       <div>
         <p className="text-sm text-ink-2">
-          Set where the track starts and ends, the end of the intro and where the next item should start. Pre-listen plays on
-          the preview output. Keys: <kbd className="font-mono">Space</kbd> play/stop,{' '}
+          {t('mix.setWhereTheTrackStarts')}{' '}<kbd className="font-mono">{t('ui.space')}</kbd>{' '}{t('mix.playStop')}{' '}
           {MARKERS.map(m => (
             <span key={m.key}><kbd className="font-mono">{m.hotkey}</kbd> {m.label.toLowerCase()}, </span>
           ))}
-          scroll to zoom.
+          {t('mix.scrollToZoom')}
         </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={togglePlay} disabled={!env} className={previewing ? 'bg-ok text-on-fill hover:bg-ok/90' : 'bg-primary text-on-fill hover:opacity-90'}>
           {previewing ? <Square size={16} /> : <Play size={16} />}
-          {previewing ? 'Stop' : 'Play'}
+          {previewing ? t('ui.stop') : t('ui.play')}
         </Button>
-        <ToolButton disabled={!env} onClick={() => play(playStart)}>From cue in</ToolButton>
+        <ToolButton disabled={!env} onClick={() => play(playStart)}>{t('mix.fromCueIn')}</ToolButton>
         <ToolButton disabled={!env || normalized.introEnd === undefined} onClick={() => play(Math.max(playStart, (normalized.introEnd ?? 0) - 5))}>
-          Intro end −5 s
+          {t('mix.introEnd5S')}
         </ToolButton>
         <ToolButton disabled={!env || normalized.startNext === undefined} onClick={() => play(Math.max(0, (normalized.startNext ?? 0) - 5))}>
-          Start next −5 s
+          {t('mix.startNext5S')}
         </ToolButton>
-        <ToolButton disabled={!env} onClick={() => play(Math.max(0, playEnd - 10))}>Last 10 s</ToolButton>
+        <ToolButton disabled={!env} onClick={() => play(Math.max(0, playEnd - 10))}>{t('mix.last10S')}</ToolButton>
         <span className="ml-auto font-mono text-sm tabular-nums text-ink-2">
           <PlayheadReadout previewing={previewing} cursor={cursor} /> / {formatPrecise(duration)}
         </span>
@@ -333,7 +335,7 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
           <div className="flex h-56 items-center justify-center rounded-md border border-rule bg-paper-3 text-warn">{error}</div>
         ) : !env || !view ? (
           <div className="flex h-56 items-center justify-center gap-2 rounded-md border border-rule bg-paper-3 text-muted">
-            <Loader2 className="animate-spin" size={18} /> Reading the waveform…
+            <Loader2 className="animate-spin" size={18} />{' '}{t('mix.readingTheWaveform')}
           </div>
         ) : (
           <>
@@ -357,10 +359,10 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
             />
             <Overview env={env} view={view} cues={normalized} onCenter={time => showAround(time, view.end - view.start)} />
             <div className="flex items-center gap-2">
-              <ToolButton onClick={() => zoom(1 / 1.6)} aria-label="Zoom in"><Plus size={14} /></ToolButton>
-              <ToolButton onClick={() => zoom(1.6)} aria-label="Zoom out"><Minus size={14} /></ToolButton>
-              <ToolButton onClick={() => setView({ start: 0, end: env.duration })}><Scan size={14} /> Whole track</ToolButton>
-              <span className="text-xs text-muted">Click to place the playhead, drag a marker to move it.</span>
+              <ToolButton onClick={() => zoom(1 / 1.6)} aria-label={t('ui.zoomIn')}><Plus size={14} /></ToolButton>
+              <ToolButton onClick={() => zoom(1.6)} aria-label={t('ui.zoomOut')}><Minus size={14} /></ToolButton>
+              <ToolButton onClick={() => setView({ start: 0, end: env.duration })}><Scan size={14} />{' '}{t('mix.wholeTrack')}</ToolButton>
+              <span className="text-xs text-muted">{t('mix.clickToPlaceThePlayhead')}</span>
             </div>
           </>
         )}
@@ -384,8 +386,7 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
         <FadeField label="Fade in (s)" value={cues.fadeIn} onChange={v => setMarker('fadeIn', v)} />
         <FadeField label="Fade out (s)" value={cues.fadeOut} onChange={v => setMarker('fadeOut', v)} />
         <p className="text-xs text-muted">
-          Plays {formatPrecise(playStart)} → {formatPrecise(playEnd)} ({formatPrecise(Math.max(0, playEnd - playStart))}).
-          Fades are applied by the players and carts.
+          {t('mix.playsFadesAreAppliedBy', { value: formatPrecise(playStart), value2: formatPrecise(playEnd), value3: formatPrecise(Math.max(0, playEnd - playStart)) })}
         </p>
       </div>
       </>
@@ -399,16 +400,16 @@ const MixEditorBody: React.FC<{ track: PlayoutTrack; onClose: () => void }> = ({
             disabled={!env || mode !== 'track'}
             onClick={() => env && setCues(prev => ({ ...prev, ...autoCues(env) }))}
           >
-            <Wand2 size={16} /> Auto detect
+            <Wand2 size={16} />{' '}{t('mix.autoDetect')}
           </Button>
           <Button variant="ghost" className="text-ink-2 hover:bg-raise-2 hover:text-ink" disabled={mode !== 'track'} onClick={() => setCues({})}>
-            Clear all
+            {t('mix.clearAll')}
           </Button>
         </div>
         <div className="flex gap-2">
-          <Button variant="ghost" className="text-ink-2 hover:bg-raise-2 hover:text-ink" onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" className="text-ink-2 hover:bg-raise-2 hover:text-ink" onClick={onClose}>{t('ui.cancel')}</Button>
           <Button onClick={save} className="bg-primary text-on-fill hover:opacity-90">
-            {nextTrack && nextDirty ? 'Save mix points (both tracks)' : 'Save mix points'}
+            {nextTrack && nextDirty ? t('mix.saveMixPointsBothTracks') : t('mix.saveMixPoints')}
           </Button>
         </div>
       </DialogFooter>
@@ -618,6 +619,7 @@ const OVERVIEW_HEIGHT = 44;
 const Overview: React.FC<{ env: Envelope; view: { start: number; end: number }; cues: TrackCues; onCenter: (time: number) => void }> = ({
   env, view, cues, onCenter,
 }) => {
+  const t = useT();
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
@@ -654,7 +656,7 @@ const Overview: React.FC<{ env: Envelope; view: { start: number; end: number }; 
       ref={wrapRef}
       className="cursor-pointer overflow-hidden rounded-md border border-rule bg-paper-3"
       style={{ height: OVERVIEW_HEIGHT, touchAction: 'none' }}
-      title="Click or drag to move the zoomed view"
+      title={t('mix.clickOrDragToMove')}
       onPointerDown={event => {
         dragging.current = true;
         (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -676,6 +678,7 @@ const MarkerField: React.FC<{
   onSetHere: () => void;
   onShow: () => void;
 }> = ({ marker, value, effective, onChange, onSetHere, onShow }) => {
+  const t = useT();
   const [text, setText] = useState(formatPrecise(value));
   const [last, setLast] = useState(value);
   if (value !== last) {
@@ -694,20 +697,20 @@ const MarkerField: React.FC<{
         <span className="font-semibold">{marker.label}</span>
         <kbd className="rounded bg-raise px-1.5 font-mono text-xs text-muted">{marker.hotkey}</kbd>
       </div>
-      <p className="text-xs text-muted">{ignored ? 'Outside the play range: ignored' : marker.help}</p>
+      <p className="text-xs text-muted">{ignored ? t('mix.outsideThePlayRangeIgnored') : marker.help}</p>
       <Input
         value={text}
         onChange={e => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={e => e.key === 'Enter' && commit()}
-        placeholder="not set"
-        aria-label={`${marker.label} time`}
+        placeholder={t('ui.notSet')}
+        aria-label={t('mix.time', { label: marker.label })}
         className="border-rule bg-raise font-mono text-ink"
       />
       <div className="flex gap-1">
-        <ToolButton className="h-8 flex-1 justify-center px-2" onClick={onSetHere}>Set at playhead</ToolButton>
-        <ToolButton className="h-8 px-2" onClick={onShow} disabled={effective === undefined}>Show</ToolButton>
-        <ToolButton className="h-8 px-2" onClick={() => onChange(undefined)} disabled={value === undefined}>Clear</ToolButton>
+        <ToolButton className="h-8 flex-1 justify-center px-2" onClick={onSetHere}>{t('mix.setAtPlayhead')}</ToolButton>
+        <ToolButton className="h-8 px-2" onClick={onShow} disabled={effective === undefined}>{t('mix.show')}</ToolButton>
+        <ToolButton className="h-8 px-2" onClick={() => onChange(undefined)} disabled={value === undefined}>{t('mix.clear')}</ToolButton>
       </div>
     </div>
   );
@@ -777,6 +780,7 @@ const TransitionSection: React.FC<TransitionSectionProps> = ({
   track, env, cues, candidates, nextTrack, nextEnv, nextCues, view, lead, playing, error,
   onLead, onChooseNext, onTogglePlay, onOutCue, onNextCue, onView, onZoom,
 }) => {
+  const t = useT();
   const outEnd = cues.cueOut ?? env.duration;
   const anchor = cues.startNext ?? outEnd;
   const overlap = outEnd - anchor;
@@ -784,9 +788,7 @@ const TransitionSection: React.FC<TransitionSectionProps> = ({
   return (
     <div className="space-y-3">
       <p className="text-sm text-ink-2">
-        The next track is lined up at <span className="text-warn">start next</span>. Drag the lower track sideways to move it,
-        drag its <span className="text-ok">cue in</span> to trim its start. <kbd className="font-mono">Space</kbd> plays the
-        transition on the preview output. Scroll to zoom, drag the upper track to pan.
+        {t('mix.theNextTrackIsLined')}{' '}<span className="text-warn">{t('mix.startNext2')}</span>{t('mix.dragTheLowerTrackSideways')}{' '}<span className="text-ok">cue in</span>{' '}{t('mix.toTrimItsStart')}{' '}<kbd className="font-mono">{t('ui.space')}</kbd>{' '}{t('mix.playsTheTransitionOnThe')}
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -796,11 +798,11 @@ const TransitionSection: React.FC<TransitionSectionProps> = ({
           className={playing ? 'bg-ok text-on-fill hover:bg-ok/90' : 'bg-primary text-on-fill hover:opacity-90'}
         >
           {playing ? <Square size={16} /> : <Play size={16} />}
-          {playing ? 'Stop' : 'Play transition'}
+          {playing ? t('ui.stop') : t('mix.playTransition')}
         </Button>
         <div className="flex items-center gap-1 text-sm text-muted">
-          from
-          <div className="flex rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label="Seconds before start next">
+          {t('ui.from')}
+          <div className="flex rounded-md border border-rule bg-raise p-0.5" role="radiogroup" aria-label={t('mix.secondsBeforeStartNext')}>
             {LEADS.map(seconds => (
               <button
                 key={seconds}
@@ -814,22 +816,22 @@ const TransitionSection: React.FC<TransitionSectionProps> = ({
               </button>
             ))}
           </div>
-          before
+          {t('mix.before')}
         </div>
         <span className={`ml-auto text-sm ${overlap > 0 ? 'text-ink-2' : 'text-muted'}`}>
-          {overlap > 0.005 ? `Overlap ${overlap.toFixed(2)} s` : 'No overlap: next starts when this one ends'}
+          {overlap > 0.005 ? t('mix.overlapS', { overlap: overlap.toFixed(2) }) : t('mix.noOverlapNextStartsWhen')}
         </span>
         {error && <span className="text-sm text-warn">{error}</span>}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted">Next track</span>
+        <span className="text-sm text-muted">{t('mix.nextTrack2')}</span>
         {candidates.length === 0 ? (
-          <span className="text-sm text-ink-2">The playlist has no other items. Add the next track to the playlist first.</span>
+          <span className="text-sm text-ink-2">{t('mix.thePlaylistHasNoOther')}</span>
         ) : (
           <Select value={nextTrack?.id ?? ''} onValueChange={onChooseNext}>
             <SelectTrigger className="h-9 w-[min(100%,32rem)] border-rule bg-raise text-ink">
-              <SelectValue placeholder="Choose the next track" />
+              <SelectValue placeholder={t('mix.chooseTheNextTrack')} />
             </SelectTrigger>
             <SelectContent className="border-rule bg-paper-2 text-ink">
               {candidates.map(item => (
@@ -858,34 +860,33 @@ const TransitionSection: React.FC<TransitionSectionProps> = ({
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <ToolButton onClick={() => onZoom(1 / 1.6)} aria-label="Zoom in"><Plus size={14} /></ToolButton>
-        <ToolButton onClick={() => onZoom(1.6)} aria-label="Zoom out"><Minus size={14} /></ToolButton>
+        <ToolButton onClick={() => onZoom(1 / 1.6)} aria-label={t('ui.zoomIn')}><Plus size={14} /></ToolButton>
+        <ToolButton onClick={() => onZoom(1.6)} aria-label={t('ui.zoomOut')}><Minus size={14} /></ToolButton>
         <ToolButton onClick={() => onView({ start: Math.max(0, anchor - 14), end: anchor + 14 })}>
-          <Scan size={14} /> Around the transition
+          <Scan size={14} />{' '}{t('mix.aroundTheTransition')}
         </ToolButton>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         <fieldset className="space-y-2 rounded-md border border-rule p-3">
-          <legend className="px-1 text-sm font-semibold">This track</legend>
+          <legend className="px-1 text-sm font-semibold">{t('mix.thisTrack')}</legend>
           <div className="grid grid-cols-3 gap-2">
-            <TimeField label="Start next" color="--color-warn" value={cues.startNext} onChange={v => onOutCue('startNext', v)} />
+            <TimeField label={t('mix.startNext')} color="--color-warn" value={cues.startNext} onChange={v => onOutCue('startNext', v)} />
             <TimeField label="Cue out" color="--color-bad" value={cues.cueOut} onChange={v => onOutCue('cueOut', v)} />
             <FadeField label="Fade out (s)" value={cues.fadeOut} onChange={v => onOutCue('fadeOut', v)} />
           </div>
         </fieldset>
         <fieldset className="space-y-2 rounded-md border border-rule p-3" disabled={!nextTrack}>
-          <legend className="px-1 text-sm font-semibold">Next track</legend>
+          <legend className="px-1 text-sm font-semibold">{t('mix.nextTrack2')}</legend>
           <div className="grid grid-cols-3 gap-2">
             <TimeField label="Cue in" color="--color-ok" value={nextCues.cueIn} onChange={v => onNextCue('cueIn', v)} />
-            <TimeField label="Intro end" color="--color-info" value={nextCues.introEnd} onChange={v => onNextCue('introEnd', v)} />
+            <TimeField label={t('mix.introEnd')} color="--color-info" value={nextCues.introEnd} onChange={v => onNextCue('introEnd', v)} />
             <FadeField label="Fade in (s)" value={nextCues.fadeIn} onChange={v => onNextCue('fadeIn', v)} />
           </div>
         </fieldset>
       </div>
       <p className="text-xs text-muted">
-        Changes to the next track are saved with this one. The players count down to start next; you (or fader start) still
-        start the next item.
+        {t('mix.changesToTheNextTrack')}
       </p>
     </div>
   );
@@ -894,6 +895,7 @@ const TransitionSection: React.FC<TransitionSectionProps> = ({
 const TimeField: React.FC<{ label: string; color: string; value: number | undefined; onChange: (value: number | undefined) => void }> = ({
   label, color, value, onChange,
 }) => {
+  const t = useT();
   const [text, setText] = useState(formatPrecise(value));
   const [last, setLast] = useState(value);
   if (value !== last) {
@@ -916,7 +918,7 @@ const TimeField: React.FC<{ label: string; color: string; value: number | undefi
         onChange={e => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={e => e.key === 'Enter' && commit()}
-        placeholder="not set"
+        placeholder={t('ui.notSet')}
         className="border-rule bg-raise font-mono text-ink"
       />
     </label>
@@ -966,6 +968,7 @@ const drawMarker = (ctx: CanvasRenderingContext2D, x: number, height: number, co
 const TransitionView: React.FC<TransitionViewProps> = ({
   outTitle, inTitle, outEnv, inEnv, outCues, inCues, view, playing, onOutCue, onNextCue, onView, onZoom,
 }) => {
+  const t = useT();
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const outCanvas = useRef<HTMLCanvasElement>(null);
   const inCanvas = useRef<HTMLCanvasElement>(null);
@@ -1012,9 +1015,9 @@ const TransitionView: React.FC<TransitionViewProps> = ({
       ctx.stroke();
     }
     ctx.font = '600 11px "Host Grotesk", sans-serif';
-    drawMarker(ctx, toX(anchor), LANE_HEIGHT, cssColor('--color-warn'), 'Start next', width);
+    drawMarker(ctx, toX(anchor), LANE_HEIGHT, cssColor('--color-warn'), t('mix.startNext'), width);
     if (outCues.cueOut !== undefined) drawMarker(ctx, toX(outEnd), LANE_HEIGHT, cssColor('--color-bad'), 'Cue out', width, true);
-  }, [outEnv, outCues, view, width, toX, anchor, outStart, outEnd]);
+  }, [outEnv, outCues, view, width, toX, anchor, outStart, outEnd, t]);
 
   // Lower lane: the next track, lined up at start next
   useEffect(() => {
@@ -1047,8 +1050,8 @@ const TransitionView: React.FC<TransitionViewProps> = ({
     }
     ctx.font = '600 11px "Host Grotesk", sans-serif';
     drawMarker(ctx, startX, LANE_HEIGHT, cssColor('--color-ok'), 'Cue in', width);
-    if (inCues.introEnd !== undefined) drawMarker(ctx, toX(inCues.introEnd + shift), LANE_HEIGHT, cssColor('--color-info'), 'Intro end', width);
-  }, [inEnv, inCues, view, width, toX, anchor, outEnd, shift, inEnd]);
+    if (inCues.introEnd !== undefined) drawMarker(ctx, toX(inCues.introEnd + shift), LANE_HEIGHT, cssColor('--color-info'), t('mix.introEnd'), width);
+  }, [inEnv, inCues, view, width, toX, anchor, outEnd, shift, inEnd, t]);
 
   // Playhead across both lanes while the transition plays
   useEffect(() => {
@@ -1161,17 +1164,17 @@ const TransitionView: React.FC<TransitionViewProps> = ({
       <div className="relative overflow-hidden rounded-md border border-rule bg-paper-3" style={{ height: LANE_HEIGHT }} data-lane="out" {...laneHandlers}>
         <canvas ref={outCanvas} style={{ width: '100%', height: LANE_HEIGHT }} />
         <span className="pointer-events-none absolute left-2 top-1.5 max-w-[60%] truncate rounded bg-paper/80 px-1.5 text-xs text-ink-2">
-          This track · {outTitle}
+          {t('mix.thisTrack2', { outTitle })}
         </span>
       </div>
       <div className="relative overflow-hidden rounded-md border border-rule bg-paper-3" style={{ height: LANE_HEIGHT }} data-lane="in" {...laneHandlers}>
         <canvas ref={inCanvas} style={{ width: '100%', height: LANE_HEIGHT }} />
         <span className="pointer-events-none absolute left-2 top-1.5 max-w-[60%] truncate rounded bg-paper/80 px-1.5 text-xs text-ink-2">
-          {inTitle ? `Next · ${inTitle}` : 'Next track'}
+          {inTitle ? t('mix.next', { inTitle }) : t('mix.nextTrack2')}
         </span>
         {inTitle && !inEnv && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-sm text-muted">
-            <Loader2 className="animate-spin" size={16} /> Reading the waveform…
+            <Loader2 className="animate-spin" size={16} />{' '}{t('mix.readingTheWaveform')}
           </span>
         )}
       </div>
@@ -1182,6 +1185,7 @@ const TransitionView: React.FC<TransitionViewProps> = ({
 
 /** Where the mix points come from, and the measured loudness. */
 const TrackInfo: React.FC<{ track: PlayoutTrack }> = ({ track }) => {
+  const t = useT();
   const source = playoutService.cueSource(track);
   const analysis = playoutService.getAnalysis(track);
   const gain = playoutService.trimFor(track);
@@ -1189,12 +1193,12 @@ const TrackInfo: React.FC<{ track: PlayoutTrack }> = ({ track }) => {
   return (
     <div className="shrink-0 space-y-0.5 pr-8 text-right text-xs text-muted">
       <div>
-        {source === 'manual' ? 'Mix points set by hand' : source === 'auto' ? 'Automatic mix points (edit to override)' : 'No mix points yet'}
+        {source === 'manual' ? t('mix.mixPointsSetByHand') : source === 'auto' ? t('mix.automaticMixPointsEditTo') : t('mix.noMixPointsYet')}
       </div>
       <div className="font-mono tabular-nums">
         {measured
-          ? `${analysis.lufs.toFixed(1)} LUFS · peak ${analysis.peakDb.toFixed(1)} dBFS · gain ${gain > 0 ? '+' : ''}${gain.toFixed(1)} dB`
-          : analysis ? 'Silent or could not be measured' : 'Not analysed yet'}
+          ? t('mix.lufsPeakDbfsGainDb', { value: analysis.lufs.toFixed(1), value2: analysis.peakDb.toFixed(1), value3: gain > 0 ? '+' : '', gain: gain.toFixed(1) })
+          : analysis ? t('mix.silentOrCouldNotBe') : t('mix.notAnalysedYet')}
       </div>
     </div>
   );

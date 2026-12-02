@@ -144,6 +144,28 @@ interface ElectronBroadcastAPI {
   };
 }
 
+interface SavedPlaylistInfo {
+  name: string;
+  savedAt: number;
+  count: number;
+  /** Seconds. */
+  duration: number;
+}
+
+/** Saved playlists, and M3U files. Items are checked by fromSavedItems() before use. */
+interface ElectronPlaylistsAPI {
+  list: () => Promise<SavedPlaylistInfo[]>;
+  all: () => Promise<Array<{ name: string; savedAt: number; items: unknown[] }>>;
+  load: (name: string) => Promise<unknown[]>;
+  /** Replaces a playlist with the same name. */
+  save: (name: string, items: unknown[]) => Promise<void>;
+  remove: (name: string) => Promise<void>;
+  /** Open dialog; null when cancelled. */
+  importM3u: () => Promise<{ name: string; items: unknown[] } | null>;
+  /** Save dialog; false when cancelled. */
+  exportM3u: (name: string, items: unknown[]) => Promise<boolean>;
+}
+
 /** Daily backups in the app's data folder. */
 interface ElectronBackupAPI {
   hasToday: () => Promise<boolean>;
@@ -214,6 +236,7 @@ interface ElectronAPI {
   nativeAudio?: ElectronNativeAudioAPI;
   playout?: ElectronPlayoutAPI;
   broadcast?: ElectronBroadcastAPI;
+  playlists?: ElectronPlaylistsAPI;
   backup?: ElectronBackupAPI;
   updater?: ElectronUpdaterAPI;
 }

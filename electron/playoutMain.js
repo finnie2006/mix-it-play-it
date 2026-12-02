@@ -27,7 +27,7 @@ const AUDIO_TYPES = {
   '.webm': 'audio/webm',
 };
 
-const isAudioFile = path => extname(path).toLowerCase() in AUDIO_TYPES;
+export const isAudioFile = path => extname(path).toLowerCase() in AUDIO_TYPES;
 
 /** Must run before the app is ready. */
 export function registerMediaScheme() {

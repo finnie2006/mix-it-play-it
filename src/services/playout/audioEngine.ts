@@ -675,6 +675,38 @@ export class Voice {
   }
 }
 
+const TEST_TONE_SECONDS = 1.5;
+const TEST_TONE_LEVEL = 0.1; // -20 dBFS
+
+/** A short tone on an output, left then right, to hear where it comes out. */
+export const playTestTone = async (output: OutputAssignment): Promise<void> => {
+  const ctx = outputs.context(await outputs.resolve(output));
+  if (ctx.state === 'suspended') await ctx.resume();
+  const merger = ctx.createChannelMerger(2);
+  const routing = outputs.route(merger, ctx, output.pipewire ? 0 : output.channelOffset);
+  const half = TEST_TONE_SECONDS / 2;
+  await Promise.all([0, 1].map(side => new Promise<void>(resolve => {
+    const start = ctx.currentTime + 0.05 + side * half;
+    const tone = ctx.createOscillator();
+    const gain = ctx.createGain();
+    tone.frequency.value = side === 0 ? 440 : 660;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(TEST_TONE_LEVEL, start + 0.02);
+    gain.gain.setValueAtTime(TEST_TONE_LEVEL, start + half - 0.04);
+    gain.gain.linearRampToValueAtTime(0, start + half - 0.02);
+    tone.connect(gain);
+    gain.connect(merger, 0, side);
+    tone.onended = () => {
+      gain.disconnect();
+      resolve();
+    };
+    tone.start(start);
+    tone.stop(start + half);
+  })));
+  merger.disconnect();
+  routing.forEach(node => node.disconnect());
+};
+
 /** Creates a voice once its output is resolved; rejects when the output is unavailable. */
 export const createVoice = async (output: OutputAssignment, events: VoiceEvents): Promise<Voice> => {
   const deviceId = await outputs.resolve(output);

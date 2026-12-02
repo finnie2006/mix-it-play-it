@@ -15,6 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 interface ChannelNamingConfigProps {
   mixerModel: 'X-Air 16' | 'X-Air 18';
@@ -24,24 +26,25 @@ interface ChannelNamingConfigProps {
 // X-Air color mapping: OSC values 0-15
 const COLOR_OPTIONS = [
   { value: 0, label: 'OFF', hex: '#64748b' },
-  { value: 1, label: 'Red', hex: '#ef4444' },
-  { value: 2, label: 'Green', hex: '#10b981' },
-  { value: 3, label: 'Yellow', hex: '#eab308' },
-  { value: 4, label: 'Blue', hex: '#3b82f6' },
-  { value: 5, label: 'Magenta', hex: '#d946ef' },
-  { value: 6, label: 'Cyan', hex: '#06b6d4' },
-  { value: 7, label: 'White', hex: '#f1f5f9' },
-  { value: 8, label: 'OFF Inv', hex: '#475569' },
-  { value: 9, label: 'Red Inv', hex: '#991b1b' },
-  { value: 10, label: 'Green Inv', hex: '#065f46' },
-  { value: 11, label: 'Yellow Inv', hex: '#854d0e' },
-  { value: 12, label: 'Blue Inv', hex: '#1e3a8a' },
-  { value: 13, label: 'Magenta Inv', hex: '#701a75' },
-  { value: 14, label: 'Cyan Inv', hex: '#164e63' },
-  { value: 15, label: 'White Inv', hex: '#cbd5e1' },
+  { value: 1, get label() { return tr('naming.red'); }, hex: '#ef4444' },
+  { value: 2, get label() { return tr('naming.green'); }, hex: '#10b981' },
+  { value: 3, get label() { return tr('naming.yellow'); }, hex: '#eab308' },
+  { value: 4, get label() { return tr('naming.blue'); }, hex: '#3b82f6' },
+  { value: 5, get label() { return tr('naming.magenta'); }, hex: '#d946ef' },
+  { value: 6, get label() { return tr('naming.cyan'); }, hex: '#06b6d4' },
+  { value: 7, get label() { return tr('naming.white'); }, hex: '#f1f5f9' },
+  { value: 8, get label() { return tr('naming.offInv'); }, hex: '#475569' },
+  { value: 9, get label() { return tr('naming.redInv'); }, hex: '#991b1b' },
+  { value: 10, get label() { return tr('naming.greenInv'); }, hex: '#065f46' },
+  { value: 11, get label() { return tr('naming.yellowInv'); }, hex: '#854d0e' },
+  { value: 12, get label() { return tr('naming.blueInv'); }, hex: '#1e3a8a' },
+  { value: 13, get label() { return tr('naming.magentaInv'); }, hex: '#701a75' },
+  { value: 14, get label() { return tr('naming.cyanInv'); }, hex: '#164e63' },
+  { value: 15, get label() { return tr('naming.whiteInv'); }, hex: '#cbd5e1' },
 ];
 
 export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerModel, isConnected }) => {
+  const t = useT();
   const maxChannels = mixerModel === 'X-Air 18' ? 16 : 16; // Both have 16 channels
   const [channelNames, setChannelNames] = useState<Map<number, ChannelName>>(
     () => new Map(channelNamingService.getAllChannelNames())
@@ -98,8 +101,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
       channelNamingService.setChannelName(editingChannel, tempName.trim(), tempColor);
       
       toast({
-        title: 'Channel Name Saved',
-        description: `Channel ${editingChannel} is now "${tempName}"`,
+        title: t('naming.channelNameSaved'),
+        description: t('naming.channelIsNow', { editingChannel, tempName }),
       });
 
       setEditingChannel(null);
@@ -118,16 +121,16 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
     channelNamingService.clearChannelName(channel);
     
     toast({
-      title: 'Channel Name Cleared',
-      description: `Channel ${channel} reset to default`,
+      title: t('naming.channelNameCleared'),
+      description: t('naming.channelResetToDefault', { channel }),
     });
   };
 
   const handleSyncFromMixer = async () => {
     if (!isConnected) {
       toast({
-        title: 'Not Connected',
-        description: 'Connect to mixer first to sync channel names',
+        title: t('naming.notConnected'),
+        description: t('naming.connectToMixerFirstTo'),
         variant: 'destructive',
       });
       return;
@@ -139,8 +142,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
     setTimeout(() => {
       setIsSyncing(false);
       toast({
-        title: 'Sync Requested',
-        description: 'Requesting channel names from mixer...',
+        title: t('naming.syncRequested'),
+        description: t('naming.requestingChannelNamesFromMixer'),
       });
     }, 1000);
   };
@@ -157,8 +160,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
     URL.revokeObjectURL(url);
 
     toast({
-      title: 'Exported',
-      description: 'Channel names exported successfully',
+      title: t('naming.exported'),
+      description: t('naming.channelNamesExportedSuccessfully'),
     });
   };
 
@@ -173,13 +176,13 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
         channelNamingService.importChannelNames(data);
         
         toast({
-          title: 'Imported',
-          description: `Imported ${data.length} channel names`,
+          title: t('naming.imported'),
+          description: t('naming.importedChannelNames', { length: data.length }),
         });
       } catch (_error) {
         toast({
-          title: 'Import Failed',
-          description: 'Invalid channel names file',
+          title: t('naming.importFailed'),
+          description: t('naming.invalidChannelNamesFile'),
           variant: 'destructive',
         });
       }
@@ -190,8 +193,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
   const handleSwapChannels = async () => {
     if (!swapSourceChannel || !swapTargetChannel) {
       toast({
-        title: 'Error',
-        description: 'Please select both source and target channels',
+        title: t('ui.error'),
+        description: t('naming.pleaseSelectBothSourceAnd'),
         variant: 'destructive',
       });
       return;
@@ -199,8 +202,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
     if (swapSourceChannel === swapTargetChannel) {
       toast({
-        title: 'Error',
-        description: 'Source and target channels must be different',
+        title: t('ui.error'),
+        description: t('naming.sourceAndTargetChannelsMust'),
         variant: 'destructive',
       });
       return;
@@ -208,8 +211,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
     if (!isConnected) {
       toast({
-        title: 'Not Connected',
-        description: 'Connect to mixer first to swap/copy channels',
+        title: t('naming.notConnected'),
+        description: t('naming.connectToMixerFirstTo2'),
         variant: 'destructive',
       });
       return;
@@ -226,15 +229,15 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
           targetChannel: swapTargetChannel - 1, // Convert to 0-based
         },
         (message) => {
-          if (message.type === 'channel_operation_error') throw new Error(message.error || 'Operation failed');
+          if (message.type === 'channel_operation_error') throw new Error(message.error || t('naming.operationFailed'));
           return message.type === 'channel_operation_complete';
         },
         15000,
       );
 
       toast({
-        title: swapMode === 'swap' ? 'Channels Swapped' : 'Channel Copied',
-        description: `Successfully ${swapMode === 'swap' ? 'swapped' : 'copied'} Channel ${swapSourceChannel} ${swapMode === 'swap' ? '↔' : '→'} Channel ${swapTargetChannel}`,
+        title: swapMode === 'swap' ? t('naming.channelsSwapped') : t('naming.channelCopied'),
+        description: t(swapMode === 'swap' ? 'naming.swapped' : 'naming.copied', { from: swapSourceChannel, to: swapTargetChannel }),
       });
 
       setIsSwapDialogOpen(false);
@@ -247,8 +250,8 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
       }, 1000);
     } catch (error) {
       toast({
-        title: 'Operation Failed',
-        description: error instanceof Error ? error.message : 'Failed to perform channel operation',
+        title: t('naming.operationFailed2'),
+        description: error instanceof Error ? error.message : t('naming.failedToPerformChannelOperation'),
         variant: 'destructive',
       });
     } finally {
@@ -261,7 +264,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Tag size={20} className="text-ok" />
-          <h3 className="text-lg font-semibold text-ink">Channel Labels</h3>
+          <h3 className="text-lg font-semibold text-ink">{t('naming.channelLabels')}</h3>
         </div>
 
         <div className="flex gap-2">
@@ -274,7 +277,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <ArrowRightLeft size={14} className="mr-2" />
-                Swap/Copy Channels
+                {t('naming.swapCopyChannels')}
               </Button>
               <Button
                 size="sm"
@@ -288,7 +291,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 ) : (
                   <RefreshCw size={14} className="mr-2" />
                 )}
-                Sync from Mixer
+                {t('naming.syncFromMixer')}
               </Button>
             </>
           )}
@@ -300,7 +303,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             className="border-rule text-ink-2 hover:bg-raise-2"
           >
             <Download size={14} className="mr-2" />
-            Export
+            {t('naming.export')}
           </Button>
 
           <label>
@@ -312,7 +315,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             >
               <span>
                 <Upload size={14} className="mr-2" />
-                Import
+                {t('naming.import')}
               </span>
             </Button>
             <input
@@ -341,7 +344,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
             >
               {isEditing ? (
                 <div className="space-y-2">
-                  <Label className="text-xs text-muted">Channel {channel}</Label>
+                  <Label className="text-xs text-muted">{t('ui.channel', { channel })}</Label>
                   <Input
                     value={tempName}
                     onChange={(e) => setTempName(e.target.value)}
@@ -375,7 +378,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                       className="flex-1 bg-primary hover:bg-primary/85 text-on-fill"
                     >
                       <Save size={12} className="mr-1" />
-                      Save
+                      {t('ui.save')}
                     </Button>
                     <Button
                       size="sm"
@@ -383,7 +386,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                       variant="outline"
                       className="flex-1 border-rule text-ink-2"
                     >
-                      Cancel
+                      {t('ui.cancel')}
                     </Button>
                   </div>
                 </div>
@@ -397,7 +400,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                       <button
                         onClick={() => handleClearChannel(channel)}
                         className="text-bad hover:text-bad"
-                        title="Clear name"
+                        title={t('naming.clearName')}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -420,13 +423,13 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
       </div>
 
       <div className="text-xs text-muted bg-paper-2 p-3 rounded border border-rule">
-        <p className="font-medium mb-1 text-ink-2">Channel Naming:</p>
+        <p className="font-medium mb-1 text-ink-2">{t('naming.channelNaming')}</p>
         <ul className="list-disc list-inside space-y-0.5">
-          <li>Click any channel to set a custom label</li>
-          <li>Names sync with the mixer in real-time when connected</li>
-          <li>Color coding helps organize channels visually</li>
-          <li>Export/Import to share setups between computers</li>
-          <li>Use Swap/Copy to rearrange channels with all their properties (EQ, dynamics, routing, etc.)</li>
+          <li>{t('naming.clickAnyChannelToSet')}</li>
+          <li>{t('naming.namesSyncWithTheMixer')}</li>
+          <li>{t('naming.colorCodingHelpsOrganizeChannels')}</li>
+          <li>{t('naming.exportImportToShareSetups')}</li>
+          <li>{t('naming.useSwapCopyToRearrange')}</li>
         </ul>
       </div>
 
@@ -436,10 +439,10 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
           <DialogHeader>
             <DialogTitle className="text-ink flex items-center gap-2">
               <ArrowRightLeft className="text-muted" size={20} />
-              Swap or Copy Channels
+              {t('naming.swapOrCopyChannels')}
             </DialogTitle>
             <DialogDescription className="text-ink-2">
-              Move channels with all their properties: name, color, EQ, dynamics, routing, sends, and more.
+              {t('naming.moveChannelsWithAllTheir')}
             </DialogDescription>
           </DialogHeader>
 
@@ -455,7 +458,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 }`}
               >
                 <ArrowRightLeft size={16} />
-                Swap
+                {t('naming.swap')}
               </button>
               <button
                 onClick={() => setSwapMode('copy')}
@@ -466,27 +469,27 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
                 }`}
               >
                 <Copy size={16} />
-                Copy
+                {t('ui.copy')}
               </button>
             </div>
 
             <div className="bg-raise p-3 rounded-lg border border-rule">
               <p className="text-sm text-ink-2 mb-2">
                 {swapMode === 'swap' 
-                  ? '🔄 Swap exchanges all properties between two channels'
-                  : '📋 Copy overwrites target channel with source channel properties'}
+                  ? t('naming.swapExchangesAllPropertiesBetween')
+                  : t('naming.copyOverwritesTargetChannelWith')}
               </p>
             </div>
 
             {/* Source Channel */}
             <div className="space-y-2">
-              <Label className="text-ink">Source Channel</Label>
+              <Label className="text-ink">{t('naming.sourceChannel')}</Label>
               <select
                 value={swapSourceChannel || ''}
                 onChange={(e) => setSwapSourceChannel(Number(e.target.value) || null)}
                 className="w-full bg-raise border border-rule rounded px-3 py-2 text-ink"
               >
-                <option value="">Select source channel...</option>
+                <option value="">{t('naming.selectSourceChannel')}</option>
                 {Array.from({ length: maxChannels }, (_, i) => i + 1).map((ch) => {
                   const channelData = channelNames.get(ch);
                   return (
@@ -507,13 +510,13 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
             {/* Target Channel */}
             <div className="space-y-2">
-              <Label className="text-ink">Target Channel</Label>
+              <Label className="text-ink">{t('naming.targetChannel')}</Label>
               <select
                 value={swapTargetChannel || ''}
                 onChange={(e) => setSwapTargetChannel(Number(e.target.value) || null)}
                 className="w-full bg-raise border border-rule rounded px-3 py-2 text-ink"
               >
-                <option value="">Select target channel...</option>
+                <option value="">{t('naming.selectTargetChannel')}</option>
                 {Array.from({ length: maxChannels }, (_, i) => i + 1).map((ch) => {
                   const channelData = channelNames.get(ch);
                   return (
@@ -527,7 +530,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
 
             <div className="bg-warn-soft border border-warn/50 rounded-lg p-3">
               <p className="text-xs text-warn">
-                ⚠️ This operation will modify channel settings on your mixer. Make sure to save your mixer state before proceeding.
+                {t('naming.thisOperationWillModifyChannel')}
               </p>
             </div>
           </div>
@@ -543,7 +546,7 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
               className="border-rule text-ink-2 hover:bg-raise"
               disabled={isSwapping}
             >
-              Cancel
+              {t('ui.cancel')}
             </Button>
             <Button
               onClick={handleSwapChannels}
@@ -553,12 +556,12 @@ export const ChannelNamingConfig: React.FC<ChannelNamingConfigProps> = ({ mixerM
               {isSwapping ? (
                 <>
                   <RefreshCw size={16} className="mr-2 animate-spin" />
-                  Processing...
+                  {t('naming.processing')}
                 </>
               ) : (
                 <>
                   {swapMode === 'swap' ? <ArrowRightLeft size={16} className="mr-2" /> : <Copy size={16} className="mr-2" />}
-                  {swapMode === 'swap' ? 'Swap Channels' : 'Copy Channel'}
+                  {swapMode === 'swap' ? t('naming.swapChannels') : t('naming.copyChannel')}
                 </>
               )}
             </Button>

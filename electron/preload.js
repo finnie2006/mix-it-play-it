@@ -105,6 +105,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
   },
 
+  // Saved playlists, and M3U files
+  playlists: {
+    list: () => ipcRenderer.invoke('playlists-list'),
+    all: () => ipcRenderer.invoke('playlists-all'),
+    load: (name) => ipcRenderer.invoke('playlists-load', name),
+    save: (name, items) => ipcRenderer.invoke('playlists-save', name, items),
+    remove: (name) => ipcRenderer.invoke('playlists-delete', name),
+    importM3u: () => ipcRenderer.invoke('playlists-import-m3u'),
+    exportM3u: (name, items) => ipcRenderer.invoke('playlists-export-m3u', name, items),
+  },
+
   // Daily backups in the app's data folder
   backup: {
     hasToday: () => ipcRenderer.invoke('backup-has-today'),

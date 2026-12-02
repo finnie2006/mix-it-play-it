@@ -10,12 +10,14 @@ import { HttpMethod, RadioSoftwareConfig as RadioConfig, RadioSoftwareType, Sett
 import { bridgeClient } from '@/services/bridgeClient';
 import { Radio, Settings, Wifi, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useT } from '@/i18n/useT';
 
 interface RadioSoftwareConfigProps {
   onSettingsUpdate?: () => void;
 }
 
 export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSettingsUpdate }) => {
+  const t = useT();
   const [config, setConfig] = useState<RadioConfig>(() =>
     SettingsService.loadSettings().radioSoftware
   );
@@ -32,12 +34,12 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
     }
 
     toast({
-      title: "Settings Saved",
-      description: `Radio software configuration for ${softwareLabel} has been saved successfully.`,
+      title: t('ui.settingsSaved'),
+      description: t('radio.radioSoftwareConfigurationForHas', { softwareLabel }),
     });
   };
 
-  const softwareLabel = config.type === 'radiodj' ? 'RadioDJ' : config.type === 'http' ? 'Custom HTTP' : 'mAirList';
+  const softwareLabel = config.type === 'radiodj' ? 'RadioDJ' : config.type === 'http' ? t('ui.customHttp') : 'mAirList';
 
   // Browsers block most cross-origin requests, so custom HTTP is tested through the bridge
   // (which also sends the real commands). This fires the test command for real.
@@ -51,7 +53,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       );
       if (reply.success) {
         toast({
-          title: "Request Succeeded ✅",
+          title: t('radio.requestSucceeded'),
           description: `HTTP ${reply.statusCode}${reply.response ? `: ${String(reply.response).slice(0, 120)}` : ''}`,
         });
       } else {
@@ -59,7 +61,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       }
     } catch (error: unknown) {
       toast({
-        title: "Request Failed ❌",
+        title: t('radio.requestFailed'),
         description: error instanceof Error ? error.message : String(error),
         variant: "destructive",
       });
@@ -93,31 +95,31 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       if (response.ok) {
         await response.text();
         toast({
-          title: "Connection Succeeded ✅",
-          description: `Connected to ${softwareLabel} at ${config.host}:${config.port}`,
+          title: t('radio.connectionSucceeded'),
+          description: t('radio.connectedToAt', { softwareLabel, host: config.host, port: config.port }),
         });
       } else {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
     } catch (error: unknown) {
-      let errorMessage = "Unknown error";
+      let errorMessage = t('ui.unknownError');
       
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
-          errorMessage = "Connection timed out (5 seconds)";
+          errorMessage = t('radio.connectionTimedOut5Seconds');
         } else if (error.message.includes('NetworkError') || error.message.includes('Failed to fetch')) {
-          errorMessage = "Cannot reach the server. Check the host and port.";
+          errorMessage = t('radio.cannotReachTheServerCheck');
         } else if (error.message.includes('401')) {
-          errorMessage = "Authentication failed. Check the username and password.";
+          errorMessage = t('radio.authenticationFailedCheckTheUsername');
         } else if (error.message.includes('404')) {
-          errorMessage = "Endpoint not found. Check the server configuration.";
+          errorMessage = t('radio.endpointNotFoundCheckThe');
         } else {
           errorMessage = error.message;
         }
       }
 
       toast({
-        title: "Connection Failed ❌",
+        title: t('radio.connectionFailed'),
         description: errorMessage,
         variant: "destructive",
       });
@@ -148,10 +150,10 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-ink">
           <Radio className="text-muted" size={20} />
-          Radio Software Configuration
+          {t('radio.radioSoftwareConfiguration')}
         </CardTitle>
         <CardDescription className="text-ink-2">
-          Configure connection to your radio automation software
+          {t('radio.configureConnectionToYourRadio')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -160,13 +162,13 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
             checked={config.enabled}
             onCheckedChange={(checked) => handleConfigChange('enabled', checked)}
           />
-          <Label className="text-ink">Enable Radio Software Integration</Label>
+          <Label className="text-ink">{t('radio.enableRadioSoftwareIntegration')}</Label>
         </div>
 
         {config.enabled && (
           <>
             <div className="space-y-2">
-              <Label className="text-ink">Software Type</Label>
+              <Label className="text-ink">{t('radio.softwareType')}</Label>
               <Select
                 value={config.type}
                 onValueChange={(value: RadioSoftwareType) => handleConfigChange('type', value)}
@@ -177,7 +179,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 <SelectContent className="bg-raise border-rule">
                   <SelectItem value="mairlist" className="text-ink hover:bg-raise-2">mAirList</SelectItem>
                   <SelectItem value="radiodj" className="text-ink hover:bg-raise-2">RadioDJ</SelectItem>
-                  <SelectItem value="http" className="text-ink hover:bg-raise-2">Custom HTTP (webhook)</SelectItem>
+                  <SelectItem value="http" className="text-ink hover:bg-raise-2">{t('radio.customHttpWebhook')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -186,7 +188,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
               <div className="space-y-4">
                 <div className="grid grid-cols-[8rem_1fr] gap-4">
                   <div className="space-y-2">
-                    <Label className="text-ink">Method</Label>
+                    <Label className="text-ink">{t('radio.method')}</Label>
                     <Select
                       value={config.httpMethod || 'GET'}
                       onValueChange={(value: HttpMethod) => handleConfigChange('httpMethod', value)}
@@ -202,7 +204,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-ink">URL template</Label>
+                    <Label className="text-ink">{t('radio.urlTemplate')}</Label>
                     <Input
                       value={config.urlTemplate || ''}
                       onChange={(e) => handleConfigChange('urlTemplate', e.target.value)}
@@ -212,14 +214,13 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                   </div>
                 </div>
                 <p className="text-xs text-muted">
-                  <code>{'{command}'}</code> is replaced by the fader mapping's command.
-                  A command that is itself a full URL (<code>http://…</code>) is called as-is.
+                  <code>{'{command}'}</code>{' '}{t('radio.isReplacedByTheFader')}<code>http://…</code>{t('radio.isCalledAsIs')}
                 </p>
 
                 {(config.httpMethod || 'GET') !== 'GET' && (
                   <div className="grid grid-cols-[1fr_12rem] gap-4">
                     <div className="space-y-2">
-                      <Label className="text-ink">Body template (optional)</Label>
+                      <Label className="text-ink">{t('radio.bodyTemplateOptional')}</Label>
                       <Textarea
                         value={config.bodyTemplate || ''}
                         onChange={(e) => handleConfigChange('bodyTemplate', e.target.value)}
@@ -241,7 +242,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 )}
 
                 <div className="space-y-2">
-                  <Label className="text-ink">Headers (optional, one per line)</Label>
+                  <Label className="text-ink">{t('radio.headersOptionalOnePerLine')}</Label>
                   <Textarea
                     value={config.headers || ''}
                     onChange={(e) => handleConfigChange('headers', e.target.value)}
@@ -252,15 +253,15 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-ink">Test command</Label>
+                  <Label className="text-ink">{t('radio.testCommand')}</Label>
                   <Input
                     value={testCommand}
                     onChange={(e) => setTestCommand(e.target.value)}
-                    placeholder="e.g. PLAYER 1-1 START"
+                    placeholder={t('radio.eGPlayer11')}
                     className="bg-raise border-rule text-ink font-mono"
                   />
                   <p className="text-xs text-muted">
-                    The test really sends this command through the bridge, so pick something harmless.
+                    {t('radio.theTestReallySendsThis')}
                   </p>
                 </div>
               </div>
@@ -269,7 +270,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
             {config.type !== 'http' && (
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-ink">Host</Label>
+                <Label className="text-ink">{t('ui.host')}</Label>
                 <Input
                   value={config.host}
                   onChange={(e) => handleConfigChange('host', e.target.value)}
@@ -278,7 +279,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-ink">Port</Label>
+                <Label className="text-ink">{t('ui.port')}</Label>
                 <Input
                   type="number"
                   value={config.port}
@@ -292,16 +293,16 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
 
             {config.type === 'radiodj' && (
               <div className="space-y-2">
-                <Label className="text-ink">Password (auth parameter)</Label>
+                <Label className="text-ink">{t('radio.passwordAuthParameter')}</Label>
                 <Input
                   type="password"
                   value={config.password || ''}
                   onChange={(e) => handleConfigChange('password', e.target.value)}
-                  placeholder="Password for RadioDJ auth"
+                  placeholder={t('radio.passwordForRadiodjAuth')}
                   className="bg-raise border-rule text-ink"
                 />
                 <p className="text-xs text-muted">
-                  This will be used as the 'auth' parameter in RadioDJ requests
+                  {t('radio.thisWillBeUsedAs')}
                 </p>
               </div>
             )}
@@ -309,7 +310,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
             {config.type === 'mairlist' && (
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-ink">Username (Optional)</Label>
+                  <Label className="text-ink">{t('radio.usernameOptional')}</Label>
                   <Input
                     value={config.username || ''}
                     onChange={(e) => handleConfigChange('username', e.target.value)}
@@ -318,7 +319,7 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-ink">Password (Optional)</Label>
+                  <Label className="text-ink">{t('radio.passwordOptional')}</Label>
                   <Input
                     type="password"
                     value={config.password || ''}
@@ -340,19 +341,19 @@ export const RadioSoftwareConfig: React.FC<RadioSoftwareConfigProps> = ({ onSett
                 {isTestingConnection ? (
                   <>
                     <Loader2 size={16} className="mr-2 animate-spin" />
-                    Testing...
+                    {t('radio.testing')}
                   </>
                 ) : (
                   <>
                     <Wifi size={16} className="mr-2" />
-                    {config.type === 'http' ? 'Send Test Request' : 'Test Connection'}
+                    {config.type === 'http' ? t('radio.sendTestRequest') : t('radio.testConnection')}
                   </>
                 )}
               </Button>
               
               <Button onClick={handleSave} className="flex-1 bg-primary hover:bg-primary/85">
                 <Settings size={16} className="mr-2" />
-                Save Configuration
+                {t('ui.saveConfiguration')}
               </Button>
             </div>
           </>

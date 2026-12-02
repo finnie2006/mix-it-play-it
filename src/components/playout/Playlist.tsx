@@ -7,6 +7,7 @@ import type { DeckSnapshot, NewsStatus } from '@/services/playout/playoutService
 import { planPlaylist, toTopOfHour } from '@/lib/playout/schedule';
 import { dragHasAudio, droppedAudio, pickAudio } from '@/services/playout/pickAudio';
 import { VoiceTrackRecorder } from './VoiceTrackRecorder';
+import { PlaylistsDialog } from './PlaylistsDialog';
 import { StreamDialog } from './StreamDialog';
 import { useT } from '@/i18n/useT';
 import { locale } from '@/i18n/i18n';
@@ -156,6 +157,7 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           >
             {t('playlist.clearAll')}
           </button>
+          <PlaylistsDialog playlist={playlist} className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink" />
           <StreamDialog className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink" />
           <button
             type="button"

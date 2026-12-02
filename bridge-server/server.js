@@ -10,6 +10,7 @@ const { URL } = require('url');
 const os = require('os');
 const integrations = require('./integrations');
 const dashboard = require('./dashboard');
+const discovery = require('./discovery');
 
 // Settings file path
 const SETTINGS_FILE = path.join(__dirname, '..', 'bridge-settings.json');
@@ -1809,6 +1810,15 @@ wss.on('connection', (ws, req) => {
         // Manual mixer validation request
         sendMixerStatus(ws);
         validateMixerConnection();
+      } else if (message.type === 'find_mixers') {
+        // Looks for mixers on the network (the setup wizard's search button)
+        const reply = result => {
+          if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'mixers_found', ...result }));
+        };
+        discovery.findMixers({ port: MIXER_PORT }).then(
+          mixers => reply({ mixers }),
+          error => reply({ mixers: [], error: error.message }),
+        );
       } else if (message.type === 'update_mixer_ip' && message.mixerIP) {
         // Handle mixer IP update from client
         updateMixerIP(message.mixerIP);

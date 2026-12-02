@@ -2508,6 +2508,14 @@ export class PlayoutService {
     return firstUnplayed < 0 ? this.settings.playlist.length : firstUnplayed;
   }
 
+  /** Puts a saved or imported playlist in: in place of what is there, after it, or right after what is loaded. */
+  insertPlaylist(items: PlaylistItem[], how: 'replace' | 'append' | 'next') {
+    if (!items.length) return;
+    const index = how === 'next' ? this.nextInsertIndex() : undefined;
+    if (how === 'replace') this.clearPlaylist();
+    this.addToPlaylist(items, index);
+  }
+
   /** Remembers the playlist before items are removed from it (or one is moved). */
   private rememberPlaylist(itemIds: string[]) {
     if (!itemIds.length) return;
@@ -2616,6 +2624,13 @@ export class PlayoutService {
     const folder = await playoutApi()?.pickFolder();
     if (!folder || this.settings.libraryFolders.includes(folder)) return;
     this.commit({ libraryFolders: [...this.settings.libraryFolders, folder] });
+    await this.rescanLibrary();
+  }
+
+  async setLibraryFolders(folders: string[]) {
+    const { libraryFolders } = this.settings;
+    if (folders.length === libraryFolders.length && folders.every(f => libraryFolders.includes(f))) return;
+    this.commit({ libraryFolders: [...new Set(folders)] });
     await this.rescanLibrary();
   }
 

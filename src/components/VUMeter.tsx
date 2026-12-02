@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { usePeakHold } from '@/hooks/usePeakHold';
 import { CLIP_DB, ChannelStatus, channelLabelClass } from '@/lib/broadcastStatus';
+import { useT } from '@/i18n/useT';
 
 interface VUMeterProps {
   level: number;
@@ -59,6 +60,7 @@ export const VUMeter: React.FC<VUMeterProps> = ({
   hideLabel = false,
   muted = false,
 }) => {
+  const t = useT();
   const [isClassicMode, setIsClassicMode] = useState(false);
   const [clipped, setClipped] = useState(false);
   const [compactScale, setCompactScale] = useState(false);
@@ -210,7 +212,7 @@ export const VUMeter: React.FC<VUMeterProps> = ({
             type="button"
             onClick={() => setClipped(false)}
             className="h-4 px-1 rounded-sm bg-bad text-on-fill text-[9px] font-bold leading-none"
-            title="Clipped. Click to reset."
+            title={t('vu.clippedClickToReset')}
           >
             CLIP
           </button>
@@ -250,7 +252,7 @@ export const VUMeter: React.FC<VUMeterProps> = ({
         </div>
       </div>
 
-      <div className={`text-xs font-mono text-center tabular-nums ${labelOffset} ${valueColorClass}`} title="Peak (held 2 s)">
+      <div className={`text-xs font-mono text-center tabular-nums ${labelOffset} ${valueColorClass}`} title={t('vu.peakHeld2S')}>
         {readout > MIN_DB ? readout.toFixed(1) : '-∞'}
       </div>
     </div>

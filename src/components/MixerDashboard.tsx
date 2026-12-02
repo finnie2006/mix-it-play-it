@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/card';
 import { FaderChannel } from '@/components/FaderChannel';
 import { DynamicsMeterStrip } from '@/components/DynamicsMeterStrip';
 import { ChannelNameMap } from '@/services/settingsService';
+import { useT } from '@/i18n/useT';
 
 interface MixerDashboardProps {
   isConnected: boolean;
@@ -26,6 +27,7 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
   onConfigureChannel,
   channelNames
 }) => {
+  const t = useT();
   // Set channel count based on mixer model
   const maxChannels = mixerModel === 'X-Air 16' ? 12 : 16;
   
@@ -60,9 +62,9 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
     return (
       <Card className="p-8 bg-paper-2 border-rule text-center">
         <div className="text-muted">
-          <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
-          <p>Connect to your {mixerModel} mixer to see live fader values.</p>
-          <p className="text-sm mt-2">Make sure your mixer is connected to the same network and OSC is enabled.</p>
+          <h3 className="text-xl font-semibold mb-2">{t('ui.mixerNotConnected')}</h3>
+          <p>{t('mixerDash.connectToYourMixerTo', { mixerModel: mixerModel ?? '' })}</p>
+          <p className="text-sm mt-2">{t('mixerDash.makeSureYourMixerIs')}</p>
         </div>
       </Card>
     );
@@ -72,10 +74,10 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
     <div className="space-y-6">
       <div className="mb-4">
         <h3 className="text-lg font-semibold text-ink mb-2">
-          {mixerModel} Channels ({maxChannels} channels)
+          {t('mixerDash.channelsChannels', { mixerModel: mixerModel ?? '', maxChannels })}
         </h3>
         <p className="text-sm text-muted">
-          The percentage bars show the current fader positions.
+          {t('mixerDash.thePercentageBarsShowThe')}
         </p>
       </div>
       
@@ -106,10 +108,10 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
 
       <div className="mt-8">
         <h3 className="text-lg font-semibold text-ink mb-4">
-          Dynamics Meters
+          {t('mixerDash.dynamicsMeters')}
         </h3>
         <p className="text-sm text-muted mb-4">
-          Real-time gate and compressor reduction levels for each channel.
+          {t('mixerDash.realTimeGateAndCompressor')}
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {Array.from({ length: maxChannels }, (_, i) => {

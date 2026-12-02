@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.1.1-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.2.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -59,7 +59,8 @@ drives mAirList, RadioDJ or anything with an HTTP API.
   webhooks can follow it to switch an on-air light
 - Silence alarm on Main LR, a bus or chosen channels
 - Broadcast clock for on-air timing
-- Setup wizard that configures software, microphones and players in a few steps
+- Setup wizard that finds the mixer on the network and configures software, microphones, players,
+  audio outputs (with a test tone) and music folders in a few steps
 
 ### Playout
 - Two or three players plus a cartwall, each on its own audio output. On Linux that can
@@ -85,6 +86,8 @@ drives mAirList, RadioDJ or anything with an HTTP API.
   when the file is too old just before it plays, and the app can download it itself
 - Library of your music folders with tags, search and drag & drop; Ctrl+click or Shift+click
   selects several tracks to drag at once
+- Saved playlists: prepare an hour or a day, save it under a name and put it in when needed. Also
+  imports and exports M3U
 - Plays MP3, WAV, FLAC, OGG/Opus, M4A/AAC and WebM
 
 <p align="center">
@@ -212,9 +215,8 @@ All endpoints, the access rules and remote use (with a token) are in
 3. **Connect** the mixer: enter the X-Air's IP address (OSC port 10024) and click *Connect*.
 4. **Run the setup wizard** to choose your playout software (the built-in playout, mAirList,
    RadioDJ or Custom HTTP), microphones and players.
-5. **Playout**: add your music folders in the *Playout* tab, then set each player's output under
-   *Outputs & fader start*. The wizard already linked the mixer channels if you chose the built-in
-   playout; otherwise link them there too.
+5. **Playout**: if you chose the built-in playout, the wizard has set the music folders, outputs and
+   mixer channels. Change them later in the *Playout* tab (*Outputs & fader start*).
 
 Your computer and the mixer must be on the same network. You can find the mixer's IP address in
 X-Air Edit or in your router's DHCP client list.
@@ -269,7 +271,7 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- Release notes: [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
+- Release notes: [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 

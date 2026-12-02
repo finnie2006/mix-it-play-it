@@ -10,23 +10,26 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useToast } from '@/hooks/use-toast';
 import { cloudSyncService, CloudSyncSettings, SyncConfig, SyncServerStatus, MIN_API_KEY_LENGTH, generateApiKey } from '@/services/cloudSyncService';
 import { useServerPlayout } from '@/hooks/useServerPlayout';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 const STATUS_POLL_MS = 2000;
 
 const secondsAgo = (time: number) => {
   const seconds = Math.max(0, Math.round((Date.now() - time) / 1000));
-  return seconds < 2 ? 'just now' : `${seconds}s ago`;
+  return seconds < 2 ? tr('sync.justNow') : tr('sync.sAgo', { seconds });
 };
 
 /** Server mode: whether the sync server runs and which studio computers are connected to it. */
 const ServerConnections: React.FC<{ status: SyncServerStatus | null }> = ({ status }) => {
+  const t = useT();
   if (!status) return null;
   if (!status.running) {
     return (
       <div className="rounded-md border border-rule bg-paper-3 p-3 text-sm text-muted">
         {status.error
-          ? <span className="text-bad">The sync server could not start: {status.error}</span>
-          : 'The sync server is not running. Save the settings to start it (desktop app only).'}
+          ? <span className="text-bad">{t('sync.theSyncServerCouldNot', { error: status.error })}</span>
+          : t('sync.theSyncServerIsNot')}
       </div>
     );
   }
@@ -36,11 +39,11 @@ const ServerConnections: React.FC<{ status: SyncServerStatus | null }> = ({ stat
       <div className="flex items-center justify-between text-sm">
         <span className="flex items-center gap-2 text-ink">
           <span className="h-2 w-2 rounded-full bg-ok" />
-          Server running on port {status.port}
+          {t('sync.serverRunningOnPort', { port: status.port ?? '' })}
         </span>
         <span className="flex items-center gap-1.5 font-medium text-ink">
           <Users size={14} className="text-muted" />
-          {clients.length} {clients.length === 1 ? 'client' : 'clients'} connected
+          {clients.length} {clients.length === 1 ? 'client' : 'clients'}{' '}{t('sync.connected')}
         </span>
       </div>
       {clients.length > 0 ? (
@@ -56,34 +59,36 @@ const ServerConnections: React.FC<{ status: SyncServerStatus | null }> = ({ stat
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted">No clients yet. Clients show up here as soon as they connect with the same API key.</p>
+        <p className="text-xs text-muted">{t('sync.noClientsYetClientsShow')}</p>
       )}
-      <p className="text-xs text-muted">Connected clients can follow this computer's playout in their Playout tab.</p>
+      <p className="text-xs text-muted">{t('sync.connectedClientsCanFollowThis')}</p>
     </div>
   );
 };
 
 /** Client mode: whether the server answers. */
 const ClientConnection: React.FC = () => {
+  const t = useT();
   const view = useServerPlayout();
   if (!view.active) {
-    return <div className="rounded-md border border-rule bg-paper-3 p-3 text-sm text-muted">Save the settings to connect to the server.</div>;
+    return <div className="rounded-md border border-rule bg-paper-3 p-3 text-sm text-muted">{t('sync.saveTheSettingsToConnect')}</div>;
   }
   return (
     <div className={`rounded-md border p-3 text-sm ${view.connected ? 'border-ok bg-ok-soft' : 'border-bad bg-bad-soft'}`}>
       <div className="flex items-center gap-2 text-ink">
         <span className={`h-2 w-2 rounded-full ${view.connected ? 'bg-ok' : 'bg-bad'}`} />
         {view.connected
-          ? <>Connected to <strong>{view.serverName || 'the server'}</strong></>
-          : 'Not connected to the server'}
+          ? <>{t('sync.connectedTo')}{' '}<strong>{view.serverName || t('sync.theServer')}</strong></>
+          : t('sync.notConnectedToTheServer')}
       </div>
       {!view.connected && view.error && <p className="mt-1 text-xs text-ink-2">{view.error}</p>}
-      {view.connected && <p className="mt-1 text-xs text-ink-2">The server's playout is shown in the Playout tab.</p>}
+      {view.connected && <p className="mt-1 text-xs text-ink-2">{t('sync.theServersPlayoutIsShown')}</p>}
     </div>
   );
 };
 
 export const CloudSyncModal: React.FC = () => {
+  const t = useT();
   const [isOpen, setIsOpen] = useState(false);
   const [settings, setSettings] = useState<CloudSyncSettings>(cloudSyncService.getSettings());
   const [isSyncing, setIsSyncing] = useState(false);
@@ -131,8 +136,8 @@ export const CloudSyncModal: React.FC = () => {
       await cloudSyncService.saveSettings(settings);
     } catch (error) {
       toast({
-        title: 'Settings not saved',
-        description: error instanceof Error ? error.message : 'Unknown error',
+        title: t('sync.settingsNotSaved'),
+        description: error instanceof Error ? error.message : t('ui.unknownError'),
         variant: 'destructive',
       });
       return;
@@ -143,8 +148,8 @@ export const CloudSyncModal: React.FC = () => {
     }
 
     toast({
-      title: 'Settings Saved',
-      description: 'Studio Sync settings have been saved.',
+      title: t('ui.settingsSaved'),
+      description: t('sync.studioSyncSettingsHaveBeen'),
     });
 
     setIsOpen(false);
@@ -157,14 +162,14 @@ export const CloudSyncModal: React.FC = () => {
 
     if (success) {
       toast({
-        title: 'Uploaded to the server',
-        description: 'Your configuration has been uploaded successfully.',
+        title: t('sync.uploadedToTheServer'),
+        description: t('sync.yourConfigurationHasBeenUploaded'),
       });
       loadAvailableConfigs();
     } else {
       toast({
-        title: 'Sync Failed',
-        description: 'Failed to upload configuration. Check your settings.',
+        title: t('sync.syncFailed'),
+        description: t('sync.failedToUploadConfigurationCheck'),
         variant: 'destructive',
       });
     }
@@ -180,8 +185,8 @@ export const CloudSyncModal: React.FC = () => {
 
     if (success) {
       toast({
-        title: 'Downloaded from the server',
-        description: 'Configuration downloaded. Page will reload to apply changes.',
+        title: t('sync.downloadedFromTheServer'),
+        description: t('sync.configurationDownloadedPageWillReloa'),
       });
       
       setTimeout(() => {
@@ -189,8 +194,8 @@ export const CloudSyncModal: React.FC = () => {
       }, 2000);
     } else {
       toast({
-        title: 'Sync Failed',
-        description: 'Failed to download configuration. Check your settings.',
+        title: t('sync.syncFailed'),
+        description: t('sync.failedToDownloadConfigurationCheck'),
         variant: 'destructive',
       });
     }
@@ -225,7 +230,7 @@ export const CloudSyncModal: React.FC = () => {
           {/* Device Name */}
           <div className="space-y-2">
             <Label htmlFor="deviceName" className="text-ink">
-              Device Name
+              {t('sync.deviceName')}
             </Label>
             <Input
               id="deviceName"
@@ -235,16 +240,16 @@ export const CloudSyncModal: React.FC = () => {
               className="bg-raise border-rule text-ink"
             />
             <p className="text-xs text-muted">
-              Identify this computer in your studio setup
+              {t('sync.identifyThisComputerInYour')}
             </p>
           </div>
 
           {/* Enable Studio Sync */}
           <div className="flex items-center justify-between">
             <div>
-              <Label className="text-ink">Enable Studio Sync</Label>
+              <Label className="text-ink">{t('sync.enableStudioSync')}</Label>
               <p className="text-xs text-muted">
-                Share settings and the playout between studio computers on this network
+                {t('sync.shareSettingsAndThePlayout')}
               </p>
             </div>
             <Switch
@@ -257,40 +262,40 @@ export const CloudSyncModal: React.FC = () => {
             <>
               {/* Sync Mode Selection */}
               <div className="space-y-2">
-                <Label className="text-ink">Mode</Label>
+                <Label className="text-ink">{t('ui.mode')}</Label>
                 <Select
                   value={settings.mode}
                   onValueChange={(value: 'server' | 'client') => setSettings({ ...settings, mode: value })}
                 >
                   <SelectTrigger className="bg-raise border-rule text-ink">
-                    <SelectValue placeholder="Select mode" />
+                    <SelectValue placeholder={t('sync.selectMode')} />
                   </SelectTrigger>
                   <SelectContent className="bg-raise border-rule">
                     <SelectItem value="server" className="text-ink hover:bg-raise-2">
                       <div className="flex items-center gap-2">
                         <Server size={14} />
-                        <span>Server - Host configs for other computers</span>
+                        <span>{t('sync.serverHostConfigsForOther')}</span>
                       </div>
                     </SelectItem>
                     <SelectItem value="client" className="text-ink hover:bg-raise-2">
                       <div className="flex items-center gap-2">
                         <Cloud size={14} />
-                        <span>Client - Connect to another computer</span>
+                        <span>{t('sync.clientConnectToAnotherComputer')}</span>
                       </div>
                     </SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted">
                   {settings.mode === 'server' 
-                    ? 'Run a sync server on this computer that others can connect to'
-                    : 'Connect to a sync server running on another studio computer'}
+                    ? t('sync.runASyncServerOn')
+                    : t('sync.connectToASyncServer')}
                 </p>
               </div>
 
               {/* API key: required in both modes, must match on server and clients */}
               <div className="space-y-2">
                 <Label htmlFor="apiKey" className="text-ink">
-                  API Key
+                  {t('sync.apiKey')}
                 </Label>
                 <div className="flex gap-2">
                   <Input
@@ -298,7 +303,7 @@ export const CloudSyncModal: React.FC = () => {
                     type={settings.mode === 'server' ? 'text' : 'password'}
                     value={settings.apiKey}
                     onChange={(e) => setSettings({ ...settings, apiKey: e.target.value.trim() })}
-                    placeholder={settings.mode === 'server' ? 'Generate a key, then enter it on every client' : 'Same key as on the server computer'}
+                    placeholder={settings.mode === 'server' ? t('sync.generateAKeyThenEnter') : t('sync.sameKeyAsOnThe')}
                     className="bg-raise border-rule text-ink font-mono"
                     autoComplete="off"
                   />
@@ -309,14 +314,14 @@ export const CloudSyncModal: React.FC = () => {
                       onClick={() => setSettings({ ...settings, apiKey: generateApiKey() })}
                       className="border-rule bg-raise hover:bg-raise-2 text-ink shrink-0"
                     >
-                      <KeyRound size={14} className="mr-1" /> Generate
+                      <KeyRound size={14} className="mr-1" />{' '}{t('sync.generate')}
                     </Button>
                   )}
                 </div>
                 <p className={`text-xs ${settings.apiKey.length >= MIN_API_KEY_LENGTH ? 'text-muted' : 'text-warn'}`}>
                   {settings.apiKey.length >= MIN_API_KEY_LENGTH
-                    ? 'Only computers with this key can read or change the shared configurations.'
-                    : `Required: at least ${MIN_API_KEY_LENGTH} characters.`}
+                    ? t('sync.onlyComputersWithThisKey')
+                    : t('sync.requiredAtLeastCharacters', { MIN_API_KEY_LENGTH })}
                 </p>
               </div>
 
@@ -326,10 +331,9 @@ export const CloudSyncModal: React.FC = () => {
                   {savedServerMode && <ServerConnections status={serverStatus} />}
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <Label className="text-ink">Allow clients to control the playout</Label>
+                      <Label className="text-ink">{t('sync.allowClientsToControlThe')}</Label>
                       <p className="text-xs text-muted">
-                        Clients can then start, stop and fade players, load and reorder the playlist, fire carts and switch automation.
-                        What they do goes on air from this computer.
+                        {t('sync.clientsCanThenStartStop')}
                       </p>
                     </div>
                     <Switch
@@ -339,7 +343,7 @@ export const CloudSyncModal: React.FC = () => {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="serverPort" className="text-ink">
-                      Server Port
+                      {t('sync.serverPort')}
                     </Label>
                     <Input
                       id="serverPort"
@@ -350,7 +354,7 @@ export const CloudSyncModal: React.FC = () => {
                       className="bg-raise border-rule text-ink"
                     />
                     <p className="text-xs text-muted">
-                      Other computers will connect to http://&lt;this-ip&gt;:{settings.serverPort}
+                      {t('sync.otherComputersWillConnectTo', { serverPort: settings.serverPort })}
                     </p>
                   </div>
                 </>
@@ -362,7 +366,7 @@ export const CloudSyncModal: React.FC = () => {
                   {cloudSyncService.getSettings().mode === 'client' && <ClientConnection />}
                   <div className="space-y-2">
                     <Label htmlFor="syncUrl" className="text-ink">
-                      Server Address
+                      {t('sync.serverAddress')}
                     </Label>
                     <Input
                       id="syncUrl"
@@ -372,7 +376,7 @@ export const CloudSyncModal: React.FC = () => {
                       className="bg-raise border-rule text-ink"
                     />
                     <p className="text-xs text-muted">
-                      Enter the IP address and port of the server computer
+                      {t('sync.enterTheIpAddressAnd')}
                     </p>
                   </div>
 
@@ -384,9 +388,9 @@ export const CloudSyncModal: React.FC = () => {
                 <>
                   <div className="flex items-center justify-between">
                     <div>
-                      <Label className="text-ink">Auto Sync</Label>
+                      <Label className="text-ink">{t('sync.autoSync')}</Label>
                       <p className="text-xs text-muted">
-                        Automatically sync at regular intervals
+                        {t('sync.automaticallySyncAtRegularIntervals')}
                       </p>
                     </div>
                     <Switch
@@ -398,7 +402,7 @@ export const CloudSyncModal: React.FC = () => {
                   {settings.autoSync && (
                     <div className="space-y-2">
                       <Label htmlFor="syncInterval" className="text-ink">
-                        Sync Interval (minutes)
+                        {t('sync.syncIntervalMinutes')}
                       </Label>
                       <Input
                         id="syncInterval"
@@ -417,7 +421,7 @@ export const CloudSyncModal: React.FC = () => {
               {/* Sync Actions (Client mode only) */}
               {settings.mode === 'client' && (
                 <div className="space-y-3 pt-4 border-t border-rule">
-                  <Label className="text-ink">Sync Actions</Label>
+                  <Label className="text-ink">{t('sync.syncActions')}</Label>
                   
                   <div className="flex gap-2">
                     <Button
@@ -430,7 +434,7 @@ export const CloudSyncModal: React.FC = () => {
                     ) : (
                       <Upload size={16} className="mr-2" />
                     )}
-                    Upload Configuration
+                    {t('sync.uploadConfiguration')}
                   </Button>
 
                   <Button
@@ -443,7 +447,7 @@ export const CloudSyncModal: React.FC = () => {
                     ) : (
                       <Download size={16} className="mr-2" />
                     )}
-                    Download Latest
+                    {t('sync.downloadLatest')}
                   </Button>
                 </div>
 
@@ -451,11 +455,11 @@ export const CloudSyncModal: React.FC = () => {
                     <div className="flex items-center justify-between gap-2 rounded-md border border-rule bg-paper-3 p-2 text-xs text-ink-2">
                       <span className="flex items-center gap-2">
                         <History size={14} className="text-muted" />
-                        Settings from before downloading "{backupInfo.sourceName}" ({formatDate(new Date(backupInfo.date).getTime())})
+                        {t('sync.settingsFromBeforeDownloading', { sourceName: backupInfo.sourceName, value: formatDate(new Date(backupInfo.date).getTime()) })}
                       </span>
                       <Button size="sm" variant="outline" onClick={() => setConfirmRestore(true)}
                         className="border-rule bg-raise hover:bg-raise-2 text-ink h-7">
-                        Restore
+                        {t('ui.restore')}
                       </Button>
                     </div>
                   )}
@@ -463,7 +467,7 @@ export const CloudSyncModal: React.FC = () => {
                   {/* Available Configurations */}
                   {availableConfigs.length > 0 && (
                   <div className="space-y-3 pt-4 border-t border-rule">
-                    <Label className="text-ink">Available Configurations</Label>
+                    <Label className="text-ink">{t('sync.availableConfigurations')}</Label>
                     
                     <div className="space-y-2 max-h-60 overflow-y-auto">
                       {availableConfigs.map((config) => (
@@ -483,11 +487,11 @@ export const CloudSyncModal: React.FC = () => {
                               className="bg-primary hover:bg-primary/85 text-on-fill"
                             >
                               <Download size={14} className="mr-1" />
-                            Download
+                            {t('sync.download')}
                           </Button>
                         </div>
                         <div className="text-xs text-muted">
-                          Last modified: {formatDate(config.lastModified)}
+                          {t('sync.lastModified', { value: formatDate(config.lastModified) })}
                           </div>
                           <div className="text-xs text-muted mt-1">
                             ID: {config.id.substring(0, 20)}...
@@ -509,14 +513,14 @@ export const CloudSyncModal: React.FC = () => {
               onClick={() => setIsOpen(false)}
               className="border-rule bg-raise hover:bg-raise-2 text-ink"
             >
-              Cancel
+              {t('ui.cancel')}
             </Button>
             <Button
               onClick={handleSaveSettings}
               className="bg-primary hover:bg-primary/85 text-on-fill"
             >
               <Check size={16} className="mr-2" />
-              Save Settings
+              {t('sync.saveSettings')}
             </Button>
           </div>
         </div>
@@ -524,19 +528,19 @@ export const CloudSyncModal: React.FC = () => {
 
       <ConfirmDialog
         open={pendingDownload !== null}
-        title="Replace settings with downloaded configuration?"
+        title={t('sync.replaceSettingsWithDownloadedConfigu')}
         description={
           <>
             <p>
-              Your fader mappings, speaker mute, monitoring, channel names, silence detection and color scheme will be replaced by
+              {t('sync.yourFaderMappingsSpeakerMute')}
               {' '}<strong className="text-ink">
-                {pendingDownload === 'latest' ? 'the most recent configuration on the server' : `"${availableConfigs.find(c => c.id === pendingDownload)?.name ?? pendingDownload}"`}
+                {pendingDownload === 'latest' ? t('sync.theMostRecentConfigurationOn') : `"${availableConfigs.find(c => c.id === pendingDownload)?.name ?? pendingDownload}"`}
               </strong>.
             </p>
-            <p>Your end-user password stays as it is. A backup is kept, so you can restore the current settings afterwards.</p>
+            <p>{t('sync.yourEndUserPasswordStays')}</p>
           </>
         }
-        confirmLabel="Download and replace"
+        confirmLabel={t('sync.downloadAndReplace')}
         onConfirm={handleSyncFromCloud}
         onCancel={() => setPendingDownload(null)}
         busy={isSyncing}
@@ -544,16 +548,16 @@ export const CloudSyncModal: React.FC = () => {
 
       <ConfirmDialog
         open={confirmRestore}
-        title="Restore previous settings?"
-        description={<p>The settings from before the last download come back. The app reloads to apply them.</p>}
-        confirmLabel="Restore"
+        title={t('sync.restorePreviousSettings')}
+        description={<p>{t('sync.theSettingsFromBeforeThe')}</p>}
+        confirmLabel={t('ui.restore')}
         onConfirm={() => {
           try {
             cloudSyncService.restoreBackup();
             window.location.reload();
           } catch (error) {
             setConfirmRestore(false);
-            toast({ title: 'Restore failed', description: error instanceof Error ? error.message : 'Unknown error', variant: 'destructive' });
+            toast({ title: t('ui.restoreFailed'), description: error instanceof Error ? error.message : t('ui.unknownError'), variant: 'destructive' });
           }
         }}
         onCancel={() => setConfirmRestore(false)}

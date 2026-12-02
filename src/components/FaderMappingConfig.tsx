@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { FaderMapping, SettingsService, ChannelNameMap } from '@/services/settingsService';
 import { Plus, Trash2, Volume2, Settings, HelpCircle, Copy, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useT } from '@/i18n/useT';
 
 interface FaderMappingConfigProps {
   mixerModel: 'X-Air 16' | 'X-Air 18';
@@ -22,6 +23,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
   channelNames = {},
   onSettingsUpdate
 }) => {
+  const t = useT();
   const [mappings, setMappings] = useState<FaderMapping[]>(() =>
     SettingsService.loadSettings().faderMappings
   );
@@ -41,8 +43,8 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
     }
 
     toast({
-      title: "Settings Saved",
-      description: "Fader mappings have been saved successfully.",
+      title: t('ui.settingsSaved'),
+      description: t('mapping.faderMappingsHaveBeenSaved'),
     });
   };
 
@@ -89,8 +91,8 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
 
     setEditingMapping(null);
     toast({
-      title: "Mapping Saved",
-      description: "Fader mapping has been configured successfully.",
+      title: t('mapping.mappingSaved'),
+      description: t('mapping.faderMappingHasBeenConfigured'),
     });
   };
 
@@ -111,8 +113,8 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
     }
 
     toast({
-      title: "Mapping Deleted",
-      description: "Fader mapping has been removed.",
+      title: t('mapping.mappingDeleted'),
+      description: t('mapping.faderMappingHasBeenRemoved'),
       variant: "destructive",
     });
   };
@@ -148,8 +150,8 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
     try {
       await navigator.clipboard.writeText(JSON.stringify(bridgeSettings, null, 2));
       toast({
-        title: "JSON Copied!",
-        description: `Configuration with ${mappings.length} fader mappings copied to clipboard. Paste this into bridge-settings.json for bridge-only mode.`,
+        title: t('mapping.jsonCopied'),
+        description: t('mapping.configurationWithFaderMappingsCopied', { length: mappings.length }),
       });
     } catch (_error) {
       // Fallback for browsers that don't support clipboard API
@@ -161,8 +163,8 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
       document.body.removeChild(textArea);
 
       toast({
-        title: "JSON Copied!",
-        description: `Configuration with ${mappings.length} fader mappings copied to clipboard. Paste this into bridge-settings.json for bridge-only mode.`,
+        title: t('mapping.jsonCopied'),
+        description: t('mapping.configurationWithFaderMappingsCopied', { length: mappings.length }),
       });
     }
   };
@@ -205,16 +207,16 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-ink">
           <Volume2 className="text-ok" size={20} />
-          Fader Mappings
+          {t('ui.faderMappings')}
         </CardTitle>
         <CardDescription className="text-ink-2">
-          Configure which faders trigger radio software commands
+          {t('mapping.configureWhichFadersTriggerRadio')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex justify-between items-center">
           <span className="text-sm text-muted">
-            {mappings.length} mapping(s) configured
+            {t('mapping.mappingSConfigured', { length: mappings.length })}
           </span>
           <div className="flex gap-2">
             {mappings.length > 0 && (
@@ -225,12 +227,12 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                 className="border-rule-2 text-ink hover:bg-raise hover:text-ink"
               >
                 <Copy size={16} className="mr-2" />
-                Copy JSON
+                {t('mapping.copyJson')}
               </Button>
             )}
             <Button onClick={handleAddMapping} size="sm" className="bg-primary hover:bg-primary/85">
               <Plus size={16} className="mr-2" />
-              Add Mapping
+              {t('mapping.addMapping')}
             </Button>
           </div>
         </div>
@@ -249,17 +251,17 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                           onCheckedChange={(checked) => handleToggleMapping(mapping.id, checked)}
                         />
                         <span className="font-medium text-ink">
-                          CH {getChannelDisplay(mapping)}
+                          {t('mapping.ch', { value: getChannelDisplay(mapping) })}
                           {mapping.isStereo && " (Stereo)"}
                           {mapping.followChannelName && (
                             <span className="ml-2 text-xs bg-primary text-on-fill px-2 py-1 rounded">
-                              Name-Linked
+                              {t('mapping.nameLinked')}
                             </span>
                           )}
                         </span>
                       </div>
                       <div className="text-sm text-ink-2">
-                        Threshold: {mapping.threshold}%
+                        {t('ui.threshold', { threshold: mapping.threshold })}
                       </div>
                       <div className="text-sm text-ink-2">
                         {mapping.description}
@@ -276,7 +278,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                       variant="outline"
                       className="border-rule text-ink-2 hover:bg-raise-2"
                     >
-                      Edit
+                      {t('mapping.edit')}
                     </Button>
                     <Button
                       onClick={() => handleDeleteMapping(mapping.id)}
@@ -299,15 +301,15 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
               <div className="flex items-start gap-3">
                 <FileText size={20} className="text-info mt-1 shrink-0" />
                 <div className="space-y-2">
-                  <h4 className="font-medium text-info">Bridge-Only Mode Setup</h4>
+                  <h4 className="font-medium text-info">{t('mapping.bridgeOnlyModeSetup')}</h4>
                   <p className="text-sm text-ink-2">
-                    To use these fader mappings in bridge-only mode (headless operation):
+                    {t('mapping.toUseTheseFaderMappings')}
                   </p>
                   <ol className="text-sm text-ink-2 space-y-1 ml-4 list-decimal">
-                    <li>Click "Copy JSON" above to copy the complete configuration</li>
-                    <li>Save it as <code className="bg-raise px-1 rounded text-info">bridge-settings.json</code> in your project folder</li>
-                    <li>Run <code className="bg-raise px-1 rounded text-info">node start-bridge-only.js</code> to start headless mode</li>
-                    <li>The bridge will automatically load your fader mappings and radio settings</li>
+                    <li>{t('mapping.clickCopyJsonAboveTo')}</li>
+                    <li>{t('mapping.saveItAs')}{' '}<code className="bg-raise px-1 rounded text-info">bridge-settings.json</code>{' '}{t('mapping.inYourProjectFolder')}</li>
+                    <li>{t('mapping.run')}{' '}<code className="bg-raise px-1 rounded text-info">node start-bridge-only.js</code>{' '}{t('mapping.toStartHeadlessMode')}</li>
+                    <li>{t('mapping.theBridgeWillAutomaticallyLoad')}</li>
                   </ol>
                 </div>
               </div>
@@ -320,13 +322,13 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
           <Card className="bg-info-soft border-info/50">
             <CardHeader>
               <CardTitle className="text-lg text-ink">
-                {editingMapping.id ? 'Edit' : 'Add'} Fader Mapping
+                {editingMapping.id ? t('mapping.editTitle') : t('mapping.addTitle')}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-ink">Channel</Label>
+                  <Label className="text-ink">{t('ui.channel2')}</Label>
                   <Select
                     value={editingMapping.channel?.toString()}
                     onValueChange={(value) => {
@@ -357,10 +359,10 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                             disabled={wouldBeUsed || isLastChannel}
                             className="text-ink hover:bg-raise-2"
                           >
-                            Channel {channel}
+                            {t('ui.channel', { channel })}
                             {channelName && ` (${channelName})`}
-                            {wouldBeUsed && " (Used)"}
-                            {isLastChannel && " (Can't be stereo)"}
+                            {wouldBeUsed && t('mapping.used')}
+                            {isLastChannel && t('mapping.cantBeStereo')}
                           </SelectItem>
                         );
                       })}
@@ -369,7 +371,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="text-ink">Fade Up Threshold (%)</Label>
+                  <Label className="text-ink">{t('mapping.fadeUpThreshold')}</Label>
                   <Input
                     type="number"
                     min="1"
@@ -395,26 +397,26 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                       }));
                     }}
                   />
-                  <Label className="text-ink">Follow channel name instead of position</Label>
+                  <Label className="text-ink">{t('mapping.followChannelNameInsteadOf')}</Label>
                 </div>
                 
                 {editingMapping.followChannelName && (
                   <div className="ml-6 p-3 bg-raise rounded border border-rule">
                     <div className="flex items-center gap-2 text-sm">
-                      <span className="text-ink-2">Will follow channel:</span>
+                      <span className="text-ink-2">{t('mapping.willFollowChannel')}</span>
                       <span className="font-medium text-ink">
-                        {editingMapping.channelName || channelNames[editingMapping.channel || 1] || 'No name set'}
+                        {editingMapping.channelName || channelNames[editingMapping.channel || 1] || t('mapping.noNameSet')}
                       </span>
                     </div>
                     <p className="text-xs text-muted mt-1">
-                      This mapping will automatically find the channel with this name, even if its position changes between scenes.
+                      {t('mapping.thisMappingWillAutomaticallyFind')}
                     </p>
                   </div>
                 )}
                 
                 {!editingMapping.followChannelName && (
                   <p className="text-xs text-muted">
-                    The mapping will use the selected channel position (traditional behavior).
+                    {t('mapping.theMappingWillUseThe')}
                   </p>
                 )}
               </div>
@@ -424,7 +426,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                   checked={editingMapping.isStereo || false}
                   onCheckedChange={(checked) => setEditingMapping(prev => ({ ...prev, isStereo: checked }))}
                 />
-                <Label className="text-ink">Stereo (uses this channel + next channel)</Label>
+                <Label className="text-ink">{t('mapping.stereoUsesThisChannelNext')}</Label>
               </div>
 
               {/* Listen to mute button */}
@@ -434,12 +436,12 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                   onCheckedChange={(checked) => setEditingMapping(prev => ({ ...prev, listenToMute: checked }))
                   }
                 />
-                <Label className="text-ink">Listen to mute button (Mute = Stop, Unmute = Play)</Label>
+                <Label className="text-ink">{t('mapping.listenToMuteButtonMute')}</Label>
               </div>
               
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Label className="text-ink">Fade Up Command</Label>
+                  <Label className="text-ink">{t('mapping.fadeUpCommand')}</Label>
                   <Dialog open={showCommandExamples} onOpenChange={setShowCommandExamples}>
                     <DialogTrigger asChild>
                       <Button
@@ -448,21 +450,21 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                         className="border-rule-2 text-ink hover:bg-raise hover:text-ink h-6 px-2"
                       >
                         <HelpCircle size={14} className="mr-1" />
-                        Examples
+                        {t('mapping.examples')}
                       </Button>
                     </DialogTrigger>
                     <DialogContent className="bg-paper-2 border-rule text-ink max-w-2xl">
                       <DialogHeader>
-                        <DialogTitle className="text-ink">Command Examples</DialogTitle>
+                        <DialogTitle className="text-ink">{t('mapping.commandExamples')}</DialogTitle>
                         <DialogDescription className="text-ink-2">
-                          Example commands for {radioSoftwareType === 'radiodj' ? 'RadioDJ' : 'mAirList'} automation
+                          {t('mapping.exampleCommandsFor')}{' '}{radioSoftwareType === 'radiodj' ? 'RadioDJ' : 'mAirList'} automation
                         </DialogDescription>
                       </DialogHeader>
                       <div className="space-y-4 max-h-96 overflow-y-auto">
                         {radioSoftwareType === 'radiodj' ? (
                           <div className="space-y-3">
                             <div>
-                              <h4 className="font-semibold text-ok mb-2">Player Controls</h4>
+                              <h4 className="font-semibold text-ok mb-2">{t('mapping.playerControls')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>PlayPlaylist</div>
                                 <div>StopPlayer</div>
@@ -473,7 +475,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                               </div>
                             </div>
                             <div>
-                              <h4 className="font-semibold text-info mb-2">Playlist Management</h4>
+                              <h4 className="font-semibold text-info mb-2">{t('mapping.playlistManagement')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>ClearPlaylist</div>
                                 <div>Loop</div>
@@ -481,7 +483,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                               </div>
                             </div>
                             <div>
-                              <h4 className="font-semibold text-info mb-2">Automation</h4>
+                              <h4 className="font-semibold text-info mb-2">{t('mapping.automation')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>EnableAutomation</div>
                                 <div>DisableAutomation</div>
@@ -490,7 +492,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                               </div>
                             </div>
                             <div>
-                              <h4 className="font-semibold text-warn mb-2">Cart Players</h4>
+                              <h4 className="font-semibold text-warn mb-2">{t('mapping.cartPlayers')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>LoadCart 1,1234</div>
                                 <div>PlayCart 1</div>
@@ -502,7 +504,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                         ) : (
                           <div className="space-y-3">
                             <div>
-                              <h4 className="font-semibold text-ok mb-2">Player Controls</h4>
+                              <h4 className="font-semibold text-ok mb-2">{t('mapping.playerControls')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>PLAYER 1-1 START</div>
                                 <div>PLAYER 1-1 STOP</div>
@@ -513,7 +515,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                               </div>
                             </div>
                             <div>
-                              <h4 className="font-semibold text-info mb-2">Automation</h4>
+                              <h4 className="font-semibold text-info mb-2">{t('mapping.automation')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>AUTOMATION 1 ON</div>
                                 <div>AUTOMATION 1 OFF</div>
@@ -524,7 +526,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                               </div>
                             </div>
                             <div>
-                              <h4 className="font-semibold text-info mb-2">Playlist Operations</h4>
+                              <h4 className="font-semibold text-info mb-2">{t('mapping.playlistOperations')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>PLAYLIST 1 LOAD C:\music\playlist.mlp</div>
                                 <div>PLAYLIST 1 CLEAR</div>
@@ -533,7 +535,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                               </div>
                             </div>
                             <div>
-                              <h4 className="font-semibold text-warn mb-2">Cartwall & Audio</h4>
+                              <h4 className="font-semibold text-warn mb-2">{t('mapping.cartwallAudio')}</h4>
                               <div className="space-y-1 text-sm font-mono bg-paper-3 p-3 rounded">
                                 <div>CARTWALL ALL CLICK</div>
                                 <div>PLAYER 1-1 VOLUME -6</div>
@@ -544,7 +546,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                           </div>
                         )}
                         <div className="text-xs text-muted border-t border-rule pt-3">
-                          <p><strong>Tip:</strong> Commands are case-sensitive. Check your {radioSoftwareType === 'radiodj' ? 'RadioDJ' : 'mAirList'} documentation for complete command reference.</p>
+                          <p><strong>{t('mapping.tip')}</strong>{' '}{t('mapping.commandsAreCaseSensitiveCheck')}{' '}{radioSoftwareType === 'radiodj' ? 'RadioDJ' : 'mAirList'}{' '}{t('mapping.documentationForCompleteCommandRefer')}</p>
                         </div>
                       </div>
                     </DialogContent>
@@ -553,25 +555,25 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                 <Textarea
                   value={editingMapping.command || ''}
                   onChange={(e) => setEditingMapping(prev => ({ ...prev, command: e.target.value }))}
-                  placeholder="e.g., PLAYER 1 PLAY"
+                  placeholder={t('mapping.eGPlayer1Play')}
                   rows={2}
                   className="bg-raise border-rule text-ink"
                 />
               </div>
 
               <div className="space-y-2">
-                <Label className="text-ink">Description</Label>
+                <Label className="text-ink">{t('ui.description')}</Label>
                 <Input
                   value={editingMapping.description || ''}
                   onChange={(e) => setEditingMapping(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="e.g., Main Music Player"
+                  placeholder={t('mapping.eGMainMusicPlayer')}
                   className="bg-raise border-rule text-ink"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-ink">Fade Down Threshold (%) - Optional</Label>
+                  <Label className="text-ink">{t('mapping.fadeDownThresholdOptional')}</Label>
                   <Input
                     type="number"
                     min="0"
@@ -583,11 +585,11 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-ink">Fade Down Command - Optional</Label>
+                  <Label className="text-ink">{t('mapping.fadeDownCommandOptional')}</Label>
                   <Textarea
                     value={editingMapping.fadeDownCommand || ''}
                     onChange={(e) => setEditingMapping(prev => ({ ...prev, fadeDownCommand: e.target.value || undefined }))}
-                    placeholder="e.g., PLAYER 1 STOP"
+                    placeholder={t('mapping.eGPlayer1Stop')}
                     rows={2}
                     className="bg-raise border-rule text-ink"
                   />
@@ -596,10 +598,10 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
 
               <div className="flex gap-2">
                 <Button onClick={handleSaveMapping} className="bg-primary hover:bg-primary/85">
-                  Save Mapping
+                  {t('mapping.saveMapping')}
                 </Button>
                 <Button onClick={() => setEditingMapping(null)} variant="outline" className="border-rule text-ink-2 hover:bg-raise-2">
-                  Cancel
+                  {t('ui.cancel')}
                 </Button>
               </div>
             </CardContent>
@@ -609,7 +611,7 @@ export const FaderMappingConfig: React.FC<FaderMappingConfigProps> = ({
         {mappings.length > 0 && (
           <Button onClick={handleSaveMappings} className="w-full bg-primary hover:bg-primary/85">
             <Settings size={16} className="mr-2" />
-            Save All Mappings
+            {t('mapping.saveAllMappings')}
           </Button>
         )}
       </CardContent>

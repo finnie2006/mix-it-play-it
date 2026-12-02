@@ -3,6 +3,7 @@ import {
   WizardState,
   applyWizard,
   describeChanges,
+  getBackupDates,
   loadInitialWizardState,
   restoreBackup,
   shouldAutoOpenWizard,
@@ -197,6 +198,42 @@ describe('built-in playout', () => {
     restoreBackup();
     expect(links()).toEqual([]);
     expect(playoutService.getSettings().deckCount).toBe(2);
+  });
+});
+
+describe('outputs and music folders', () => {
+  const output = { deviceId: '', channelOffset: 0, pipewire: { sink: 'xr18', offset: 8, label: 'XR18 · USB 9–10' } };
+  const state = (): WizardState => ({
+    ...baseState(), software: 'playout', libraryFolders: ['/music'],
+    players: [{ channel: 9, name: 'PLAYER A', isStereo: true, startCommand: '', stopCommand: '', output }],
+  });
+
+  it('sets them, and the backup brings back what was there', () => {
+    applyWizard(state());
+    expect(playoutService.getSettings().decks.A.output).toEqual(output);
+    expect(playoutService.getSettings().libraryFolders).toEqual(['/music']);
+    restoreBackup();
+    expect(playoutService.getSettings().decks.A.output.pipewire).toBeUndefined();
+    expect(playoutService.getSettings().libraryFolders).toEqual([]);
+  });
+});
+
+describe('backups', () => {
+  it('keeps the last five, and reads the single one older versions kept', () => {
+    localStorage.setItem('setup-wizard-backup', JSON.stringify({ date: 'old', values: {} }));
+    expect(getBackupDates()).toEqual(['old']);
+    for (let i = 0; i < 6; i++) applyWizard(baseState());
+    expect(getBackupDates()).toHaveLength(5);
+    expect(getBackupDates()).not.toContain('old');
+  });
+
+  it('restores the one that is asked for', () => {
+    applyWizard({ ...baseState(), mainLabel: 'FIRST' });
+    const backups = JSON.parse(localStorage.getItem('setup-wizard-backup')!);
+    localStorage.setItem('setup-wizard-backup', JSON.stringify([{ ...backups[0], date: 'b2', values: {} }, { ...backups[0], date: 'b1' }]));
+    restoreBackup('b1');
+    expect(localStorage.getItem('xair-controller-settings')).toBe(backups[0].values['xair-controller-settings']);
+    expect(() => restoreBackup('none')).toThrow();
   });
 });
 

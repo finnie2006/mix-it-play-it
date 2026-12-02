@@ -83,18 +83,18 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
         <div>
           <h2 className="text-2xl font-semibold text-ink mb-2 flex items-center gap-3">
             <Settings className="text-muted" size={28} />
-            Configuration
+            {t('ui.configuration')}
           </h2>
-          <p className="text-ink-2">Configure radio software integration, fader mappings, and speaker mute</p>
+          <p className="text-ink-2">{t('config.configureRadioSoftwareIntegrationFad')}</p>
         </div>
         <div className="flex gap-2 items-center">
-          <Button variant="outline" className="flex items-center gap-2" onClick={() => void handleBackup()} title="Download complete backup (all settings, scenes and the playout; includes saved passwords)">
+          <Button variant="outline" className="flex items-center gap-2" onClick={() => void handleBackup()} title={t('config.downloadCompleteBackupAllSettings')}>
             <Download size={16} />
-            Backup All Settings
+            {t('config.backupAllSettings')}
           </Button>
-          <Button variant="outline" className="flex items-center gap-2" onClick={handleImportClick} title="Import settings backup (supports both new and legacy formats)">
+          <Button variant="outline" className="flex items-center gap-2" onClick={handleImportClick} title={t('config.importSettingsBackupSupportsBoth')}>
             <Upload size={16} />
-            Import Backup
+            {t('config.importBackup')}
           </Button>
           {window.electronAPI?.backup && (
             <Button variant="outline" className="flex items-center gap-2" onClick={() => void window.electronAPI?.backup?.openFolder()} title={t('backup.openFolderTitle')}>
@@ -116,31 +116,31 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
         <TabsList className="grid w-full grid-cols-8 bg-paper-2 border-rule">
           <TabsTrigger value="radio" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Radio size={16} />
-            Radio Software
+            {t('config.radioSoftware')}
           </TabsTrigger>
           <TabsTrigger value="faders" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Volume2 size={16} />
-            Fader Mappings
+            {t('ui.faderMappings')}
           </TabsTrigger>
           <TabsTrigger value="speakers" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <VolumeX size={16} />
-            Speaker Mute
+            {t('config.speakerMute')}
           </TabsTrigger>
           <TabsTrigger value="channels" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Tag size={16} />
-            Channel Names
+            {t('config.channelNames')}
           </TabsTrigger>
           <TabsTrigger value="processing" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Sliders size={16} />
-            Processing
+            {t('config.processing')}
           </TabsTrigger>
           <TabsTrigger value="monitor" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Headphones size={16} />
-            Monitor
+            {t('config.monitor')}
           </TabsTrigger>
           <TabsTrigger value="scenes" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Film size={16} />
-            Scenes
+            {t('config.scenes')}
           </TabsTrigger>
           <TabsTrigger value="companion" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Gamepad2 size={16} />

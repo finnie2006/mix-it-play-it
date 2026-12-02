@@ -9,12 +9,14 @@ import { BANDS, formatFrequency } from '@/lib/rta/bands';
 import { cn } from '@/lib/utils';
 import { SEVERITY_STYLES } from './severity';
 import { MixerEqApply } from './MixerEqApply';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 const RATING_LABEL: Record<FlatnessRating, string> = {
-  excellent: 'Excellent',
-  good: 'Good',
-  fair: 'Fair',
-  poor: 'Poor',
+  get excellent() { return tr('rta.excellent'); },
+  get good() { return tr('rta.good'); },
+  get fair() { return tr('rta.fair'); },
+  get poor() { return tr('rta.poor'); },
 };
 
 const signed = (db: number, digits = 1) => `${db > 0 ? '+' : ''}${db.toFixed(digits)}`;
@@ -54,13 +56,13 @@ const FindingCard: React.FC<{ finding: Finding }> = ({ finding }) => {
 };
 
 function eqAsText(analysis: AnalysisResult): string {
-  const lines = ['Parametric EQ (bus/main feeding the speakers):'];
-  if (analysis.highPassHz) lines.push(`  Low cut: ${analysis.highPassHz} Hz`);
+  const lines = [tr('rta.parametricEqBusMainFeeding')];
+  if (analysis.highPassHz) lines.push(tr('rta.lowCutHz', { highPassHz: analysis.highPassHz }));
   analysis.peq.forEach((f, i) =>
     lines.push(`  Band ${i + 1}: PEQ ${formatFrequency(f.frequency)}  ${signed(f.gainDb)} dB  Q ${f.q.toFixed(1)}`),
   );
-  if (analysis.peq.length === 0) lines.push('  No corrections needed');
-  lines.push('', '31-band GEQ:');
+  if (analysis.peq.length === 0) lines.push(tr('rta.noCorrectionsNeeded'));
+  lines.push('', tr('rta.31BandGeq'));
   analysis.geq.forEach((gain, i) => {
     if (gain !== 0) lines.push(`  ${formatFrequency(BANDS[i].nominal)}: ${signed(gain)} dB`);
   });
@@ -68,6 +70,7 @@ function eqAsText(analysis: AnalysisResult): string {
 }
 
 export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }) => {
+  const t = useT();
   const { toast } = useToast();
   const summaryStyle = SEVERITY_STYLES[analysis.summary.severity];
   const SummaryIcon = summaryStyle.icon;
@@ -76,9 +79,9 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
   const copyEq = async () => {
     try {
       await navigator.clipboard.writeText(eqAsText(analysis));
-      toast({ title: 'EQ settings copied', description: 'Paste them into your notes or show log.' });
+      toast({ title: t('rta.eqSettingsCopied'), description: t('rta.pasteThemIntoYourNotes') });
     } catch {
-      toast({ title: 'Copy failed', description: 'Clipboard access is not available.', variant: 'destructive' });
+      toast({ title: t('ui.copyFailed'), description: t('rta.clipboardAccessIsNotAvailable'), variant: 'destructive' });
     }
   };
 
@@ -110,21 +113,21 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
           </div>
           {hasAnalysis && (
             <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-              <Metric label="RMS deviation" value={`${analysis.rmsDeviationDb.toFixed(1)} dB`} />
-              <Metric label="Within ±3 dB" value={`${analysis.bandsWithinTolerance}/${analysis.bandsAnalysed}`} hint="bands" />
+              <Metric label={t('rta.rmsDeviation')} value={`${analysis.rmsDeviationDb.toFixed(1)} dB`} />
+              <Metric label={t('rta.within3Db')} value={`${analysis.bandsWithinTolerance}/${analysis.bandsAnalysed}`} hint="bands" />
               <Metric
-                label="Usable range"
+                label={t('rta.usableRange')}
                 value={`${formatFrequency(analysis.lowCutoffHz).replace(' ', '')}–${formatFrequency(analysis.highCutoffHz).replace(' ', '')}`}
-                hint="−6 dB points"
+                hint={t('rta.6DbPoints')}
               />
-              <Metric label="Tilt" value={`${signed(analysis.tiltDbPerOctave)} dB`} hint="per octave" />
+              <Metric label={t('rta.tilt')} value={`${signed(analysis.tiltDbPerOctave)} dB`} hint={t('rta.perOctave')} />
             </div>
           )}
         </Card>
 
         {analysis.findings.length > 0 && (
           <div className="space-y-2">
-            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">What to do</h3>
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted">{t('rta.whatToDo')}</h3>
             {analysis.findings.map(finding => (
               <FindingCard key={finding.id} finding={finding} />
             ))}
@@ -137,32 +140,32 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-muted" />
-              <h3 className="font-semibold text-ink">Suggested EQ</h3>
+              <h3 className="font-semibold text-ink">{t('rta.suggestedEq')}</h3>
             </div>
             <Button variant="outline" size="sm" onClick={copyEq} className="bg-paper-2 border-rule text-ink hover:bg-raise hover:text-ink">
               <ClipboardCopy />
-              Copy
+              {t('ui.copy')}
             </Button>
           </div>
           <p className="mb-3 text-xs text-muted">
-            Apply on the bus or Main LR that feeds these speakers — not on the mic channels. Re-measure after every change.
+            {t('rta.applyOnTheBusOr')}
           </p>
 
           <Tabs defaultValue="peq">
             <TabsList className="grid w-full grid-cols-2 bg-paper-3">
-              <TabsTrigger value="peq" className="data-[state=active]:bg-raise data-[state=active]:text-ink">Parametric (6-band)</TabsTrigger>
-              <TabsTrigger value="geq" className="data-[state=active]:bg-raise data-[state=active]:text-ink">31-band GEQ</TabsTrigger>
+              <TabsTrigger value="peq" className="data-[state=active]:bg-raise data-[state=active]:text-ink">{t('rta.parametric6Band')}</TabsTrigger>
+              <TabsTrigger value="geq" className="data-[state=active]:bg-raise data-[state=active]:text-ink">{t('rta.31BandGeq2')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="peq" className="mt-3">
               {analysis.peq.length === 0 && !analysis.highPassHz ? (
-                <p className="py-6 text-center text-sm text-muted">No EQ corrections needed.</p>
+                <p className="py-6 text-center text-sm text-muted">{t('rta.noEqCorrectionsNeeded')}</p>
               ) : (
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-[11px] uppercase tracking-wider text-muted">
                       <th className="pb-2 font-medium">Band</th>
-                      <th className="pb-2 font-medium">Freq</th>
+                      <th className="pb-2 font-medium">{t('rta.freq')}</th>
                       <th className="pb-2 text-right font-medium">Gain</th>
                       <th className="pb-2 text-right font-medium">Q</th>
                     </tr>
@@ -170,7 +173,7 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
                   <tbody className="font-mono tabular-nums">
                     {analysis.highPassHz && (
                       <tr className="border-t border-rule">
-                        <td className="py-1.5 font-sans text-ink-2">Low cut</td>
+                        <td className="py-1.5 font-sans text-ink-2">{t('rta.lowCut')}</td>
                         <td className="py-1.5 text-ink">{analysis.highPassHz} Hz</td>
                         <td className="py-1.5 text-right text-muted">—</td>
                         <td className="py-1.5 text-right text-muted">—</td>
@@ -193,7 +196,7 @@ export const RTAFeedback: React.FC<{ analysis: AnalysisResult }> = ({ analysis }
             </TabsContent>
 
             <TabsContent value="geq" className="mt-3">
-              <div className="flex h-36 items-stretch gap-px" aria-label="31-band GEQ suggestion">
+              <div className="flex h-36 items-stretch gap-px" aria-label={t('rta.31BandGeqSuggestion')}>
                 {analysis.geq.map((gain, i) => {
                   const height = `${(Math.abs(gain) / 12) * 50}%`;
                   return (

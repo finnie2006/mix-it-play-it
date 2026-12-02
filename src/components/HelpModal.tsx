@@ -11,85 +11,84 @@ import { Button } from "@/components/ui/button";
 import { HelpCircle, Radio, Volume2, Activity, Settings } from 'lucide-react';
 import { UpdateCheck } from '@/components/UpdateNotice';
 import { localBridgePort } from '@/lib/bridgePort';
+import { useT } from '@/i18n/useT';
 
 export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: string }) => {
+  const t = useT();
   return (
     <Dialog>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" className={triggerClassName}>
           <HelpCircle size={16} />
-          Help
+          {t('help.help')}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto bg-paper-3 border-rule">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-ink">
             <Radio className="text-ok" size={24} />
-            X-Air Radio Control - Help & Information
+            {t('help.xAirRadioControlHelp')}
           </DialogTitle>
           <DialogDescription className="text-muted">
-            Professional X-Air mixer control for radio broadcasting
+            {t('help.professionalXAirMixerControl')}
           </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-6">
           <div>
-            <h3 className="text-lg font-semibold mb-2 text-ink">Getting Started</h3>
+            <h3 className="text-lg font-semibold mb-2 text-ink">{t('help.gettingStarted')}</h3>
             <ol className="list-decimal list-inside space-y-1 text-sm text-ink-2">
-              <li>Connect your X-Air 16 or X-Air 18 mixer to your network</li>
-              <li>Enter your mixer's IP address in the connection panel</li>
-              <li>Click "Connect to Mixer" to establish connection</li>
-              <li>Configure your fader mappings in the Configuration tab</li>
-              <li>Start using the mixer controls and VU meters</li>
+              <li>{t('help.connectYourXAir16')}</li>
+              <li>{t('help.enterYourMixersIpAddress')}</li>
+              <li>{t('help.clickConnectToMixerTo')}</li>
+              <li>{t('help.configureYourFaderMappingsIn')}</li>
+              <li>{t('help.startUsingTheMixerControls')}</li>
             </ol>
           </div>
 
           <div>
             <h3 className="text-lg font-semibold mb-2 flex items-center gap-2 text-ink">
               <Volume2 size={18} />
-              Mixer Dashboard
+              {t('help.mixerDashboard')}
             </h3>
             <p className="text-sm text-ink-2">
-              Control your mixer channels with real-time fader and mute controls. 
-              Supports both X-Air 16 (16 channels) and X-Air 18 (18 channels) models.
+              {t('help.controlYourMixerChannelsWith')}
             </p>
           </div>
 
           <div>
             <h3 className="text-lg font-semibold mb-2 flex items-center gap-2 text-ink">
               <Activity size={18} />
-              VU Meters & Clock
+              {t('help.vuMetersClock')}
             </h3>
             <p className="text-sm text-ink-2">
-              Monitor audio levels in real-time with professional VU meters. 
-              Includes integrated clock display for radio broadcast timing.
+              {t('help.monitorAudioLevelsInReal')}
             </p>
           </div>
 
           <div>
             <h3 className="text-lg font-semibold mb-2 flex items-center gap-2 text-ink">
               <Settings size={18} />
-              Configuration
+              {t('ui.configuration')}
             </h3>
             <p className="text-sm text-ink-2">
-              Set up fader mappings for radio automation software integration. 
-              Configure which mixer channels correspond to your automation players.
+              {t('help.setUpFaderMappingsFor')}
             </p>
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold mb-2 text-ink">Technical Information</h3>
+            <h3 className="text-lg font-semibold mb-2 text-ink">{t('help.technicalInformation')}</h3>
             <div className="text-sm space-y-1 text-ink-2">
-              <p><strong>OSC Port:</strong> 10024 (mixer communication)</p>
-              <p><strong>WebSocket Port:</strong> {localBridgePort()} (API server)</p>
-              <p><strong>Local OSC Port:</strong> 10023 (bridge)</p>
+              <p><strong>{t('help.oscPort')}</strong>{' '}{t('help.10024MixerCommunication')}</p>
+              <p><strong>{t('help.websocketPort')}</strong> {t('help.apiServer', { value: localBridgePort() })}</p>
+              <p><strong>{t('help.localOscPort')}</strong>{' '}{t('help.10023Bridge')}</p>
               <UpdateCheck />
             </div>
           </div>
 
           <div className="pt-4 border-t border-rule">
             <p className="text-xs text-muted text-center">
-              © {new Date().getFullYear()} X-Air Radio Control. All rights reserved.
+              {t('help.xAirRadioControlAll', { value: new Date().getFullYear() })}
             </p>
           </div>
         </div>

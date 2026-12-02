@@ -40,6 +40,8 @@ import { ChartView, RTAChart } from './RTAChart';
 import { RTAFeedback } from './RTAFeedback';
 import { LevelMeter } from './LevelMeter';
 import { SEVERITY_STYLES } from './severity';
+import { useT } from '@/i18n/useT';
+import { t as tr } from '@/i18n/i18n';
 
 const NOISE_FLOOR_SECONDS = 3;
 const POSITION_SECONDS = 6;
@@ -120,6 +122,7 @@ const fieldClass = 'bg-paper-3 border-rule text-ink';
 const selectContentClass = 'bg-paper-2 border-rule text-ink';
 
 export const RTAAnalyzer: React.FC = () => {
+  const t = useT();
   const { toast } = useToast();
   const [engine] = useState(() => new RTAEngine());
 
@@ -217,7 +220,7 @@ export const RTAAnalyzer: React.FC = () => {
       setCapture(null);
       setInputActive(false);
       setLevel({ rmsDbfs: -Infinity, peakDbfs: -Infinity, snrDb: null });
-      toast({ title: 'Measurement input stopped', description: reason, variant: 'destructive' });
+      toast({ title: tr('rta.measurementInputStopped'), description: reason, variant: 'destructive' });
       }),
     [engine, toast],
   );
@@ -237,7 +240,7 @@ export const RTAAnalyzer: React.FC = () => {
       setCapture(null);
       if (state.kind === 'noise') {
         setNoiseFloorDb(levelsDb);
-        toast({ title: 'Noise floor captured', description: 'Now start the pink noise and measure your positions.' });
+        toast({ title: tr('rta.noiseFloorCaptured'), description: tr('rta.nowStartThePinkNoise') });
       } else {
         setPositions(prev => [...prev, { id: Date.now(), levelsDb }]);
         setView('deviation');
@@ -299,12 +302,12 @@ export const RTAAnalyzer: React.FC = () => {
       console.error('Failed to start measurement input:', error);
       setInputActive(false);
       toast({
-        title: 'Could not open the measurement mic',
+        title: t('rta.couldNotOpenTheMeasurement'),
         description: error instanceof Error && error.name === 'NotAllowedError'
-          ? 'Microphone access was denied. Allow it in your system privacy settings.'
+          ? t('rta.microphoneAccessWasDeniedAllow')
           : nativeSourceName(deviceId) && error instanceof Error
             ? error.message
-            : 'Check that the device is connected and not in use by another application.',
+            : t('rta.checkThatTheDeviceIs'),
         variant: 'destructive',
       });
     }
@@ -341,7 +344,7 @@ export const RTAAnalyzer: React.FC = () => {
       setNoiseActive(true);
     } catch (error) {
       console.error('Failed to start pink noise:', error);
-      toast({ title: 'Could not start pink noise', description: 'The audio output is not available.', variant: 'destructive' });
+      toast({ title: t('rta.couldNotStartPinkNoise'), description: t('rta.theAudioOutputIsNot'), variant: 'destructive' });
     }
   };
 
@@ -351,8 +354,8 @@ export const RTAAnalyzer: React.FC = () => {
       setOutputDeviceId(deviceId);
     } catch (error) {
       toast({
-        title: 'Could not switch output',
-        description: error instanceof Error ? error.message : 'Unknown error',
+        title: t('rta.couldNotSwitchOutput'),
+        description: error instanceof Error ? error.message : t('ui.unknownError'),
         variant: 'destructive',
       });
     }
@@ -377,11 +380,11 @@ export const RTAAnalyzer: React.FC = () => {
     try {
       const parsed = parseCalibrationFile(file.name, await file.text());
       setCalibration(parsed);
-      toast({ title: 'Calibration loaded', description: `${parsed.name} (${parsed.points.length} points)` });
+      toast({ title: t('rta.calibrationLoaded'), description: t('rta.points', { name: parsed.name, length: parsed.points.length }) });
     } catch (error) {
       toast({
-        title: 'Invalid calibration file',
-        description: error instanceof Error ? error.message : 'Could not read the file.',
+        title: t('rta.invalidCalibrationFile'),
+        description: error instanceof Error ? error.message : t('rta.couldNotReadTheFile'),
         variant: 'destructive',
       });
     }
@@ -429,15 +432,15 @@ export const RTAAnalyzer: React.FC = () => {
         <div>
           <h2 className="flex items-center gap-2 text-xl font-semibold text-ink">
             <AudioLines className="h-5 w-5 text-muted" />
-            Room &amp; Speaker Analyzer
+            {t('rta.roomSpeakerAnalyzer')}
           </h2>
           <p className="text-sm text-muted">
-            1/3-octave real-time analyzer with pink noise, measurement-mic calibration and EQ guidance.
+            {t('rta.13OctaveRealTime')}
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
-          <StatusPill active={inputActive} icon={Mic} label="Mic" />
-          <StatusPill active={noiseActive} icon={Waves} label="Pink noise" />
+          <StatusPill active={inputActive} icon={Mic} label={t('rta.mic')} />
+          <StatusPill active={noiseActive} icon={Waves} label={t('rta.pinkNoise')} />
           <StatusPill active={positions.length > 0} icon={Crosshair} label={`${positions.length} position${positions.length === 1 ? '' : 's'}`} />
         </div>
       </div>
@@ -455,44 +458,44 @@ export const RTAAnalyzer: React.FC = () => {
         {/* Controls */}
         <div className="space-y-4">
           <Card className="bg-paper-2 border-rule p-4">
-            <SectionTitle icon={Mic} title="Measurement mic" step={1} />
+            <SectionTitle icon={Mic} title={t('rta.measurementMic')} step={1} />
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted">Input device</Label>
+                <Label className="text-xs text-muted">{t('rta.inputDevice')}</Label>
                 <Select value={inputDeviceId} onValueChange={handleInputDeviceChange} disabled={inputs.length === 0 && nativeSources.length === 0}>
                   <SelectTrigger className={fieldClass}>
-                    <SelectValue placeholder="No input devices found" />
+                    <SelectValue placeholder={t('rta.noInputDevicesFound')} />
                   </SelectTrigger>
                   <SelectContent className={selectContentClass}>
                     {nativeSources.map(source => (
                       <SelectItem key={nativeValue(source)} value={nativeValue(source)}>
                         {source.kind === 'playback'
-                          ? `${source.description}: playback to device (all ${source.channels} USB returns)`
-                          : `${source.description} (all ${source.channels} channels)`}
+                          ? t('rta.playbackToDeviceAllUsb', { description: source.description, channels: source.channels })
+                          : t('rta.allChannels', { description: source.description, channels: source.channels })}
                       </SelectItem>
                     ))}
                     {inputs.map((device, i) => (
                       <SelectItem key={deviceValue(device, i, 'input')} value={deviceValue(device, i, 'input')}>
-                        {deviceLabel(device, i, 'Input')}{nativeSources.length > 0 ? ' (2 channels)' : ''}
+                        {deviceLabel(device, i, t('ui.input'))}{nativeSources.length > 0 ? t('rta.2Channels') : ''}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {nativeSources.length > 0 && !nativeSourceName(inputDeviceId) && (
                   <p className="text-xs text-warn">
-                    This route only delivers USB channels 1–2. Pick an "all channels" input to measure on any other channel.
+                    {t('rta.thisRouteOnlyDeliversUsb')}
                   </p>
                 )}
                 {selectedNative?.kind === 'playback' && (
                   <p className="text-xs text-muted">
-                    Measures what the computer sends to the mixer (e.g. a channel with source USB 1/2), before the mixer's EQ and dynamics.
+                    {t('rta.measuresWhatTheComputerSends')}
                   </p>
                 )}
               </div>
 
               {inputActive && inputChannelCount > 1 && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted">{isPlayback ? 'USB return' : 'Mic channel'} ({inputChannelCount} available)</Label>
+                  <Label className="text-xs text-muted">{isPlayback ? t('rta.usbReturn') : t('rta.micChannel')}{' '}{t('rta.available', { inputChannelCount })}</Label>
                   <Select value={String(inputChannel)} onValueChange={handleInputChannelChange}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
@@ -500,10 +503,10 @@ export const RTAAnalyzer: React.FC = () => {
                     <SelectContent className={selectContentClass}>
                       {Array.from({ length: inputChannelCount }, (_, i) => (
                         <SelectItem key={i} value={String(i)}>
-                          {isPlayback ? 'USB return' : 'Channel'} {i + 1}
+                          {isPlayback ? t('rta.usbReturn') : t('ui.channel2')} {i + 1}
                         </SelectItem>
                       ))}
-                      <SelectItem value="mix">All channels (average)</SelectItem>
+                      <SelectItem value="mix">{t('rta.allChannelsAverage')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -514,7 +517,7 @@ export const RTAAnalyzer: React.FC = () => {
                 className={cn('w-full', inputActive ? 'bg-raise hover:bg-raise-2 text-ink' : 'bg-primary hover:bg-primary/85 text-on-fill')}
               >
                 {inputActive ? <MicOff /> : <Mic />}
-                {inputActive ? 'Stop mic input' : 'Start mic input'}
+                {inputActive ? t('rta.stopMicInput') : t('rta.startMicInput')}
               </Button>
 
               <LevelMeter rmsDbfs={level.rmsDbfs} peakDbfs={level.peakDbfs} active={inputActive} />
@@ -523,17 +526,17 @@ export const RTAAnalyzer: React.FC = () => {
                 <div className="flex min-w-0 items-center gap-2 text-sm">
                   <FileAudio className="h-4 w-4 shrink-0 text-muted" />
                   <span className={cn('truncate', calibration ? 'text-ink' : 'text-muted')}>
-                    {calibration ? calibration.name : 'No calibration file'}
+                    {calibration ? calibration.name : t('rta.noCalibrationFile')}
                   </span>
                 </div>
                 {calibration ? (
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted hover:text-ink hover:bg-raise" onClick={() => setCalibration(null)} aria-label="Remove calibration">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted hover:text-ink hover:bg-raise" onClick={() => setCalibration(null)} aria-label={t('rta.removeCalibration')}>
                     <X />
                   </Button>
                 ) : (
                   <Button variant="ghost" size="sm" className="h-7 text-ink-2 hover:text-ink hover:bg-raise" onClick={() => fileInputRef.current?.click()}>
                     <Upload />
-                    Load
+                    {t('ui.load')}
                   </Button>
                 )}
                 <input ref={fileInputRef} type="file" accept=".txt,.cal,.frd,.csv" className="hidden" onChange={handleCalibrationFile} />
@@ -542,21 +545,21 @@ export const RTAAnalyzer: React.FC = () => {
           </Card>
 
           <Card className="bg-paper-2 border-rule p-4">
-            <SectionTitle icon={Waves} title="Test signal" step={2} />
+            <SectionTitle icon={Waves} title={t('rta.testSignal')} step={2} />
             <div className="space-y-4">
               <Button
                 onClick={toggleNoise}
                 className={cn('w-full text-on-fill', noiseActive ? 'bg-bad hover:bg-bad/85' : 'bg-primary hover:bg-primary/85')}
               >
                 {noiseActive ? <Square /> : <Play />}
-                {noiseActive ? 'Stop pink noise' : 'Start pink noise'}
+                {noiseActive ? t('rta.stopPinkNoise') : t('rta.startPinkNoise')}
               </Button>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="flex items-center gap-1.5 text-xs text-muted">
                     <Volume2 className="h-3.5 w-3.5" />
-                    Output level
+                    {t('rta.outputLevel')}
                   </Label>
                   <span className="font-mono text-xs tabular-nums text-ink">
                     {noiseLevelDb} dB{noiseOutputDbfs !== null && <span className="text-muted"> · {noiseOutputDbfs.toFixed(0)} dBFS RMS</span>}
@@ -566,8 +569,8 @@ export const RTAAnalyzer: React.FC = () => {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted">Speaker</Label>
-                <div className="grid grid-cols-3 gap-1 rounded-md border border-rule bg-paper-3 p-1" role="radiogroup" aria-label="Pink noise routing">
+                <Label className="text-xs text-muted">{t('rta.speaker')}</Label>
+                <div className="grid grid-cols-3 gap-1 rounded-md border border-rule bg-paper-3 p-1" role="radiogroup" aria-label={t('rta.pinkNoiseRouting')}>
                   {(['left', 'both', 'right'] as const).map(option => (
                     <button
                       key={option}
@@ -587,7 +590,7 @@ export const RTAAnalyzer: React.FC = () => {
 
               {outputs.length > 0 && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted">Output device</Label>
+                  <Label className="text-xs text-muted">{t('rta.outputDevice')}</Label>
                   <Select value={outputDeviceId} onValueChange={handleOutputDeviceChange}>
                     <SelectTrigger className={fieldClass}>
                       <SelectValue />
@@ -595,7 +598,7 @@ export const RTAAnalyzer: React.FC = () => {
                     <SelectContent className={selectContentClass}>
                       {outputs.map((device, i) => (
                         <SelectItem key={deviceValue(device, i, 'output')} value={deviceValue(device, i, 'output')}>
-                          {deviceLabel(device, i, 'Output')}
+                          {deviceLabel(device, i, t('ui.output'))}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -606,10 +609,10 @@ export const RTAAnalyzer: React.FC = () => {
           </Card>
 
           <Card className="bg-paper-2 border-rule p-4">
-            <SectionTitle icon={Activity} title="Analysis settings" />
+            <SectionTitle icon={Activity} title={t('rta.analysisSettings')} />
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted">Target curve</Label>
+                <Label className="text-xs text-muted">{t('rta.targetCurve')}</Label>
                 <Select value={targetId} onValueChange={value => setTargetId(value as TargetCurveId)}>
                   <SelectTrigger className={fieldClass}>
                     <SelectValue />
@@ -625,7 +628,7 @@ export const RTAAnalyzer: React.FC = () => {
                 <p className="text-xs text-muted">{target.description}</p>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted">Live averaging</Label>
+                <Label className="text-xs text-muted">{t('rta.liveAveraging')}</Label>
                 <Select value={averaging} onValueChange={value => setAveraging(value as AveragingMode)}>
                   <SelectTrigger className={fieldClass}>
                     <SelectValue />
@@ -650,8 +653,8 @@ export const RTAAnalyzer: React.FC = () => {
               <div className="inline-flex rounded-md border border-rule bg-paper-3 p-1" role="tablist">
                 {(
                   [
-                    ['spectrum', 'Spectrum'],
-                    ['deviation', 'Deviation from target'],
+                    ['spectrum', t('rta.spectrum')],
+                    ['deviation', t('rta.deviationFromTarget')],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -684,13 +687,13 @@ export const RTAAnalyzer: React.FC = () => {
             />
             <p className="mt-2 text-xs text-muted">
               {view === 'spectrum' || !analysis
-                ? 'Band levels in dBFS. Pink noise through a perfect system shows as a flat line.'
-                : 'Bars show deviation from the target; the dashed line predicts the response with the suggested EQ.'}
+                ? t('rta.bandLevelsInDbfsPink')
+                : t('rta.barsShowDeviationFromThe')}
             </p>
           </Card>
 
           <Card className="bg-paper-2 border-rule p-4">
-            <SectionTitle icon={Crosshair} title="Measure" step={3}>
+            <SectionTitle icon={Crosshair} title={t('rta.measure')} step={3}>
               {(positions.length > 0 || noiseFloorDb) && (
                 <Button variant="ghost" size="sm" onClick={clearMeasurements} className="h-8 text-muted hover:text-ink hover:bg-raise">
                   <RotateCcw />
@@ -701,9 +704,9 @@ export const RTAAnalyzer: React.FC = () => {
 
             <div className="grid gap-3 md:grid-cols-2">
               <div className="rounded-lg border border-rule bg-paper-3 p-3">
-                <div className="mb-1 text-sm font-medium text-ink">Noise floor <span className="font-normal text-muted">(optional)</span></div>
+                <div className="mb-1 text-sm font-medium text-ink">{t('rta.noiseFloor')}{' '}<span className="font-normal text-muted">{t('rta.optional')}</span></div>
                 <p className="mb-3 text-xs text-muted">
-                  With pink noise off, measure the room's background noise so noisy bands are ignored.
+                  {t('rta.withPinkNoiseOffMeasure')}
                 </p>
                 <Button
                   size="sm"
@@ -712,16 +715,16 @@ export const RTAAnalyzer: React.FC = () => {
                   disabled={!inputActive || noiseActive || capture !== null}
                   onClick={() => startCapture('noise')}
                 >
-                  {noiseFloorDb ? 'Re-capture noise floor' : `Capture noise floor (${NOISE_FLOOR_SECONDS} s)`}
+                  {noiseFloorDb ? t('rta.reCaptureNoiseFloor') : t('rta.captureNoiseFloorS', { NOISE_FLOOR_SECONDS })}
                 </Button>
-                {noiseActive && inputActive && <p className="mt-2 text-xs text-warn">Stop the pink noise first.</p>}
+                {noiseActive && inputActive && <p className="mt-2 text-xs text-warn">{t('rta.stopThePinkNoiseFirst')}</p>}
                 {capture?.kind === 'noise' && <Progress value={capture.progress} className="mt-3 h-1.5" />}
               </div>
 
               <div className="rounded-lg border border-rule bg-paper-3 p-3">
-                <div className="mb-1 text-sm font-medium text-ink">Listening positions</div>
+                <div className="mb-1 text-sm font-medium text-ink">{t('rta.listeningPositions')}</div>
                 <p className="mb-3 text-xs text-muted">
-                  Capture 3–5 positions around the listening spot. Results are power-averaged.
+                  {t('rta.capture35PositionsAround')}
                 </p>
                 <Button
                   size="sm"
@@ -730,7 +733,7 @@ export const RTAAnalyzer: React.FC = () => {
                   onClick={() => startCapture('position')}
                 >
                   <Crosshair />
-                  {capture?.kind === 'position' ? 'Measuring…' : `Capture position ${positions.length + 1} (${POSITION_SECONDS} s)`}
+                  {capture?.kind === 'position' ? t('rta.measuring') : t('rta.capturePositionS', { value: positions.length + 1, POSITION_SECONDS })}
                 </Button>
                 {capture?.kind === 'position' && <Progress value={capture.progress} className="mt-3 h-1.5" />}
                 {positions.length > 0 && (
@@ -741,7 +744,7 @@ export const RTAAnalyzer: React.FC = () => {
                         <button
                           onClick={() => setPositions(prev => prev.filter(p => p.id !== position.id))}
                           className="rounded-full p-0.5 text-muted hover:bg-raise hover:text-ink"
-                          aria-label={`Remove position ${i + 1}`}
+                          aria-label={t('rta.removePosition', { i: i + 1 })}
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -759,13 +762,13 @@ export const RTAAnalyzer: React.FC = () => {
         <RTAFeedback analysis={analysis} />
       ) : (
         <Card className="bg-paper-2 border-rule p-6">
-          <h3 className="mb-3 font-semibold text-ink">How to measure</h3>
+          <h3 className="mb-3 font-semibold text-ink">{t('rta.howToMeasure')}</h3>
           <ol className="grid gap-3 text-sm text-ink-2 md:grid-cols-2 xl:grid-cols-4">
             {[
-              ['Set up the mic', 'Measurement mic on a stand at ear height at the listening position, pointing at the speakers. Load its calibration file.'],
-              ['Check the noise floor', 'With everything quiet and pink noise off, capture the noise floor.'],
-              ['Play pink noise', 'Raise the level until the status bar is green: −35 to −15 dBFS on the mic, at least 15 dB above the room noise.'],
-              ['Capture positions', 'Capture 3–5 positions 30–50 cm apart. You get a verdict, causes and EQ suggestions below.'],
+              [t('rta.setUpTheMic'), t('rta.measurementMicOnAStand')],
+              [t('rta.checkTheNoiseFloor'), t('rta.withEverythingQuietAndPink')],
+              [t('rta.playPinkNoise'), t('rta.raiseTheLevelUntilThe')],
+              [t('rta.capturePositions'), t('rta.capture35Positions30')],
             ].map(([title, text], i) => (
               <li key={title} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-raise text-xs font-semibold text-ink">{i + 1}</span>
@@ -795,18 +798,19 @@ const StatusPill: React.FC<{ active: boolean; icon: React.ElementType; label: st
 );
 
 const ChartLegend: React.FC<{ view: ChartView; hasMeasurement: boolean; hasNoiseFloor: boolean }> = ({ view, hasMeasurement, hasNoiseFloor }) => {
+  const t = useT();
   const items: Array<[string, string]> =
     view === 'spectrum' || !hasMeasurement
       ? [
           ['bg-primary', 'Live'],
-          ...(hasMeasurement ? ([['bg-warn', 'Measured avg'], ['bg-ok', 'Target ±3 dB']] as Array<[string, string]>) : []),
-          ...(hasNoiseFloor ? ([['bg-rule-2', 'Noise floor']] as Array<[string, string]>) : []),
+          ...(hasMeasurement ? ([['bg-warn', t('rta.measuredAvg')], ['bg-ok', t('rta.target3Db')]] as Array<[string, string]>) : []),
+          ...(hasNoiseFloor ? ([['bg-rule-2', t('rta.noiseFloor')]] as Array<[string, string]>) : []),
         ]
       : [
           ['bg-ok', '≤ 3 dB'],
           ['bg-warn', '3–6 dB'],
           ['bg-bad', '> 6 dB'],
-          ['bg-primary', 'After EQ'],
+          ['bg-primary', t('rta.afterEq')],
         ];
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">

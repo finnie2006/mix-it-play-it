@@ -11,6 +11,7 @@ import { Capture, startCapture } from '@/services/playout/voiceCapture';
 import { usePlayout } from '@/hooks/usePlayout';
 import { useToast } from '@/hooks/use-toast';
 import { VoiceInputSelect } from './VoiceInputSelect';
+import { useT } from '@/i18n/useT';
 
 const FIELD = 'border-rule bg-raise text-ink';
 const ITEM = 'text-ink hover:bg-raise-2';
@@ -33,6 +34,7 @@ interface VoiceTrackRecorderProps {
  * which the players need for their countdowns) and puts it in the playlist.
  */
 export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecorded }) => {
+  const t = useT();
   const playout = usePlayout();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<'next' | 'end'>('next');
@@ -60,25 +62,25 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
     setLevel(0);
     const { samples, sampleRate } = await current.capture.stop();
     if (samples.length < sampleRate / 2) {
-      toast({ title: 'Too short', description: 'The recording was shorter than half a second.' });
+      toast({ title: t('voiceRec.tooShort'), description: t('voiceRec.theRecordingWasShorterThan') });
       return;
     }
     const wav = encodeWav([samples], sampleRate);
     setResult({ wav, url: URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })), seconds: samples.length / sampleRate });
-  }, [toast]);
+  }, [toast, t]);
 
   const start = async () => {
     discard();
     try {
       const started = await startCapture(playout.settings.voiceInput, reason => {
-        toast({ title: 'Recording stopped', description: reason, variant: 'destructive' });
+        toast({ title: t('voiceRec.recordingStopped'), description: reason, variant: 'destructive' });
         void finish();
       });
       capture.current = { capture: started, startedAt: Date.now() };
       setElapsed(0);
       setRecording(true);
     } catch (error) {
-      toast({ title: 'Cannot record', description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+      toast({ title: t('voiceRec.cannotRecord'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
     }
   };
 
@@ -126,7 +128,7 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
       // Straight on to placing it between the items around it
       onRecorded?.(item);
     } catch (error) {
-      toast({ title: 'Not saved', description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
+      toast({ title: t('voiceRec.notSaved'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
     } finally {
       setSaving(false);
     }
@@ -140,37 +142,36 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
         <button
           type="button"
           disabled={!desktop}
-          title={desktop ? 'Record a voice track' : 'Voice tracks need the desktop app'}
+          title={desktop ? t('voiceRec.recordAVoiceTrack') : t('voiceRec.voiceTracksNeedTheDesktop')}
           className="flex items-center gap-1 rounded px-2 py-1 text-sm text-muted hover:bg-raise-2 hover:text-ink disabled:opacity-40"
         >
-          <Mic size={15} /> Voice track
+          <Mic size={15} />{' '}{t('ui.voiceTrack')}
         </button>
       </DialogTrigger>
       <DialogContent className="max-w-lg border-rule bg-paper-2 text-ink">
         <DialogHeader>
-          <DialogTitle>Record a voice track</DialogTitle>
+          <DialogTitle>{t('voiceRec.recordAVoiceTrack')}</DialogTitle>
           <DialogDescription className="text-ink-2">
-            Saved on this computer and added to the playlist; then the voice track editor opens to place it between the items
-            around it.
+            {t('voiceRec.savedOnThisComputerAnd')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-1.5">
-          <Label>Input</Label>
+          <Label>{t('ui.input')}</Label>
           <VoiceInputSelect value={playout.settings.voiceInput} onChange={input => playoutService.setVoiceInput(input)} disabled={recording} />
           <p className="text-xs text-muted">
-            On Linux a multichannel interface (XR18) is listed per USB channel: pick the channel of your microphone.
+            {t('voiceRec.onLinuxAMultichannelInterface')}
           </p>
         </div>
 
         <div className="flex items-center gap-4 rounded-md border border-rule p-4">
           {recording ? (
             <Button onClick={() => void finish()} className="gap-2 bg-bad text-on-fill hover:opacity-90">
-              <Square size={14} /> Stop
+              <Square size={14} />{' '}{t('ui.stop')}
             </Button>
           ) : (
             <Button onClick={() => void start()} className="gap-2" disabled={saving}>
-              <Circle size={14} className="fill-current text-bad" /> {result ? 'Record again' : 'Record'}
+              <Circle size={14} className="fill-current text-bad" /> {result ? t('voiceRec.recordAgain') : 'Record'}
             </Button>
           )}
           <span className={`font-mono text-2xl tabular-nums ${recording ? 'text-bad' : 'text-ink-2'}`}>
@@ -189,20 +190,20 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
             <audio src={result.url} controls className="w-full" />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Select value={place} onValueChange={v => setPlace(v as 'next' | 'end')}>
-                <SelectTrigger className={`${FIELD} w-56`} aria-label="Where in the playlist">
+                <SelectTrigger className={`${FIELD} w-56`} aria-label={t('voiceRec.whereInThePlaylist')}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="border-rule bg-paper-2">
-                  <SelectItem value="next" className={ITEM}>As the next item</SelectItem>
-                  <SelectItem value="end" className={ITEM}>At the end of the playlist</SelectItem>
+                  <SelectItem value="next" className={ITEM}>{t('voiceRec.asTheNextItem')}</SelectItem>
+                  <SelectItem value="end" className={ITEM}>{t('voiceRec.atTheEndOfThe')}</SelectItem>
                 </SelectContent>
               </Select>
               <div className="flex gap-2">
                 <Button variant="outline" className="border-rule bg-raise text-ink hover:bg-raise-2 hover:text-ink" onClick={discard}>
-                  Discard
+                  {t('voiceRec.discard')}
                 </Button>
                 <Button onClick={() => void save()} disabled={saving}>
-                  {saving ? 'Saving…' : 'Add and edit'}
+                  {saving ? t('voiceRec.saving') : t('voiceRec.addAndEdit')}
                 </Button>
               </div>
             </div>

@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useT } from '@/i18n/useT';
 
 interface MonitorConfigProps {
   isConnected: boolean;
@@ -49,6 +50,7 @@ const MONITOR_SOURCES = [
 ];
 
 export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => {
+  const t = useT();
   const [wsConnected, setWsConnected] = useState(false);
   const [settings, setSettings] = useState<MonitorSettings>({
     source: 1, // Default to Main LR
@@ -161,10 +163,10 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
     sendOSC('/config/solo/source', [{ type: 'i', value: source }]);
     setSettings((prev) => ({ ...prev, source }));
     
-    const sourceName = MONITOR_SOURCES.find((s) => s.value === source)?.label || 'Unknown';
+    const sourceName = MONITOR_SOURCES.find((s) => s.value === source)?.label || t('monitor.unknown');
     toast({
-      title: 'Monitor Source Changed',
-      description: `Now monitoring: ${sourceName}`,
+      title: t('monitor.monitorSourceChanged'),
+      description: t('monitor.nowMonitoring', { sourceName }),
     });
   };
 
@@ -225,8 +227,8 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
       <Card className="p-8 bg-paper-2 border-rule text-center">
         <div className="text-muted">
           <Headphones className="mx-auto mb-4" size={48} />
-          <h3 className="text-xl font-semibold mb-2">Mixer Not Connected</h3>
-          <p>Connect to your X-Air mixer to configure monitor output.</p>
+          <h3 className="text-xl font-semibold mb-2">{t('ui.mixerNotConnected')}</h3>
+          <p>{t('monitor.connectToYourXAir')}</p>
         </div>
       </Card>
     );
@@ -237,12 +239,12 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Headphones size={20} className="text-muted" />
-          <h3 className="text-lg font-semibold text-ink">Monitor / Headphone Output</h3>
+          <h3 className="text-lg font-semibold text-ink">{t('monitor.monitorHeadphoneOutput')}</h3>
         </div>
 
         <Badge variant={wsConnected ? 'default' : 'destructive'} className="gap-1">
           <div className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-ok' : 'bg-bad'}`} />
-          {wsConnected ? 'Connected' : 'Disconnected'}
+          {wsConnected ? t('ui.connected') : t('ui.disconnected')}
         </Badge>
       </div>
 
@@ -252,7 +254,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
           {/* Source Selection */}
           <div>
             <Label className="text-ink-2 mb-3 block text-base font-semibold">
-              Monitor Source
+              {t('monitor.monitorSource')}
             </Label>
             <Select
               value={String(settings.source)}
@@ -270,7 +272,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
               </SelectContent>
             </Select>
             <p className="text-sm text-muted mt-2">
-              Select what you want to hear in your headphones/monitors
+              {t('monitor.selectWhatYouWantTo')}
             </p>
           </div>
 
@@ -278,7 +280,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
           <div>
             <div className="flex items-center justify-between mb-3">
               <Label className="text-ink-2 text-base font-semibold">
-                Monitor Level
+                {t('monitor.monitorLevel')}
               </Label>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-ink-2">
@@ -291,7 +293,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                   className="gap-2"
                 >
                   {settings.mute ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                  {settings.mute ? 'Muted' : 'On'}
+                  {settings.mute ? t('monitor.muted') : t('monitor.on')}
                 </Button>
               </div>
             </div>
@@ -343,7 +345,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
           {settings.dim && (
             <div className="bg-raise p-4 rounded-lg border border-rule">
               <Label className="text-ink-2 mb-2 block">
-                Dim Attenuation: {settings.dimAttenuation.toFixed(1)} dB
+                {t('monitor.dimAttenuationDb', { value: settings.dimAttenuation.toFixed(1) })}
               </Label>
               <Slider
                 value={[settings.dimAttenuation]}
@@ -366,11 +368,11 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
 
       {/* Advanced Settings */}
       <Card className="p-6 bg-paper-2 border-rule">
-        <h4 className="text-ink font-semibold mb-4">Solo/Monitor Tap Points</h4>
+        <h4 className="text-ink font-semibold mb-4">{t('monitor.soloMonitorTapPoints')}</h4>
         <div className="space-y-4">
           {/* Channel Solo Mode */}
           <div>
-            <Label className="text-ink-2 mb-2 block">Channel Solo Mode</Label>
+            <Label className="text-ink-2 mb-2 block">{t('monitor.channelSoloMode')}</Label>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 onClick={() => setChannelMode(0)}
@@ -381,7 +383,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                     : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
-                PFL (Pre-Fader)
+                {t('monitor.pflPreFader')}
               </Button>
               <Button
                 onClick={() => setChannelMode(1)}
@@ -392,19 +394,19 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                     : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
-                AFL (After-Fader)
+                {t('monitor.aflAfterFader')}
               </Button>
             </div>
             <p className="text-xs text-muted mt-1">
               {settings.channelMode === 0
-                ? 'PFL: Monitor before fader/mute (useful for cueing)'
-                : 'AFL: Monitor after fader/mute (hear what goes to output)'}
+                ? t('monitor.pflMonitorBeforeFaderMute')
+                : t('monitor.aflMonitorAfterFaderMute')}
             </p>
           </div>
 
           {/* Bus Solo Mode */}
           <div>
-            <Label className="text-ink-2 mb-2 block">Bus Solo Mode</Label>
+            <Label className="text-ink-2 mb-2 block">{t('monitor.busSoloMode')}</Label>
             <div className="grid grid-cols-2 gap-2">
               <Button
                 onClick={() => setBusMode(0)}
@@ -415,7 +417,7 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                     : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
-                PFL (Pre-Fader)
+                {t('monitor.pflPreFader')}
               </Button>
               <Button
                 onClick={() => setBusMode(1)}
@@ -426,13 +428,13 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
                     : 'bg-raise border-rule text-ink-2 hover:bg-raise-2'
                 }
               >
-                AFL (After-Fader)
+                {t('monitor.aflAfterFader')}
               </Button>
             </div>
             <p className="text-xs text-muted mt-1">
               {settings.busMode === 0
-                ? 'PFL: Monitor bus before fader/mute'
-                : 'AFL: Monitor bus after fader/mute'}
+                ? t('monitor.pflMonitorBusBeforeFader')
+                : t('monitor.aflMonitorBusAfterFader')}
             </p>
           </div>
         </div>
@@ -440,13 +442,13 @@ export const MonitorConfig: React.FC<MonitorConfigProps> = ({ isConnected }) => 
 
       {/* Info Panel */}
       <div className="text-xs text-muted bg-paper-2 p-3 rounded border border-rule">
-        <p className="font-medium mb-1 text-ink-2">Monitor Output Tips:</p>
+        <p className="font-medium mb-1 text-ink-2">{t('monitor.monitorOutputTips')}</p>
         <ul className="list-disc list-inside space-y-0.5">
-          <li>Use "Main LR" to monitor what's going to the audience</li>
-          <li>Use "LR + PFL" to hear channels you solo while still hearing the main mix</li>
-          <li>Bus monitoring is useful for checking aux sends (headphone mixes, streaming, etc.)</li>
-          <li>Dim temporarily reduces volume without changing your level setting</li>
-          <li>PFL is great for cueing tracks before they go live</li>
+          <li>{t('monitor.useMainLrToMonitor')}</li>
+          <li>{t('monitor.useLrPflToHear')}</li>
+          <li>{t('monitor.busMonitoringIsUsefulFor')}</li>
+          <li>{t('monitor.dimTemporarilyReducesVolumeWithout')}</li>
+          <li>{t('monitor.pflIsGreatForCueing')}</li>
         </ul>
       </div>
     </div>

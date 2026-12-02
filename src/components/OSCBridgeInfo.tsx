@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Terminal, Info, CheckCircle } from 'lucide-react';
 import { localBridgePort } from '@/lib/bridgePort';
+import { useT } from '@/i18n/useT';
 
 interface OSCBridgeInfoProps {
   mixerIP: string;
@@ -16,6 +17,7 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
   mixerIP, 
   onBridgeConfigured 
 }) => {
+  const t = useT();
   const showInstructions = true;
 
   const handleConfigureBridge = () => {
@@ -32,25 +34,25 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
       <Alert className="border-warn/20 bg-warn-soft">
         <Info className="h-4 w-4 text-warn" />
         <AlertDescription className="text-warn">
-          <strong>X-Air Bridge Required:</strong> X-Air mixers use UDP OSC protocol. Web browsers need a bridge server to communicate with the mixer.
+          <strong>{t('bridgeInfo.xAirBridgeRequired')}</strong>{' '}{t('bridgeInfo.xAirMixersUseUdp')}
         </AlertDescription>
       </Alert>
 
       <Card className="p-6 bg-paper-2 border-rule">
         <div className="flex items-center gap-3 mb-4">
           <Terminal className="text-muted" size={24} />
-          <h3 className="text-xl font-semibold text-ink">Setup OSC Bridge Server</h3>
+          <h3 className="text-xl font-semibold text-ink">{t('bridgeInfo.setupOscBridgeServer')}</h3>
         </div>
 
         {showInstructions && (
           <div className="space-y-4">
             <div className="p-4 bg-paper-3 rounded-lg">
               <h4 className="font-semibold text-ink mb-3 flex items-center gap-2">
-                <Badge>Step 1</Badge>
-                Install Dependencies
+                <Badge>{t('bridgeInfo.step1')}</Badge>
+                {t('bridgeInfo.installDependencies')}
               </h4>
               <div className="space-y-2">
-                <p className="text-sm text-ink-2">Navigate to the bridge server directory:</p>
+                <p className="text-sm text-ink-2">{t('bridgeInfo.navigateToTheBridgeServer')}</p>
                 <code className="block p-2 bg-paper-3 rounded text-ok font-mono text-sm">
                   cd bridge-server
                 </code>
@@ -62,34 +64,34 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
 
             <div className="p-4 bg-paper-3 rounded-lg">
               <h4 className="font-semibold text-ink mb-3 flex items-center gap-2">
-                <Badge>Step 2</Badge>
-                Start Bridge Server
+                <Badge>{t('bridgeInfo.step2')}</Badge>
+                {t('bridgeInfo.startBridgeServer')}
               </h4>
               <div className="space-y-2">
-                <p className="text-sm text-ink-2">Run with your mixer IP ({mixerIP}):</p>
+                <p className="text-sm text-ink-2">{t('bridgeInfo.runWithYourMixerIp', { mixerIP })}</p>
                 <code className="block p-2 bg-paper-3 rounded text-ok font-mono text-sm">
                   MIXER_IP={mixerIP} npm start
                 </code>
                 <p className="text-xs text-muted mt-1">
-                  The bridge will run on localhost:{localBridgePort()} and connect to your mixer at {mixerIP}:10024
+                  {t('bridgeInfo.theBridgeWillRunOn', { value: localBridgePort(), mixerIP })}
                 </p>
               </div>
             </div>
 
             <div className="p-4 bg-paper-3 rounded-lg">
               <h4 className="font-semibold text-ink mb-3 flex items-center gap-2">
-                <Badge>Step 3</Badge>
-                Configure Web App
+                <Badge>{t('bridgeInfo.step3')}</Badge>
+                {t('bridgeInfo.configureWebApp')}
               </h4>
               <div className="space-y-2">
-                <p className="text-sm text-ink-2">Once the bridge is running, configure this app:</p>
+                <p className="text-sm text-ink-2">{t('bridgeInfo.onceTheBridgeIsRunning')}</p>
                 <Button 
                   onClick={handleConfigureBridge}
                   className="bg-primary hover:bg-primary/85"
                   size="sm"
                 >
                   <CheckCircle size={16} className="mr-2" />
-                  Use Bridge (localhost:{localBridgePort()})
+                  {t('bridgeInfo.useBridgeLocalhost', { value: localBridgePort() })}
                 </Button>
               </div>
             </div>
@@ -97,8 +99,7 @@ export const OSCBridgeInfo: React.FC<OSCBridgeInfoProps> = ({
             <Alert className="border-info/20 bg-info-soft">
               <Terminal className="h-4 w-4 text-info" />
               <AlertDescription className="text-muted">
-                <strong>Note:</strong> Make sure your X-Air mixer and computer are on the same network. 
-                The mixer should be accessible at {mixerIP} and have OSC enabled (default).
+                <strong>{t('bridgeInfo.note')}</strong>{' '}{t('bridgeInfo.makeSureYourXAir', { mixerIP })}
               </AlertDescription>
             </Alert>
           </div>
