@@ -462,6 +462,14 @@ export class PlayoutService {
     });
   }
 
+  /** The players in use whose fader start is on, with the mixer channel it listens to now. */
+  faderStartChannels(): Array<{ id: DeckId; channel: number }> {
+    return this.deckIds().flatMap(id => {
+      const channel = this.linkedChannel(this.settings.decks[id].faderStart);
+      return channel === null ? [] : [{ id, channel }];
+    });
+  }
+
   getSnapshot(): PlayoutSnapshot {
     const decks = {} as Record<DeckId, DeckSnapshot>;
     for (const id of DECK_IDS) decks[id] = this.deckSnapshot(id);

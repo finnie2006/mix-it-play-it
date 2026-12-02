@@ -9,6 +9,8 @@ import {
   validateWizard,
 } from './setupWizardService';
 import { SettingsService } from './settingsService';
+import { playoutService } from './playout/playoutService';
+import { DECK_IDS, defaultPlayoutSettings } from '@/lib/playout/model';
 
 const baseState = (): WizardState => ({
   ...loadInitialWizardState(),
@@ -25,6 +27,10 @@ const handMadeMapping = {
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
+  // The playout keeps its settings in memory between tests
+  playoutService.setDeckCount(2);
+  for (const id of DECK_IDS) playoutService.updateDeckSettings(id, { faderStart: defaultPlayoutSettings().decks[id].faderStart });
+  localStorage.clear();
 });
 
 describe('validateWizard', () => {
@@ -117,6 +123,74 @@ describe('applyWizard', () => {
     expect(localStorage.getItem('xair-controller-settings')).toBe(before.settings);
     expect(localStorage.getItem('channel-names')).toBe(before.names);
     expect(localStorage.getItem('advancedSettings')).toBe(before.advanced);
+  });
+});
+
+describe('built-in playout', () => {
+  const player = (channel: number, name: string) => ({ channel, name, isStereo: true, startCommand: '', stopCommand: '' });
+  const playoutState = (): WizardState => ({
+    ...baseState(), software: 'playout', players: [player(9, 'PLAYER A'), player(11, 'PLAYER B')],
+  });
+  const links = () => playoutService.faderStartChannels();
+
+  it('links the players to the faders and turns the other software off', () => {
+    SettingsService.updateRadioSoftware({ type: 'mairlist', host: 'pc', port: 9300, enabled: true });
+    SettingsService.updateFaderMappings([handMadeMapping]);
+    applyWizard(playoutState());
+    expect(links()).toEqual([{ id: 'A', channel: 9 }, { id: 'B', channel: 11 }]);
+    expect(SettingsService.loadSettings().radioSoftware).toMatchObject({ type: 'mairlist', host: 'pc', enabled: false });
+    expect(SettingsService.loadSettings().faderMappings.map(m => m.channel)).toEqual([14]);
+    expect(describeChanges(playoutState()).newMappingCount).toBe(0);
+  });
+
+  it('keeps Custom HTTP on next to the playout', () => {
+    SettingsService.updateRadioSoftware({ type: 'http', host: '', port: 0, enabled: true, urlTemplate: 'http://ha/{command}' });
+    applyWizard(playoutState());
+    expect(SettingsService.loadSettings().radioSoftware).toMatchObject({ type: 'http', enabled: true });
+    expect(loadInitialWizardState().software).toBe('playout');
+  });
+
+  it('starts again from the linked players, also when only B is linked', () => {
+    playoutService.updateDeckSettings('B', { faderStart: { enabled: true, channel: 3 } });
+    const state = loadInitialWizardState();
+    expect(state.software).toBe('playout');
+    expect(state.players).toMatchObject([{ channel: 3, deck: 'B' }]);
+    applyWizard(state);
+    expect(links()).toEqual([{ id: 'B', channel: 3 }]);
+  });
+
+  it('switches on player C for a third player and refuses a fourth', () => {
+    const state = playoutState();
+    state.players.push(player(13, 'PLAYER C'));
+    applyWizard(state);
+    expect(links()).toContainEqual({ id: 'C', channel: 13 });
+    state.players.push(player(15, 'PLAYER 4'));
+    expect(validateWizard(state)).toContain('The built-in playout has at most 3 players.');
+  });
+
+  it('keeps a link that follows the channel name, until the channel changes', () => {
+    playoutService.updateDeckSettings('A', { faderStart: { enabled: true, channel: 9, followChannelName: true, channelName: 'PC' } });
+    applyWizard(playoutState());
+    expect(playoutService.getSettings().decks.A.faderStart.followChannelName).toBe(true);
+    const moved = playoutState();
+    moved.players[0].channel = 13;
+    applyWizard(moved);
+    expect(playoutService.getSettings().decks.A.faderStart).toMatchObject({ channel: 13, followChannelName: false });
+  });
+
+  it('releases the channels when other software takes them over', () => {
+    applyWizard(playoutState());
+    applyWizard(baseState()); // mAirList on channel 9
+    expect(links()).toEqual([{ id: 'B', channel: 11 }]);
+  });
+
+  it('is undone with the backup', () => {
+    const state = playoutState();
+    state.players.push(player(13, 'PLAYER C'));
+    applyWizard(state);
+    restoreBackup();
+    expect(links()).toEqual([]);
+    expect(playoutService.getSettings().deckCount).toBe(2);
   });
 });
 

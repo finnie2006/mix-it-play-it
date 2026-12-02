@@ -207,9 +207,11 @@ All endpoints, the access rules and remote use (with a token) are in
 
    On uninstall it asks whether to keep your settings, as-run logs and voice tracks.
 3. **Connect** the mixer: enter the X-Air's IP address (OSC port 10024) and click *Connect*.
-4. **Run the setup wizard** to choose your playout software, microphones and players.
-5. **Playout**: add your music folders in the *Playout* tab, then set each player's output and
-   mixer channel under *Outputs & fader start*.
+4. **Run the setup wizard** to choose your playout software (the built-in playout, mAirList,
+   RadioDJ or Custom HTTP), microphones and players.
+5. **Playout**: add your music folders in the *Playout* tab, then set each player's output under
+   *Outputs & fader start*. The wizard already linked the mixer channels if you chose the built-in
+   playout; otherwise link them there too.
 
 Your computer and the mixer must be on the same network. You can find the mixer's IP address in
 X-Air Edit or in your router's DHCP client list.

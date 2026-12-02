@@ -1,9 +1,12 @@
 import { FaderMapping, SettingsService, SpeakerMuteConfig } from './settingsService';
 import { channelNamingService, type ChannelName } from './channelNamingService';
 import { bridgeClient } from './bridgeClient';
+import { playoutService } from './playout/playoutService';
+import { DECK_IDS, type DeckCount, type DeckId, type FaderStartLink } from '@/lib/playout/model';
 
+// 'playout' is the app's own playout: players start by fader start instead of fader mappings.
 // 'http' keeps the Custom HTTP settings from the Radio Software tab (the wizard does not edit them)
-export type WizardSoftware = 'mairlist' | 'radiodj' | 'http' | 'none';
+export type WizardSoftware = 'playout' | 'mairlist' | 'radiodj' | 'http' | 'none';
 export type MappingMode = 'merge' | 'replace';
 
 export interface WizardMic {
@@ -17,6 +20,8 @@ export interface WizardPlayer {
   isStereo: boolean;
   startCommand: string;
   stopCommand: string;
+  /** Built-in playout: the player (A, B, C) this already is. */
+  deck?: DeckId;
 }
 
 export interface WizardState {
@@ -53,7 +58,7 @@ const BACKUP_KEY = 'setup-wizard-backup';
 const DONE_KEY = 'setup-wizard-done';
 const BACKED_UP_KEYS = [SETTINGS_KEY, CHANNEL_NAMES_KEY, ADVANCED_KEY];
 
-export const DEFAULT_PORTS: Record<Exclude<WizardSoftware, 'none' | 'http'>, number> = {
+export const DEFAULT_PORTS: Record<Exclude<WizardSoftware, 'playout' | 'none' | 'http'>, number> = {
   mairlist: 9300,
   radiodj: 8090,
 };
@@ -69,6 +74,15 @@ export const defaultPlayerCommands = (software: WizardSoftware, playerNumber: nu
   }
 };
 
+/** Built-in playout: which player each wizard player is. Players beyond A–C get none. */
+export const playoutDecks = (players: WizardPlayer[]): Array<DeckId | undefined> => {
+  const free = DECK_IDS.filter(id => !players.some(p => p.deck === id));
+  return players.map(p => p.deck ?? free.shift());
+};
+
+/** Players start and stop by commands to other software (fader mappings). */
+export const sendsCommands = (software: WizardSoftware) => software !== 'none' && software !== 'playout';
+
 export const clampName = (name: string) => name.slice(0, MAX_NAME_LENGTH);
 
 /** Channels a player occupies on the mixer (stereo uses the next channel too). */
@@ -79,7 +93,10 @@ export const loadInitialWizardState = (): WizardState => {
   const settings = SettingsService.loadSettings();
   const advanced = readJson<Record<string, unknown>>(ADVANCED_KEY) ?? {};
   const hasRadio = settings.radioSoftware.enabled;
-  const software: WizardSoftware = hasRadio ? settings.radioSoftware.type : 'mairlist';
+  // Custom HTTP can run next to the playout (an on-air light), so it does not rule it out
+  const linkedDecks = playoutService.faderStartChannels();
+  const usesPlayout = linkedDecks.length > 0 && (!hasRadio || settings.radioSoftware.type === 'http');
+  const software: WizardSoftware = usesPlayout ? 'playout' : hasRadio ? settings.radioSoftware.type : 'mairlist';
   const names = new Map((readJson<ChannelName[]>(CHANNEL_NAMES_KEY) ?? []).map(n => [n.channel, n.name]));
 
   const mics: WizardMic[] = settings.speakerMute.enabled
@@ -88,7 +105,7 @@ export const loadInitialWizardState = (): WizardState => {
 
   const micChannels = new Set(mics.map(m => m.channel));
   const seenChannels = new Set<number>();
-  const players: WizardPlayer[] = settings.faderMappings
+  const mappedPlayers: WizardPlayer[] = settings.faderMappings
     .filter(m => m.enabled && !micChannels.has(m.channel))
     .filter(m => !seenChannels.has(m.channel) && !!seenChannels.add(m.channel)) // one player per channel
     .map(m => ({
@@ -98,6 +115,16 @@ export const loadInitialWizardState = (): WizardState => {
       startCommand: m.command,
       stopCommand: m.fadeDownCommand ?? '',
     }));
+
+  const takenChannels = new Set([...micChannels, ...linkedDecks.map(d => d.channel)]);
+  const deckPlayers: WizardPlayer[] = linkedDecks.map(({ id, channel }) => ({
+    channel,
+    name: names.get(channel) ?? `PLAYER ${id}`,
+    isStereo: channel < CHANNEL_COUNT && !takenChannels.has(channel + 1),
+    startCommand: '',
+    stopCommand: '',
+    deck: id,
+  }));
 
   return {
     software,
@@ -109,7 +136,7 @@ export const loadInitialWizardState = (): WizardState => {
     speakerMuteType: settings.speakerMute.muteType,
     speakerMuteBus: settings.speakerMute.busNumber ?? 1,
     speakerMuteGroup: settings.speakerMute.muteGroupNumber ?? 1,
-    players,
+    players: usesPlayout ? deckPlayers : mappedPlayers,
     mappingMode: 'merge',
     busMeterEnabled: settings.busMeter?.enabled ?? false,
     busMeterBus: settings.busMeter?.busNumber ?? 1,
@@ -146,7 +173,10 @@ export const validateWizard = (state: WizardState): string[] => {
     if (!state.host.trim()) errors.push('Radio software host is empty.');
     if (!Number.isInteger(state.port) || state.port < 1 || state.port > 65535) errors.push('Radio software port is invalid.');
   }
-  if (state.software !== 'none') {
+  if (state.software === 'playout' && state.players.length > DECK_IDS.length) {
+    errors.push(`The built-in playout has at most ${DECK_IDS.length} players.`);
+  }
+  if (sendsCommands(state.software)) {
     state.players.forEach((p, i) => {
       if (!p.startCommand.trim()) errors.push(`${p.name || `Player ${i + 1}`}: start command is empty.`);
     });
@@ -171,14 +201,41 @@ export const describeChanges = (state: WizardState) => {
     existingMappingCount: existing.length,
     removedMappings: removed,
     keptMappingCount: existing.length - removed.length,
-    newMappingCount: state.software === 'none' ? 0 : state.players.length,
+    newMappingCount: sendsCommands(state.software) ? state.players.length : 0,
   };
+};
+
+/**
+ * Built-in playout: links each wizard player's fader start and switches the others off.
+ * Other software: releases the wizard's channels, so one fader does not start two players.
+ */
+const applyFaderStarts = (state: WizardState) => {
+  if (state.software !== 'playout') {
+    const channels = new Set(state.players.map(p => p.channel));
+    for (const { id, channel } of playoutService.faderStartChannels()) {
+      if (channels.has(channel)) playoutService.updateDeckSettings(id, { faderStart: { enabled: false } });
+    }
+    return;
+  }
+  const current = new Map(playoutService.faderStartChannels().map(d => [d.id, d.channel]));
+  const decks = playoutDecks(state.players);
+  if (decks.includes('C')) playoutService.setDeckCount(3);
+  for (const id of DECK_IDS) {
+    const player = state.players[decks.indexOf(id)];
+    // A link that follows the channel's name keeps doing so while its channel stays the same
+    const faderStart: Partial<FaderStartLink> = !player
+      ? { enabled: false }
+      : current.get(id) === player.channel
+      ? { channel: player.channel }
+      : { enabled: true, channel: player.channel, followChannelName: false };
+    playoutService.updateDeckSettings(id, { faderStart });
+  }
 };
 
 const buildMappings = (state: WizardState, existing: FaderMapping[]): FaderMapping[] => {
   const wizardChannels = new Set(state.players.map(p => p.channel));
   const kept = state.mappingMode === 'replace' ? [] : existing.filter(m => !wizardChannels.has(m.channel));
-  if (state.software === 'none') return kept;
+  if (!sendsCommands(state.software)) return kept;
 
   const created = state.players.map((p, i): FaderMapping => ({
     id: `fader-wizard-${Date.now()}-${i}`,
@@ -230,6 +287,8 @@ export const applyWizard = (state: WizardState) => {
 
   settings.radioSoftware = state.software === 'none'
     ? { ...settings.radioSoftware, enabled: false }
+    : state.software === 'playout'
+    ? { ...settings.radioSoftware, enabled: settings.radioSoftware.enabled && settings.radioSoftware.type === 'http' }
     : state.software === 'http'
     ? { ...settings.radioSoftware, type: 'http', enabled: true }
     : {
@@ -264,6 +323,7 @@ export const applyWizard = (state: WizardState) => {
   settings.mainLR = { label: state.mainLabel.trim() || 'PGM' };
 
   SettingsService.saveSettings(settings);
+  applyFaderStarts(state);
 
   // Channel names: update only the channels the wizard configured, keep the rest.
   const names = new Map((readJson<ChannelName[]>(CHANNEL_NAMES_KEY) ?? []).map(n => [n.channel, n]));
@@ -301,6 +361,11 @@ export const writeNamesToMixer = async (state: WizardState): Promise<number> => 
 export const restoreBackup = () => {
   const backup = readBackup();
   if (!backup) throw new Error('No backup available');
+  // First: refuses while a player that would be switched off is playing
+  if (backup.playout) {
+    playoutService.setDeckCount(backup.playout.deckCount);
+    for (const id of DECK_IDS) playoutService.updateDeckSettings(id, { faderStart: backup.playout.faderStarts[id] });
+  }
   for (const key of BACKED_UP_KEYS) {
     const value = backup.values[key];
     if (value === null || value === undefined) localStorage.removeItem(key);
@@ -312,12 +377,16 @@ export const restoreBackup = () => {
 interface WizardBackup {
   date: string;
   values: Record<string, string | null>;
+  /** Only what the wizard changes: the playlist may have moved on (missing in older backups). */
+  playout?: { deckCount: DeckCount; faderStarts: Record<DeckId, FaderStartLink> };
 }
 
 function writeBackup() {
+  const { deckCount, decks } = playoutService.getSettings();
   const backup: WizardBackup = {
     date: new Date().toISOString(),
     values: Object.fromEntries(BACKED_UP_KEYS.map(key => [key, localStorage.getItem(key)])),
+    playout: { deckCount, faderStarts: { A: decks.A.faderStart, B: decks.B.faderStart, C: decks.C.faderStart } },
   };
   localStorage.setItem(BACKUP_KEY, JSON.stringify(backup));
 }

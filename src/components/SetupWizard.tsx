@@ -38,7 +38,9 @@ import {
   getBackupDate,
   loadInitialWizardState,
   markWizardDone,
+  playoutDecks,
   restoreBackup,
+  sendsCommands,
   validateWizard,
   writeNamesToMixer,
 } from '@/services/setupWizardService';
@@ -62,8 +64,10 @@ const STEPS = [
 
 const MAX_MICS = 8;
 const MAX_PLAYERS = 8;
+const MAX_PLAYOUT_PLAYERS = 3;
 
 const SOFTWARE_OPTIONS: { value: WizardSoftware; label: string; hint: string }[] = [
+  { value: 'playout', label: 'Built-in playout', hint: 'The players in the Playout tab, started by the mixer faders' },
   { value: 'mairlist', label: 'mAirList', hint: 'Players start/stop via the mAirList remote API' },
   { value: 'radiodj', label: 'RadioDJ', hint: 'Commands via the RadioDJ REST plugin' },
   { value: 'http', label: 'Custom HTTP', hint: 'Webhook set up in the Radio Software tab' },
@@ -131,6 +135,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
     }
   }
 
+  const decks = playoutDecks(state.players);
   const errors = useMemo(() => validateWizard(state), [state]);
   const changes = useMemo(() => (step === STEPS.length - 1 ? describeChanges(state) : null), [state, step]);
 
@@ -144,7 +149,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
   const setSoftware = (software: WizardSoftware) => {
     setState(prev => {
-      const port = software === 'none' || software === 'http' ? prev.port : DEFAULT_PORTS[software];
+      const port = software === 'none' || software === 'http' || software === 'playout' ? prev.port : DEFAULT_PORTS[software];
       // Refresh commands that still hold the previous software's defaults; keep custom ones.
       const players = prev.players.map((p, i) => {
         const oldDefaults = defaultPlayerCommands(prev.software, i + 1);
@@ -189,6 +194,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
             stopCommand: commands.stop,
           }],
         };
+        const deck = playoutDecks(next.players)[number - 1];
+        if (next.software === 'playout' && deck) next.players[number - 1].name = `PLAYER ${deck}`;
       }
       return next;
     });
@@ -320,6 +327,12 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                     </button>
                   ))}
                 </div>
+                {state.software === 'playout' && (
+                  <p className="text-sm text-ink-2">
+                    Opening a player's fader starts it, closing it stops it. Choose the music folders and each player's audio output in
+                    the Playout tab afterwards (Outputs & fader start). Custom HTTP, if you use it, stays on.
+                  </p>
+                )}
                 {state.software === 'http' && (
                   <p className="text-sm text-ink-2">
                     The URL, method and headers come from Settings → Radio Software. The player commands below fill in <code>{'{command}'}</code>.
@@ -394,14 +407,17 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
 
             {step === 3 && (
               <div className="space-y-4">
-                <Counter label="Audio players" value={state.players.length} max={MAX_PLAYERS} onChange={setPlayerCount} />
+                <Counter label="Audio players" value={state.players.length} max={state.software === 'playout' ? MAX_PLAYOUT_PLAYERS : MAX_PLAYERS} onChange={setPlayerCount} />
                 {state.software === 'none' && state.players.length > 0 && (
                   <p className="text-sm text-warn">No radio software selected: players get a channel name, but no start/stop commands.</p>
+                )}
+                {state.software === 'playout' && state.players.length > MAX_PLAYOUT_PLAYERS && (
+                  <p className="text-sm text-warn">The built-in playout has at most {MAX_PLAYOUT_PLAYERS} players.</p>
                 )}
                 {state.players.map((p, i) => (
                   <div key={i} className="space-y-2 rounded-md bg-raise p-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-16 text-sm text-muted">Player {i + 1}</span>
+                      <span className="w-16 text-sm text-muted">Player {(state.software === 'playout' && decks[i]) || i + 1}</span>
                       <ChannelSelect value={p.channel} onChange={channel => updatePlayer(i, { channel })} />
                       {p.isStereo && <span className="text-xs text-muted">+ Ch {p.channel + 1}</span>}
                       <Input value={p.name} maxLength={12} onChange={e => updatePlayer(i, { name: clampName(e.target.value) })}
@@ -411,7 +427,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                         Stereo
                       </label>
                     </div>
-                    {state.software !== 'none' && (
+                    {sendsCommands(state.software) && (
                       <div className="grid gap-2 sm:grid-cols-2">
                         <div className="space-y-1">
                           <Label className="text-xs text-muted">Fader up → command</Label>
@@ -491,7 +507,8 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
                         {state.players.map((p, i) => (
                           <li key={i}>
                             {p.name} (ch {p.channel}{p.isStereo ? `/${p.channel + 1}` : ''})
-                            {state.software !== 'none' && <span className="font-mono text-xs text-muted"> {p.startCommand}{p.stopCommand && ` / ${p.stopCommand}`}</span>}
+                            {state.software === 'playout' && <span className="text-xs text-muted"> fader start of player {decks[i]}</span>}
+                            {sendsCommands(state.software) && <span className="font-mono text-xs text-muted"> {p.startCommand}{p.stopCommand && ` / ${p.stopCommand}`}</span>}
                           </li>
                         ))}
                       </ul>
@@ -573,7 +590,7 @@ export const SetupWizard: React.FC<SetupWizardProps> = ({ open, onOpenChange, on
         title="Apply setup?"
         description={
           <>
-            <p>This replaces your radio software, speaker mute, monitoring and auto-connect settings with the wizard's choices.</p>
+            <p>This replaces your radio software, player fader start, speaker mute, monitoring and auto-connect settings with the wizard's choices.</p>
             <p>A backup of the current settings is saved first; you can restore it from the wizard's first step.</p>
           </>
         }
