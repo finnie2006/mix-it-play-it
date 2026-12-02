@@ -138,14 +138,46 @@ export async function downloadNews(url, path, auth) {
       ? `User name or password refused (${res.statusCode})`
       : `The server answered ${res.statusCode}`);
   }
+  const type = String(res.headers['content-type'] ?? '').toLowerCase();
+  if (/html|json|xml/.test(type)) {
+    res.resume();
+    throw new Error('The server sent a web page instead of audio');
+  }
   const temp = `${path}.download`;
   await fsp.mkdir(dirname(path), { recursive: true });
-  const file = await fsp.open(temp, 'w');
+  try {
+    const bytes = await saveBody(res, temp);
+    // The age of the bulletin is when the server got it, not when it was fetched
+    const modified = Date.parse(res.headers['last-modified'] ?? '');
+    const modifiedAt = Number.isFinite(modified) ? Math.min(modified, Date.now()) : undefined;
+    if (modifiedAt !== undefined) await fsp.utimes(temp, new Date(), new Date(modifiedAt));
+    try {
+      await fsp.rename(temp, path);
+    } catch {
+      // Windows: the old file is still open in a player; try once more after a moment
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      await fsp.rename(temp, path);
+    }
+    return modifiedAt === undefined ? { bytes } : { bytes, modifiedAt };
+  } catch (error) {
+    await fsp.rm(temp, { force: true });
+    throw error;
+  }
+}
+
+/** Writes an answer's body to a file; refuses an empty one, or a page. Resolves with its size. */
+async function saveBody(res, path) {
+  const file = await fsp.open(path, 'w');
   let bytes = 0;
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => res.destroy(new Error('Download took too long')), DOWNLOAD_TIMEOUT_MS);
       res.on('data', chunk => {
+        // Some servers call their error page audio
+        if (bytes === 0 && /^\s*</.test(chunk.subarray(0, 64).toString('latin1'))) {
+          res.destroy(new Error('The server sent a web page instead of audio'));
+          return;
+        }
         bytes += chunk.length;
         if (bytes > MAX_DOWNLOAD_BYTES) res.destroy(new Error('The file is too large'));
         else {
@@ -159,19 +191,6 @@ export async function downloadNews(url, path, auth) {
   } finally {
     await file.close();
   }
-  if (bytes === 0) {
-    await fsp.rm(temp, { force: true });
-    throw new Error('The download was empty');
-  }
-  try {
-    await fsp.rename(temp, path);
-  } catch (error) {
-    // Windows: the old file is still open in a player; try once more after a moment
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    await fsp.rename(temp, path).catch(async () => {
-      await fsp.rm(temp, { force: true });
-      throw error;
-    });
-  }
-  return { bytes };
+  if (bytes === 0) throw new Error('The download was empty');
+  return bytes;
 }

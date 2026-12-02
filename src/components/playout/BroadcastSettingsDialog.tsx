@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BroadcastSettings, DEFAULT_NOW_PLAYING_TEMPLATE, NewsSource, NowPlayingOutput, isStreamUrl, newNewsSource } from '@/lib/playout/model';
+import { FixedMode, BroadcastSettings, DEFAULT_NOW_PLAYING_TEMPLATE, NewsSource, NowPlayingOutput, isStreamUrl, newNewsSource } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
 import type { BroadcastStatus, NewsStatus } from '@/services/playout/playoutService';
 import { useToast } from '@/hooks/use-toast';
@@ -54,6 +54,7 @@ const NewsSourceEditor: React.FC<{
 }> = ({ source, status, desktop, onChange, onRemove }) => {
   const t = useT();
   const age = status?.ageMinutes ?? null;
+  const play = source.play ?? { enabled: false, minute: 0, mode: 'hard' as const };
   const badUrl = source.download.enabled && !!source.download.url && !isStreamUrl(source.download.url);
 
   const chooseFile = async () => {
@@ -171,11 +172,50 @@ const NewsSourceEditor: React.FC<{
         )}
         {status?.lastDownload && (
           <p className={`text-xs ${status.lastDownload.ok ? 'text-muted' : 'text-bad'}`}>
-            {status.lastDownload.ok
+            {status.lastDownload.ok && status.lastDownload.old
+              ? t('news.downloadedOld', { time: clock(status.lastDownload.at) })
+              : status.lastDownload.ok
               ? t('news.downloaded', { time: clock(status.lastDownload.at) })
               : t('news.downloadFailed', { time: clock(status.lastDownload.at), error: status.lastDownload.error ?? '' })}
           </p>
         )}
+      </div>
+
+      <div className="space-y-2 border-t border-rule pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <Switch checked={play.enabled} onCheckedChange={enabled => onChange({ play: { ...play, enabled } })} />
+            {t('news.play')}
+          </label>
+          {play.enabled && (
+            <>
+              <Select value={String(play.minute)} onValueChange={v => onChange({ play: { ...play, minute: Number(v) } })}>
+                <SelectTrigger className={`${FIELD} w-20`} aria-label={t('news.playMinute')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-72 border-rule bg-paper-2">
+                  {Array.from({ length: 60 }, (_, minute) => (
+                    <SelectItem key={minute} value={String(minute)} className={ITEM}>:{String(minute).padStart(2, '0')}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={play.mode} onValueChange={(mode: FixedMode) => onChange({ play: { ...play, mode } })}>
+                <SelectTrigger className={`${FIELD} w-auto gap-2`} aria-label={t('fixed.howStarts')}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-rule bg-paper-2">
+                  <SelectItem value="hard" className={ITEM}>{t('news.playHard')}</SelectItem>
+                  <SelectItem value="soft" className={ITEM}>{t('news.playSoft')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </div>
+        {play.enabled && <p className="text-xs text-muted">{t('news.playHelp')}</p>}
+        <label className="flex items-center gap-2 text-sm text-ink-2">
+          <Switch checked={!!source.skipWhenOld} onCheckedChange={skip => onChange({ skipWhenOld: skip || undefined })} />
+          {t('news.skipWhenOld')}
+        </label>
       </div>
 
       <Button

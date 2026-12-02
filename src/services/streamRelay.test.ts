@@ -35,6 +35,15 @@ beforeAll(async () => {
     } else if (req.url === '/news.mp3') {
       res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
       res.end(Buffer.from('new news'));
+    } else if (req.url === '/dated.mp3') {
+      res.writeHead(200, { 'Last-Modified': 'Wed, 02 Dec 2026 06:00:00 GMT' });
+      res.end('old bulletin');
+    } else if (req.url === '/page') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<html>Sign in</html>');
+    } else if (req.url === '/page.mp3') {
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg' });
+      res.end('\n<!doctype html><p>Error');
     } else if (req.url === '/private.mp3') {
       const ok = req.headers.authorization === `Basic ${Buffer.from('studio:gehéim').toString('base64')}`;
       res.writeHead(ok ? 200 : 401);
@@ -108,6 +117,26 @@ describe('news download', () => {
     await expect(downloadNews(`${base}/missing.mp3`, path)).rejects.toThrow('404');
     await expect(downloadNews(`${base}/empty.mp3`, path)).rejects.toThrow('empty');
     expect(await readFile(path, 'utf8')).toBe('old news');
+  });
+
+  it('keeps the time the server gives the file, never in the future', async () => {
+    const path = join(dir, 'dated.mp3');
+    const at = Math.min(Date.parse('2026-12-02T06:00:00Z'), Date.now());
+    const result = await downloadNews(`${base}/dated.mp3`, path);
+    expect(Math.abs(result.modifiedAt - at)).toBeLessThan(5000);
+    const [stat] = await statFiles([path]);
+    expect(Math.abs(stat.mtimeMs - at)).toBeLessThan(5000);
+  });
+
+  it('refuses a web page, and leaves the old file and nothing else behind', async () => {
+    const folder = await mkdtemp(join(tmpdir(), 'news-page-'));
+    const path = join(folder, 'news.mp3');
+    await writeFile(path, 'old news');
+    await expect(downloadNews(`${base}/page`, path)).rejects.toThrow('web page');
+    await expect(downloadNews(`${base}/page.mp3`, path)).rejects.toThrow('web page');
+    expect(await readFile(path, 'utf8')).toBe('old news');
+    expect(await readdir(folder)).toEqual(['news.mp3']);
+    await rm(folder, { recursive: true });
   });
 
   it('logs in when the server asks for it, also after a redirect on the same server', async () => {

@@ -22,11 +22,13 @@ import {
   faderEdge,
   formatNowPlaying,
   formatTimeOfDay,
+  fixedTimeAt,
   fromStored,
   isStreamUrl,
   isChannelClosed,
   isChannelOpen,
   isFaderOpen,
+  lastHourlyTime,
   moveItem,
   newId,
   nextItemToLoad,
@@ -89,7 +91,7 @@ export interface NewsStatus {
   /** Next time it is expected on air (ms), when it is in the playlist. */
   dueAt: number | null;
   /** Last download by the app, if it downloads this file. */
-  lastDownload: { at: number; ok: boolean; error?: string } | null;
+  lastDownload: { at: number; ok: boolean; error?: string; old?: boolean } | null;
   downloading: boolean;
 }
 
@@ -177,8 +179,13 @@ const MIXER_SILENCE_PAUSE_MS = 10_000;
 const NEWS_CHECK_MS = 10_000;
 /** A news file that plays within this time is checked for its age. */
 const NEWS_DUE_WINDOW_MS = 5 * 60 * 1000;
-/** A failed news download is tried again after this long (within the same hour). */
+/** A news download that failed, or brought an old bulletin, is tried again after this long… */
 const NEWS_RETRY_MS = 30_000;
+/** …and less often once it is this long past its time. */
+const NEWS_RETRY_SOON_MS = 10 * 60 * 1000;
+const NEWS_RETRY_LATER_MS = 5 * 60 * 1000;
+/** A news source that plays every hour is put in the playlist this long before its time. */
+const NEWS_INSERT_MS = 20_000;
 /** Audio outputs are looked at this often (and whenever the browser reports a change). */
 const OUTPUT_CHECK_MS = 5000;
 const OUTPUT_SETTLE_MS = 500;
@@ -377,7 +384,9 @@ export class PlayoutService {
   private streamTitleOff: (() => void) | null = null;
   /** News files: what was last seen on disk, and downloads. */
   private newsFiles = new Map<string, { mtimeMs: number; size: number } | null>();
-  private newsDownloads = new Map<string, { at: number; ok: boolean; error?: string; hour: string }>();
+  private newsDownloads = new Map<string, { at: number; ok: boolean; error?: string; old?: boolean }>();
+  /** Hours (source@time) a news source was already put in for, or left out. */
+  private newsInserted = new Set<string>();
   private newsDownloading = new Set<string>();
   private newsStale = new Set<string>();
   private newsDueAt = new Map<string, number | null>();
@@ -568,7 +577,7 @@ export class PlayoutService {
           ageMinutes: modifiedAt === null ? null : Math.max(0, Math.round((Date.now() - modifiedAt) / 60_000)),
           stale: this.newsStale.has(source.id),
           dueAt: this.newsDueAt.get(source.id) ?? null,
-          lastDownload: download ? { at: download.at, ok: download.ok, error: download.error } : null,
+          lastDownload: download ? { at: download.at, ok: download.ok, error: download.error, old: download.old } : null,
           downloading: this.newsDownloading.has(source.id),
         };
       }),
@@ -1683,6 +1692,7 @@ export class PlayoutService {
 
   private broadcastTick() {
     const now = Date.now();
+    this.checkHourlyNews(now);
     this.checkSchedule(now);
     this.checkDeadAir(now);
     this.checkStalled(now);
@@ -2081,7 +2091,7 @@ export class PlayoutService {
         .sort((a, b) => a - b)[0] ?? null;
       this.newsDueAt.set(source.id, due);
       const modified = this.newsFiles.get(source.path)?.mtimeMs;
-      const old = modified === undefined || now - modified > source.maxAgeMinutes * 60_000;
+      const old = this.newsTooOld(source, now);
       const stale = !!source.path && due !== null && due - now <= NEWS_DUE_WINDOW_MS && old;
       if (stale && !this.newsStale.has(source.id)) {
         const age = modified === undefined ? 'missing' : `${Math.round((now - modified) / 60_000)} min old`;
@@ -2092,28 +2102,80 @@ export class PlayoutService {
     }
   }
 
-  /** Scheduled download: every hour from the set minute on, until it worked (retries now and then). */
+  private newsTooOld(source: NewsSource, now: number) {
+    const modified = this.newsFiles.get(source.path)?.mtimeMs;
+    return modified === undefined || now - modified > source.maxAgeMinutes * 60_000;
+  }
+
+  /** Automation: puts news that plays every hour in the playlist, just before its time. */
+  checkHourlyNews(now = Date.now()) {
+    if (!this.settings.automation) return;
+    for (const source of this.settings.broadcast.news) {
+      if (!source.play?.enabled || !source.path || !this.newsFiles.has(source.path)) continue;
+      const at = lastHourlyTime(source.play.minute, now) + 3600_000;
+      const key = `${source.id}@${at}`;
+      if (at - now > NEWS_INSERT_MS || this.newsInserted.has(key)) continue;
+      this.newsInserted.add(key);
+      const clock = this.clockOf(at);
+      if (!this.newsFiles.get(source.path)) {
+        this.note(`${source.name} of ${clock} left out: the file is not there`);
+        continue;
+      }
+      if (source.skipWhenOld && this.newsTooOld(source, now)) {
+        this.note(`${source.name} of ${clock} left out: the file is too old`);
+        continue;
+      }
+      const { playlist } = this.settings;
+      // Placed by hand already, or before a restart
+      if (playlist.some(p => p.path === source.path && !p.played && fixedTimeAt(p.fixedTime, now) === at)) continue;
+      const kept = playlist.filter(p => !(p.hourly && p.played && p.path === source.path));
+      if (kept.length !== playlist.length) this.commit({ playlist: kept });
+      this.addToPlaylist([{
+        ...tracksFromPaths([source.path])[0],
+        title: source.name || titleFromPath(source.path),
+        fixedTime: clock,
+        fixedMode: source.play.mode,
+        hourly: true,
+      } as PlaylistItem], this.nextInsertIndex());
+    }
+  }
+
+  /** A timed item whose news file is too old, with the source set to leave it out then. */
+  private skipOldNews(item: PlaylistItem, now: number): boolean {
+    const source = item.path ? this.settings.broadcast.news.find(s => s.path === item.path && s.skipWhenOld) : undefined;
+    if (!source || !this.newsTooOld(source, now)) return false;
+    this.commit({ playlist: this.settings.playlist.map(p => (p.id === item.id ? { ...p, played: true } : p)) });
+    for (const id of this.deckIds()) {
+      if (this.settings.deckItems[id] !== item.id) continue;
+      if (this.autoLoads(id)) this.loadNextIntoDeck(id);
+      else this.setDeckItem(id, null);
+    }
+    this.note(`${source.name} left out: the file is too old`);
+    return true;
+  }
+
+  /** Scheduled download: every hour from the set minute on, until there is a fresh bulletin. */
   private maybeDownloadNews(source: NewsSource, now: number) {
     const { download } = source;
     if (!download.enabled || !isStreamUrl(download.url)) return;
-    const date = new Date(now);
-    if (date.getMinutes() < download.minute) return;
-    const hour = `${date.toDateString()} ${date.getHours()}`;
+    const due = lastHourlyTime(download.minute, now);
     const last = this.newsDownloads.get(source.id);
-    if (last?.hour === hour && (last.ok || now - last.at < NEWS_RETRY_MS)) return;
-    void this.downloadNews(source.id, hour);
+    if (last) {
+      if (last.at >= due && last.ok && !last.old) return;
+      if (now - last.at < (now - due < NEWS_RETRY_SOON_MS ? NEWS_RETRY_MS : NEWS_RETRY_LATER_MS)) return;
+    }
+    void this.downloadNews(source.id);
   }
 
   /** Downloads a news file now (also the "download now" button). */
-  async downloadNews(sourceId: string, hour?: string) {
+  async downloadNews(sourceId: string) {
     const source = this.settings.broadcast.news.find(s => s.id === sourceId);
     const api = broadcastApi();
     if (!source || !api?.newsDownload || this.newsDownloading.has(sourceId)) return;
     if (!isStreamUrl(source.download.url)) return;
-    const now = new Date();
     this.newsDownloading.add(sourceId);
     this.notify();
-    let result: { ok: true; bytes: number } | { ok: false; error: string };
+    let result: { ok: true; bytes: number; modifiedAt?: number } | { ok: false; error: string };
     try {
       const path = source.path || await this.giveNewsPath(source);
       const { url, user = '', password = '' } = source.download;
@@ -2122,13 +2184,10 @@ export class PlayoutService {
       result = { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
     this.newsDownloading.delete(sourceId);
-    this.newsDownloads.set(sourceId, {
-      at: Date.now(),
-      ok: result.ok,
-      error: result.ok ? undefined : result.error,
-      hour: hour ?? `${now.toDateString()} ${now.getHours()}`,
-    });
-    this.note(result.ok ? `${source.name}: downloaded` : `${source.name}: download failed (${result.error})`);
+    const old = result.ok && result.modifiedAt !== undefined && Date.now() - result.modifiedAt > source.maxAgeMinutes * 60_000;
+    this.newsDownloads.set(sourceId, { at: Date.now(), ok: result.ok, error: result.ok ? undefined : result.error, old });
+    this.note(!result.ok ? `${source.name}: download failed (${result.error})`
+      : old ? `${source.name}: downloaded, but the server still has an old one` : `${source.name}: downloaded`);
     // Pick up the new file right away
     this.newsCheckedAt = 0;
     this.notify();
@@ -2264,6 +2323,7 @@ export class PlayoutService {
       const key = `${start.itemId}@${start.at}`;
       if (now >= start.at - PREPARE_FIXED_MS && !this.schedulePrepared.has(key)) {
         this.schedulePrepared.add(key);
+        if (this.skipOldNews(item, now)) continue;
         this.prepareFixed(start);
       }
       if (now >= start.at && !this.scheduleFired.has(key)) {

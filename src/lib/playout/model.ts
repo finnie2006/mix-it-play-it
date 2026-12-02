@@ -73,6 +73,8 @@ export interface PlaylistItem extends PlayoutTrack {
   fill?: boolean;
   /** Linked to the next item: that one starts by itself when this one hands over, also without automation. */
   linkNext?: boolean;
+  /** Put in by a news source that plays every hour. */
+  hourly?: boolean;
 }
 
 export type FixedMode = 'hard' | 'soft';
@@ -121,7 +123,18 @@ export interface NewsSource {
   maxAgeMinutes: number;
   /** Optional: the app fetches the file itself, every hour at this minute (0-59); with a login if the server asks for one. */
   download: { enabled: boolean; url: string; minute: number; user?: string; password?: string };
+  /** Optional: automation plays it every hour at this minute (0-59), as a fixed time. */
+  play?: { enabled: boolean; minute: number; mode: FixedMode };
+  /** Too old when a fixed time (or the hour) comes: leave it out instead of playing it. */
+  skipWhenOld?: boolean;
 }
+
+/** The last time it was this minute of the hour (ms). */
+export const lastHourlyTime = (minute: number, now: number) => {
+  const at = new Date(now);
+  at.setMinutes(minute, 0, 0);
+  return at.getTime() > now ? at.getTime() - 3600_000 : at.getTime();
+};
 
 export const newNewsSource = (): NewsSource => ({
   id: newId('news'),
@@ -460,6 +473,7 @@ export const toStorable = (settings: PlayoutSettings): PlayoutSettings => {
       fixedMode: item.fixedMode,
       fill: item.fill,
       linkNext: item.linkNext,
+      hourly: item.hourly,
     }));
   const kept = new Set(playlist.map(item => item.id));
   return {
@@ -567,6 +581,14 @@ const newsFromStored = (raw: Partial<NewsSource> | null | undefined): NewsSource
       user: text(download.user, '') || undefined,
       password: text(download.password, '') || undefined,
     },
+    play: raw.play && typeof raw.play === 'object'
+      ? {
+          enabled: bool(raw.play.enabled, false),
+          minute: Math.round(finite(raw.play.minute, 0, 0, 59)),
+          mode: raw.play.mode === 'soft' ? 'soft' : 'hard',
+        }
+      : undefined,
+    skipWhenOld: raw.skipWhenOld === true || undefined,
   }];
 };
 

@@ -287,6 +287,99 @@ describe('news files', () => {
     expect(service.getSettings().broadcast.news[0].path).toBe('/data/news/n1.mp3');
   });
 
+  it('downloads again at its minute after a download by hand, and keeps trying past the hour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      broadcast.newsDownload.mockClear();
+      broadcast.newsStat.mockResolvedValue([null]);
+      const service = newsService({ download: { enabled: true, url: 'http://server/n.mp3', minute: 58 } });
+      const at = (h: number, m: number, s = 0) => { const d = new Date(2026, 0, 5, h, m, s); vi.setSystemTime(d); return d.getTime(); };
+      const check = async (now: number) => { await service.checkNews(now); await new Promise(r => setTimeout(r, 0)); return broadcast.newsDownload.mock.calls.length; };
+      at(14, 10);
+      await service.downloadNews('n1');
+      expect(await check(at(14, 57))).toBe(1);
+      broadcast.newsDownload.mockResolvedValueOnce({ ok: false, error: 'x' } as never).mockResolvedValueOnce({ ok: false, error: 'x' } as never);
+      expect(await check(at(14, 58, 5))).toBe(2);
+      expect(await check(at(14, 58, 15))).toBe(2);
+      expect(await check(at(14, 59))).toBe(3);
+      // The next hour began: still trying, until it works
+      expect(await check(at(15, 0, 5))).toBe(4);
+      expect(await check(at(15, 30))).toBe(4);
+    } finally {
+      vi.useRealTimers();
+      broadcast.newsStat.mockReset();
+    }
+  });
+
+  it('tries again when the server still has an old bulletin', async () => {
+    broadcast.newsDownload.mockClear();
+    const service = newsService({ download: { enabled: true, url: 'http://server/n.mp3', minute: 0 } });
+    broadcast.newsDownload.mockResolvedValueOnce({ ok: true, bytes: 1, modifiedAt: Date.now() - 40 * 60_000 } as never);
+    await service.downloadNews('n1');
+    expect(service.getSnapshot().news[0].lastDownload).toMatchObject({ ok: true, old: true });
+    broadcast.newsStat.mockResolvedValue([null]);
+    await service.checkNews(Date.now() + 6 * 60_000);
+    await vi.waitFor(() => expect(broadcast.newsDownload).toHaveBeenCalledTimes(2));
+    broadcast.newsStat.mockReset();
+  });
+
+  it('plays every hour by itself, once, without piling up in the playlist', async () => {
+    const service = makeService(track('song', 2000), track('after', 2000));
+    const b = service.getSettings().broadcast;
+    const set = (extra: object) => service.updateBroadcast({ ...b, news: [{ id: 'n1', name: 'News', path: '/m/hourly.mp3', maxAgeMinutes: 20, download: { enabled: false, url: '', minute: 58 }, play: { enabled: true, minute: 0, mode: 'hard' }, ...extra }] });
+    set({});
+    const hour = new Date();
+    hour.setHours(hour.getHours() + 1, 0, 0, 0);
+    const at = hour.getTime();
+    const look = async (now: number, mtimeMs: number) => {
+      broadcast.newsStat.mockResolvedValueOnce([{ path: '/m/hourly.mp3', mtimeMs, size: 10 }]);
+      playout.describe.mockResolvedValueOnce([]);
+      await service.checkNews(now);
+    };
+    const inserted = () => service.getSettings().playlist.filter(p => p.hourly);
+    await look(at - 30_000, at - 120_000);
+    service.checkHourlyNews(at - 10_000);
+    expect(inserted()).toEqual([]); // automation is off
+    service.setAutomation(true);
+    service.checkHourlyNews(at - 30_000);
+    expect(inserted()).toEqual([]);
+    service.checkHourlyNews(at - 19_000);
+    service.checkHourlyNews(at - 18_000);
+    expect(inserted()).toMatchObject([{ path: '/m/hourly.mp3', fixedMode: 'hard', title: 'News' }]);
+    const first = inserted()[0].id;
+    service.removeFromPlaylist(first);
+    service.undoPlaylist();
+    // An hour later: the one that played makes room
+    const playing = service.getSettings().playlist.map(p => (p.hourly ? { ...p, played: true } : p));
+    (service as unknown as { commit: (c: object) => void }).commit({ playlist: playing });
+    await look(at + 3600_000 - 30_000, at + 3600_000 - 60_000);
+    service.checkHourlyNews(at + 3600_000 - 15_000);
+    expect(inserted()).toHaveLength(1);
+    expect(inserted()[0].id).not.toBe(first);
+    // Too old, and set to be left out
+    set({ skipWhenOld: true });
+    service.checkHourlyNews(at + 2 * 3600_000 - 15_000);
+    expect(inserted()).toHaveLength(1);
+  });
+
+  it('leaves out a fixed-time news item that is too old, when set to', async () => {
+    const service = newsService();
+    const b = service.getSettings().broadcast;
+    service.updateBroadcast({ ...b, news: [{ ...b.news[0], skipWhenOld: true }] });
+    const at = new Date();
+    at.setHours(14, 0, 0, 0);
+    broadcast.newsStat.mockResolvedValueOnce([{ path: '/m/news.mp3', mtimeMs: at.getTime() - 3600_000, size: 10 }]);
+    playout.describe.mockResolvedValueOnce([]);
+    await service.checkNews(at.getTime());
+    service.setAutomation(true);
+    service.setFixedTime('news', '14:00', 'hard');
+    service.checkSchedule(at.getTime() - 10_000);
+    expect(service.getSettings().playlist.find(p => p.id === 'news')?.played).toBe(true);
+    // The song was already waiting in player B; the news no longer is in A
+    expect(service.getSnapshot().decks.A.item?.id).not.toBe('news');
+    expect(service.getSnapshot().decks.B.item?.id).toBe('song');
+  });
+
   it('sends the login along', async () => {
     broadcast.newsDownload.mockClear();
     const service = newsService();

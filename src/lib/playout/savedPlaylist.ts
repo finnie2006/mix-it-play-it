@@ -3,7 +3,7 @@ import { PlaylistItem, isStreamUrl, newId, titleFromPath } from './model';
 /** Playlist items as they are saved: without what only holds for this broadcast. */
 export const toSavedItems = (playlist: PlaylistItem[]): Array<Partial<PlaylistItem>> =>
   playlist
-    .filter(item => item.path || item.streamUrl)
+    .filter(item => (item.path || item.streamUrl) && !item.hourly)
     .map(item => {
       const rest: Partial<PlaylistItem> = { ...item };
       for (const key of ['id', 'played', 'blobUrl', 'fallback'] as const) delete rest[key];
