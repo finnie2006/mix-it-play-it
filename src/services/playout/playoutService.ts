@@ -47,6 +47,7 @@ import { DEFAULT_NORMALIZE, normalizeGain } from '@/lib/playout/loudness';
 import { SILENT, TrackAnalysis } from '@/lib/playout/analyze';
 import { AUTO_CUE_VERSION } from '@/lib/playout/waveform';
 import { LoadOptions, Voice, VoiceEvents, createVoice, outputs, probeDuration, trackUrl } from './audioEngine';
+import { catalogService } from './catalogService';
 import { ScheduledStart, planPlaylist, scheduledStarts } from '@/lib/playout/schedule';
 import { analyzeTrack } from './analysis';
 
@@ -1895,6 +1896,7 @@ export class PlayoutService {
     const entry = this.onAir.get(item.id);
     if (!entry) return;
     this.onAir.delete(item.id);
+    if (item.path) catalogService.notePlayed(item.path, entry.startedAt);
     if (item.path) this.recentPaths = [item.path, ...this.recentPaths.filter(p => p !== item.path)].slice(0, 100);
     if (!this.settings.broadcast.asRun) return;
     void broadcastApi()?.asRunAppend({
@@ -1918,6 +1920,7 @@ export class PlayoutService {
     if (startedAt === undefined) return;
     this.cartsOnAir.delete(cartId);
     const track = this.cartSlot(cartId)?.track;
+    if (track?.path) catalogService.notePlayed(track.path, startedAt);
     if (!track || !this.settings.broadcast.asRun) return;
     void broadcastApi()?.asRunAppend({
       startedAt,
@@ -2676,7 +2679,7 @@ export class PlayoutService {
         const entries = new Map((await api.describe(withPath.map(t => t.path!))).map(e => [e.path, e]));
         for (const track of withPath) {
           const entry = entries.get(track.path!);
-          if (entry) updates.set(track.id, tagsFromEntry(entry));
+          if (entry) updates.set(track.id, tagsFromEntry(catalogService.named(entry)));
         }
       } catch {
         // Fall back to probing below
@@ -2732,6 +2735,7 @@ export class PlayoutService {
     try {
       const entries = await api.scanLibrary(this.settings.libraryFolders);
       this.library = { entries, scanning: false, progress: null };
+      void catalogService.followMovedFiles(entries).catch(error => console.warn('Looking for moved files failed:', error));
       void this.loadData().then(() => this.runAnalysis());
     } catch (error) {
       this.library = { ...this.library, scanning: false, progress: null, error: error instanceof Error ? error.message : String(error) };

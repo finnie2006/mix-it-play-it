@@ -1,53 +1,9 @@
 /**
- * Library helpers: sorting, searching and the folder tree. Pure, so they can be
- * tested without the desktop app.
+ * The library's folder tree. Pure, so it can be tested without the desktop app.
+ * Searching, sorting and filtering: see catalog.ts.
  */
-
-export type LibrarySortKey = 'artist' | 'title' | 'album' | 'genre' | 'year' | 'bpm' | 'duration';
-
-export interface LibrarySort {
-  key: LibrarySortKey;
-  asc: boolean;
-}
-
-type Entry = Pick<LibraryEntry, 'path' | 'title' | 'artist' | 'album' | 'genre' | 'year' | 'duration'> & { bpm?: number | null };
 
 const textCompare = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
-
-/**
- * Sorts entries on a column. Entries without a value (no year, no tag) always go
- * last, in both directions: sorting on year descending shows the newest first,
- * not a page of unknown years. Ties are broken on artist, then title.
- */
-export const sortEntries = <T extends Entry>(entries: T[], sort: LibrarySort): T[] => {
-  const dir = sort.asc ? 1 : -1;
-  const value = (e: T): string | number | null => {
-    const v = e[sort.key];
-    if (v === null || v === undefined || v === '' || v === 0) return null;
-    return v;
-  };
-  return [...entries].sort((a, b) => {
-    const va = value(a);
-    const vb = value(b);
-    if (va === null || vb === null) {
-      if (va !== vb) return va === null ? 1 : -1;
-    } else {
-      const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : textCompare(String(va), String(vb));
-      if (c) return c * dir;
-    }
-    return textCompare(a.artist, b.artist) || textCompare(a.title, b.title);
-  });
-};
-
-/** Entries matching every word of the query in artist, title, album, genre or year. */
-export const searchEntries = <T extends Entry>(entries: T[], query: string): T[] => {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return entries;
-  return entries.filter(e => {
-    const hay = `${e.artist} ${e.title} ${e.album} ${e.genre} ${e.year ?? ''}`.toLowerCase();
-    return words.every(w => hay.includes(w));
-  });
-};
 
 /** The separator a path uses ("\" on Windows, "/" elsewhere). */
 export const separatorOf = (path: string) => (path.includes('\\') && !path.includes('/') ? '\\' : '/');

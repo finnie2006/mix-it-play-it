@@ -107,6 +107,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     },
   },
 
+  // The music database: labels and planning data, play history and export
+  catalog: {
+    load: () => ipcRenderer.invoke('catalog-load'),
+    save: (catalog) => ipcRenderer.invoke('catalog-save', catalog),
+    playStats: () => ipcRenderer.invoke('catalog-play-stats'),
+    history: (query) => ipcRenderer.invoke('catalog-history', query),
+    exportCsv: (name, rows) => ipcRenderer.invoke('catalog-export-csv', name, rows),
+  },
+
   // Saved playlists, and M3U files
   playlists: {
     list: () => ipcRenderer.invoke('playlists-list'),

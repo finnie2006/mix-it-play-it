@@ -1,31 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildFolderTree, folderTrail, isInFolder, searchEntries, sortEntries } from './library';
+import { buildFolderTree, folderTrail, isInFolder } from './library';
 
 const entry = (path: string, extra: Partial<LibraryEntry> = {}): LibraryEntry => ({
   path, title: path.split('/').pop()!, artist: '', album: '', genre: '', year: null, duration: null, mtimeMs: 0, size: 0, ...extra,
-});
-
-describe('sortEntries', () => {
-  const list = [
-    entry('/m/a.mp3', { title: 'A', year: 1990 }),
-    entry('/m/b.mp3', { title: 'B', year: null }),
-    entry('/m/c.mp3', { title: 'C', year: 2020 }),
-  ];
-  it('sorts years both ways and keeps unknown years last', () => {
-    expect(sortEntries(list, { key: 'year', asc: true }).map(e => e.title)).toEqual(['A', 'C', 'B']);
-    expect(sortEntries(list, { key: 'year', asc: false }).map(e => e.title)).toEqual(['C', 'A', 'B']);
-  });
-  it('sorts text naturally', () => {
-    const titles = [entry('/x', { title: 'Track 10' }), entry('/y', { title: 'track 2' })];
-    expect(sortEntries(titles, { key: 'title', asc: true }).map(e => e.title)).toEqual(['track 2', 'Track 10']);
-  });
-});
-
-describe('searchEntries', () => {
-  it('matches every word across fields', () => {
-    const list = [entry('/a', { artist: 'Queen', year: 1975 }), entry('/b', { artist: 'Queen', year: 1980 })];
-    expect(searchEntries(list, 'queen 1975').map(e => e.path)).toEqual(['/a']);
-  });
 });
 
 describe('folder tree', () => {

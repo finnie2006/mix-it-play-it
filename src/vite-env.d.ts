@@ -147,6 +147,29 @@ interface ElectronBroadcastAPI {
   };
 }
 
+/** One time on air, from the as-run log. */
+interface PlayHistoryEntry {
+  at: number;
+  source: string;
+  player: string;
+  artist: string;
+  title: string;
+  path: string;
+}
+
+/** The music database. The catalog is checked by catalogFrom() before use. */
+interface ElectronCatalogAPI {
+  /** null when there is none yet. */
+  load: () => Promise<unknown>;
+  save: (catalog: unknown) => Promise<boolean>;
+  /** Per file path, from the as-run log. */
+  playStats: () => Promise<Record<string, { last: number; count: number }>>;
+  /** Times on air of a track or an artist, newest first. */
+  history: (query: { path: string } | { artist: string }) => Promise<PlayHistoryEntry[]>;
+  /** Save dialog; false when cancelled. */
+  exportCsv: (name: string, rows: Array<Array<string | number>>) => Promise<boolean>;
+}
+
 interface SavedPlaylistInfo {
   name: string;
   savedAt: number;
@@ -239,6 +262,7 @@ interface ElectronAPI {
   nativeAudio?: ElectronNativeAudioAPI;
   playout?: ElectronPlayoutAPI;
   broadcast?: ElectronBroadcastAPI;
+  catalog?: ElectronCatalogAPI;
   playlists?: ElectronPlaylistsAPI;
   backup?: ElectronBackupAPI;
   updater?: ElectronUpdaterAPI;

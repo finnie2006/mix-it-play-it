@@ -10,6 +10,8 @@ import { VoiceTrackRecorder } from './VoiceTrackRecorder';
 import { PlaylistsDialog } from './PlaylistsDialog';
 import { StreamDialog } from './StreamDialog';
 import { useT } from '@/i18n/useT';
+import { useCatalog } from '@/hooks/useCatalog';
+import { trackColor } from '@/lib/playout/catalog';
 import { locale } from '@/i18n/i18n';
 
 interface PlaylistProps {
@@ -32,6 +34,7 @@ const ICON_BUTTON = 'flex h-8 w-8 items-center justify-center rounded text-muted
 export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDecks, decks, missing, news, canUndo, onRefused, onEditMix }) => {
   const t = useT();
   const { playlist, deckItems } = settings;
+  const { catalog } = useCatalog();
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [timing, setTiming] = useState<string | null>(null);
   const loadedIn = (itemId: string) => deckIds.find(id => deckItems[id] === itemId);
@@ -254,8 +257,12 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                     <title>{`${t('playlist.stream')}: ${item.streamUrl ?? ''}`}</title>
                   </Radio>
                 )}
-                <span className={`block truncate ${item.played ? 'text-muted line-through' : 'text-ink'}`} title={item.path ?? item.streamUrl ?? item.title}>
-                  {item.artist && <span className="text-ink-2">{item.artist} – </span>}
+                <span
+                  className={`block truncate ${item.played ? 'text-muted line-through' : 'text-ink'}`}
+                  style={{ color: item.path && !item.played ? trackColor(catalog.tracks[item.path], catalog.columns) : undefined }}
+                  title={item.path ?? item.streamUrl ?? item.title}
+                >
+                  {item.artist && <span className="opacity-85">{item.artist} – </span>}
                   {item.title}
                 </span>
                 {newsFile && !item.played && (

@@ -10,7 +10,7 @@ import { listAudioFiles } from './playoutMain.js';
 
 // ---------------------------------------------------------------- as-run log
 
-const asRunDir = () => join(app.getPath('userData'), 'as-run');
+export const asRunDir = () => join(app.getPath('userData'), 'as-run');
 // Semicolons: Excel with Dutch (and most European) settings opens these columns directly
 const SEP = ';';
 const HEADER = ['Date', 'Start', 'End', 'Played (s)', 'Length (s)', 'Source', 'Player', 'Artist', 'Title', 'Album', 'Year', 'Genre', 'File', 'Ended'];
@@ -23,7 +23,7 @@ const csvField = value => {
   const text = value === undefined || value === null ? '' : String(value);
   return /[";\r\n,]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
-const csvRow = fields => fields.map(csvField).join(SEP);
+export const csvRow = fields => fields.map(csvField).join(SEP);
 
 const str = (value, max = 500) => (typeof value === 'string' ? value.slice(0, max) : '');
 const num = value => (typeof value === 'number' && Number.isFinite(value) ? value : null);

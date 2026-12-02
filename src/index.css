@@ -90,6 +90,15 @@
   --color-info-soft: oklch(94.5% 0.015 230);
 }
 
+/* Text in a label's colour (the kinds in the music database) */
+:root {
+  --label-lightness: 80%;
+}
+
+:root[data-theme='light'] {
+  --label-lightness: 46%;
+}
+
 /* Older stored schemes (and canvas code) read these names */
 :root {
   --scheme-bg: var(--color-paper-3);
