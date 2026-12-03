@@ -475,7 +475,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
                     <span className={`truncate ${item.label ? 'text-ink' : 'pr-0.5 italic text-muted'}`}>
                       {item.field === 'planner' ? t(item.label === '1' ? 'db.no' : 'db.yes') : item.label || t('db.unknown')}
                     </span>
-                    <span className="font-mono text-xs tabular-nums text-muted">{item.count}</span>
+                    <span className="text-xs tabular-nums text-muted">{item.count}</span>
                   </button>
                 );
               }
@@ -509,7 +509,7 @@ export const Library: React.FC<LibraryProps> = ({ library, folders, preview, ana
                     return (
                       <span
                         key={field}
-                        className={`truncate ${field === 'title' ? 'text-ink' : 'text-ink-2'} ${FIELDS[field].right ? 'text-right font-mono tabular-nums' : ''}`}
+                        className={`truncate ${field === 'title' ? 'text-ink' : 'text-ink-2'} ${FIELDS[field].right ? 'text-right tabular-nums' : ''}`}
                         style={{ color: field === 'title' || field === 'artist' || field === 'kind' ? color : undefined }}
                       >
                         {field === 'title' || field === 'artist' || field === 'album' ? <Highlighted text={value} query={filter.query} /> : value}

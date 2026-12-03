@@ -152,7 +152,7 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
               onClick={() => press(cart)}
               className={`relative flex ${fill ? 'h-full min-h-11' : 'h-[3.75rem]'} flex-col justify-between overflow-hidden rounded-md border p-2 text-left transition-[transform,border-color] active:scale-[0.98] ${
                 playing ? 'border-ok' : editMode ? 'border-dashed border-rule-2' : slot.track ? 'border-transparent' : 'border-dashed border-rule'
-              } ${slot.track ? '' : 'bg-paper-3/60 hover:border-rule-2'}`}
+              } ${slot.track ? '' : 'bg-transparent hover:border-rule-2 hover:bg-paper-3/40'}`}
               style={{ backgroundColor: slot.track ? colors.ground : undefined }}
               aria-label={slot.track ? t(playing ? 'cart.stopAria' : 'cart.playAria', { name: slot.label || slot.track.title }) : t('cart.emptyAria', { number: index + 1 })}
             >
@@ -166,9 +166,9 @@ export const Cartwall: React.FC<CartwallProps> = ({ carts, columns, fill = false
                 >
                   {slot.track ? slot.label || slot.track.title : editMode ? t('cart.assign') : ''}
                 </span>
-                {hotkey && <kbd className="rounded bg-paper-3/70 px-1 font-mono text-[0.65rem] text-muted">{hotkey}</kbd>}
+                {hotkey && <kbd className={`rounded px-1 text-[0.7rem] font-semibold text-muted ${slot.track ? 'bg-paper-3/70' : ''}`}>{hotkey}</kbd>}
               </span>
-              <span className="relative flex items-end justify-between font-mono text-sm tabular-nums">
+              <span className="relative flex items-end justify-between text-sm font-medium tabular-nums">
                 <span className={playing ? 'font-bold text-ok' : 'text-ink-2'}>
                   {slot.track ? (playing ? `-${formatTime(remaining, true)}` : formatTime(length)) : ''}
                 </span>

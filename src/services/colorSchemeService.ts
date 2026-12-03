@@ -19,7 +19,7 @@ export interface ColorScheme {
   };
 }
 
-// Two schemes on one token system (src/tokens.css, src/index.css). The values here
+// Three schemes on one token system (src/tokens.css, src/index.css). The values here
 // mirror those tokens for code that needs a plain colour; the CSS is the source of truth.
 // Unknown stored ids (older schemes) fall back to the first entry.
 export const COLOR_SCHEMES: ColorScheme[] = [
@@ -41,6 +41,26 @@ export const COLOR_SCHEMES: ColorScheme[] = [
       success: '#4fd08a',
       warning: '#f2b84b',
       danger: '#f2706a',
+    },
+  },
+  {
+    id: 'slate',
+    name: 'Slate (house)',
+    description: 'Blue-grey mid tone between graphite and paper, easy on the eyes for long shifts',
+    colors: {
+      background: '#20272e',
+      backgroundSecondary: '#333d46',
+      backgroundTertiary: '#3e4952',
+      text: '#f2f5f8',
+      textSecondary: '#b2bcc4',
+      primary: '#f2f5f8',
+      primaryHover: '#d3dae0',
+      accent: '#a9d9f1',
+      accentHover: '#a9d9f1',
+      border: '#47515a',
+      success: '#72dc8c',
+      warning: '#fdc357',
+      danger: '#ff8179',
     },
   },
   {

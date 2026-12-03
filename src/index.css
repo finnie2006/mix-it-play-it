@@ -90,9 +90,40 @@
   --color-info-soft: oklch(94.5% 0.015 230);
 }
 
+/* Slate: the house scheme, a blue-grey mid tone between graphite and paper (the
+ * studio-software middle ground). Still pale ink on a dark-family ground, so it keeps
+ * the dark variant; the grounds and controls sit about twice as light as graphite. */
+:root[data-color-scheme='slate'] {
+  --color-paper: oklch(31% 0.018 245);
+  --color-paper-2: oklch(35.5% 0.02 245);
+  --color-paper-3: oklch(27% 0.016 245);
+  --color-raise: oklch(40% 0.021 245);
+  --color-raise-2: oklch(45% 0.023 245);
+  --color-ink: oklch(97% 0.005 245);
+  --color-ink-2: oklch(88% 0.01 245);
+  --color-muted: oklch(79% 0.016 245);
+  --color-rule: oklch(43% 0.02 245);
+  --color-rule-2: oklch(54% 0.022 245);
+  --color-primary: oklch(97% 0.005 245);
+  --color-on-fill: oklch(25% 0.016 245);
+  --color-focus: oklch(83% 0.09 235);
+  --color-ok: oklch(81% 0.15 150);
+  --color-ok-soft: oklch(38% 0.05 150);
+  --color-bad: oklch(75% 0.16 25);
+  --color-bad-soft: oklch(38% 0.055 25);
+  --color-warn: oklch(85% 0.14 80);
+  --color-warn-soft: oklch(40% 0.055 80);
+  --color-info: oklch(86% 0.06 230);
+  --color-info-soft: oklch(38% 0.035 230);
+}
+
 /* Text in a label's colour (the kinds in the music database) */
 :root {
   --label-lightness: 80%;
+}
+
+:root[data-color-scheme='slate'] {
+  --label-lightness: 85%;
 }
 
 :root[data-theme='light'] {

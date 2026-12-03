@@ -15,9 +15,21 @@ export interface PlayoutLayout {
   cartwallSize: number | null;
 }
 
-export const DEFAULT_LAYOUT: PlayoutLayout = { cartwall: 'bottom', libraryFirst: false, split: 0.425, cartwallSize: null };
+export const DEFAULT_LAYOUT: PlayoutLayout = { cartwall: 'bottom', libraryFirst: false, split: 0.6, cartwallSize: null };
 
 const LAYOUT_KEY = 'playout-layout';
+/** The default split before 2.8: the playlist had less room than the library. */
+const OLD_DEFAULT_SPLIT = 0.425;
+
+/**
+ * The old default split (library wider than the playlist) moves to the new one, also with
+ * the panels swapped; a split set by hand stays.
+ */
+const newDefault = (split: number, libraryFirst: boolean) => {
+  const old = libraryFirst ? 1 - OLD_DEFAULT_SPLIT : OLD_DEFAULT_SPLIT;
+  if (Math.abs(split - old) > 1e-9) return split;
+  return libraryFirst ? 1 - DEFAULT_LAYOUT.split : DEFAULT_LAYOUT.split;
+};
 
 const readLayout = (): PlayoutLayout => {
   try {
@@ -26,7 +38,7 @@ const readLayout = (): PlayoutLayout => {
     return {
       cartwall: ['bottom', 'under-left', 'under-right', 'right', 'hidden'].includes(stored.cartwall) ? stored.cartwall : DEFAULT_LAYOUT.cartwall,
       libraryFirst: stored.libraryFirst === true,
-      split: typeof stored.split === 'number' ? Math.min(0.8, Math.max(0.2, stored.split)) : DEFAULT_LAYOUT.split,
+      split: typeof stored.split === 'number' ? Math.min(0.8, Math.max(0.2, newDefault(stored.split, stored.libraryFirst === true))) : DEFAULT_LAYOUT.split,
       cartwallSize: typeof stored.cartwallSize === 'number' && stored.cartwallSize > 0 ? stored.cartwallSize : null,
     };
   } catch {

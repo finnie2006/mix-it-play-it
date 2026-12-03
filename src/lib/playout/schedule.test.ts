@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillBlock, planPlaylist, scheduledStarts, segueLength, timedStart, toTopOfHour } from './schedule';
+import { fillBlock, nextBacktime, planPlaylist, scheduledStarts, segueLength, timedStart, toTopOfHour } from './schedule';
 import type { PlaylistItem, TrackCues } from './model';
 
 const items: PlaylistItem[] = [
@@ -99,5 +99,18 @@ describe('fill blocks and fixed times', () => {
     expect(plan.starts.get('ad2')).toBe(at(14, 0) - 25_000);
     expect(plan.starts.get('news')).toBe(at(14, 0));
     expect(plan.starts.get('after')).toBe(at(14, 3));
+  });
+
+  it('backtime: how the playlist meets the next timed start', () => {
+    const now = at(13, 50);
+    const timed = { starts: scheduledStarts(list, none, now), softMaxLate: 120 };
+    // 200 s of song, then the block is due at 13:59:05: a gap of 345 s
+    const early = nextBacktime(planPlaylist(list, [], none, now, timed), timed.starts, now);
+    expect(early).toEqual({ anchorId: 'news', at: at(14, 0) - 55_000, mode: 'hard', over: -345 });
+    // A 600 s song runs 55 s into the block
+    const long = list.map(i => (i.id === 'song' ? { ...i, duration: 600 } : i));
+    expect(nextBacktime(planPlaylist(long, [], none, now, timed), timed.starts, now)?.over).toBe(55);
+    // Nothing timed ahead
+    expect(nextBacktime(planPlaylist(list, [], none, now), [], now)).toBeNull();
   });
 });

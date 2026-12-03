@@ -4,7 +4,7 @@
   "author": "Mix It Play It",
   "license": "MIT",
   "private": true,
-  "version": "2.7.0",
+  "version": "2.8.0",
   "type": "module",
   "main": "electron/main.js",
   "homepage": "./",
@@ -172,8 +172,20 @@
       "icon": "assets/icon.png",
       "category": "public.app-category.music",
       "target": [
-        { "target": "dmg", "arch": ["arm64", "x64"] },
-        { "target": "zip", "arch": ["arm64", "x64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "artifactName": "X-Air-Radio-Control-${version}-mac-${arch}.${ext}",
       "extendInfo": {

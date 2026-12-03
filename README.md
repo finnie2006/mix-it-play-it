@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.7.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.8.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -80,6 +80,8 @@ shows the meters of the players, the cartwall and a microphone of your choice (*
   voice between the songs around it in the voice track editor. The music ducks underneath it
 - Fixed times (24-hour clock), hard (the item on air fades out) or soft (it follows the item on
   air, at most a set time late)
+- Studio clock with backtime: time to the top of the hour, and whether the playlist is too long or
+  too short for the next fixed time. Every cued item shows its expected start
 - Fill blocks: items marked "fill" right before a fixed-time item start early enough to end
   exactly on that time, e.g. ads and a jingle before the news
 - Linked items: a jingle into a song, or an ad block, plays through by itself, also without
@@ -141,7 +143,7 @@ shows the meters of the players, the cartwall and a microphone of your choice (*
 ### Studio operation
 - Fullscreen mode (F11) with optional password-protected exit
 - Password protection for settings
-- Colour schemes, including a Windows Classic theme
+- Three colour schemes: Graphite (dark), Slate (blue-grey mid tone) and Paper (light)
 - English and Dutch (follows the system language; switch under **Advanced → Language**)
 - Dashboard window: the broadcasting dashboard fullscreen on a second screen, reopened at the next start
 - Studio Sync between studio computers on the local network (see below)
@@ -292,7 +294,7 @@ close button; while a player or cart is playing it asks first.
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
-- Release notes: [v2.7.0](docs/release-notes/v2.7.0.md), [v2.6.0](docs/release-notes/v2.6.0.md), [v2.5.0](docs/release-notes/v2.5.0.md), [v2.4.0](docs/release-notes/v2.4.0.md), [v2.3.0](docs/release-notes/v2.3.0.md), [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
+- Release notes: [v2.8.0](docs/release-notes/v2.8.0.md), [v2.7.0](docs/release-notes/v2.7.0.md), [v2.6.0](docs/release-notes/v2.6.0.md), [v2.5.0](docs/release-notes/v2.5.0.md), [v2.4.0](docs/release-notes/v2.4.0.md), [v2.3.0](docs/release-notes/v2.3.0.md), [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)
 
 ### Bridge server
 

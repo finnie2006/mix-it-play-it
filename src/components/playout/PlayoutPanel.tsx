@@ -18,6 +18,8 @@ import { SettingsWindow } from './settings/SettingsWindow';
 import { PlannerDialog } from './planner/PlannerDialog';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
+import { StationClock } from './StationClock';
+import { usePlaylistTiming } from './usePlaylistTiming';
 import { useT } from '@/i18n/useT';
 import { usePlayoutOnly } from '@/services/appModeService';
 import type { MessageKey } from '@/i18n/i18n';
@@ -108,6 +110,21 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
     [playout.decks, deckIds],
   );
 
+  const timing = usePlaylistTiming(playout.settings, deckIds, playout.decks, playout.missing);
+
+  /** Cued players with a known start; the earliest is the one automation starts next. */
+  const deckStarts = useMemo(() => {
+    const starts = new Map<DeckId, number>();
+    if (timing.plan.estimated) return starts;
+    for (const id of deckIds) {
+      const deck = playout.decks[id];
+      const at = deck.status === 'ready' && deck.item ? timing.plan.starts.get(deck.item.id) : undefined;
+      if (at !== undefined) starts.set(id, at);
+    }
+    return starts;
+  }, [timing.plan, deckIds, playout.decks]);
+  const nextDeck = [...deckStarts.entries()].sort((a, b) => a[1] - b[1])[0]?.[0];
+
   const refuse = (message: string) => toast({ title: t('panel.notLoaded'), description: message, variant: 'destructive' });
 
   const openSettings = () => {
@@ -142,13 +159,16 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             const item = playout.decks[id].item;
             if (item) setEditing(item);
           }}
+          isNext={id === nextDeck}
+          startsAt={deckStarts.get(id)}
+          now={timing.now}
         />
       ))}
     </div>
   );
 
   const playlist = (
-    <Playlist settings={playout.settings} deckIds={deckIds} playingDecks={playingDecks} decks={playout.decks} missing={playout.missing} news={playout.news} canUndo={playout.canUndoPlaylist} onRefused={refuse} onEditMix={setEditing} />
+    <Playlist settings={playout.settings} deckIds={deckIds} playingDecks={playingDecks} missing={playout.missing} news={playout.news} timing={timing} canUndo={playout.canUndoPlaylist} onRefused={refuse} onEditMix={setEditing} />
   );
   const library = (
     <Library library={playout.library} folders={playout.settings.libraryFolders} preview={playout.preview} analysis={playout.analysis} onEditMix={setEditing} />
@@ -246,9 +266,10 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-ink">{t('panel.title')}</h2>
-          <p className="text-sm text-muted">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h2 className="sr-only">{t('panel.title')}</h2>
+          <StationClock timing={timing} playlist={playout.settings.playlist} />
+          <p className="max-w-md text-sm text-muted">
             {playout.settings.automation && singleAutomationDeck(playout.settings)
               ? t('panel.autoSingle', { id: singleAutomationDeck(playout.settings) ?? '' })
               : playout.settings.automation
@@ -268,7 +289,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             onClick={() => playoutService.setAutomation(!playout.settings.automation)}
             aria-pressed={playout.settings.automation}
             title={playout.settings.automation ? t('panel.autoOffTitle') : t('panel.autoOnTitle')}
-            className={`flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-semibold transition-colors ${
+            className={`flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-bold uppercase tracking-wider transition-colors ${
               playout.settings.automation
                 ? 'border-ok bg-ok text-on-fill hover:opacity-90'
                 : 'border-rule bg-paper-2 text-ink hover:bg-raise'

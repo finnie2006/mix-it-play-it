@@ -1,14 +1,14 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Link2, ListMusic, Mic, Newspaper, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Eraser, Link2, ListMusic, Mic, MoreHorizontal, Newspaper, Play, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { DeckId, FixedMode, PlaylistItem, PlayoutSettings, PlayoutTrack, formatTime, formatTimeOfDay, parseTimeOfDay } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
-import type { DeckSnapshot, NewsStatus } from '@/services/playout/playoutService';
-import { planPlaylist, toTopOfHour } from '@/lib/playout/schedule';
+import type { NewsStatus } from '@/services/playout/playoutService';
 import { dragHasAudio, droppedAudio, pickAudio } from '@/services/playout/pickAudio';
 import { VoiceTrackRecorder } from './VoiceTrackRecorder';
 import { PlaylistsDialog } from './PlaylistsDialog';
 import { StreamDialog } from './StreamDialog';
+import type { PlaylistTiming } from './usePlaylistTiming';
 import { useT } from '@/i18n/useT';
 import { useCatalog } from '@/hooks/useCatalog';
 import { trackColor } from '@/lib/playout/catalog';
@@ -19,11 +19,12 @@ interface PlaylistProps {
   /** Players in use. */
   deckIds: DeckId[];
   playingDecks: Set<DeckId>;
-  decks: Record<DeckId, DeckSnapshot>;
   /** Paths that cannot be read. */
   missing: ReadonlySet<string>;
   /** News files, for their age next to the items that play them. */
   news: NewsStatus[];
+  /** Expected start times (shared with the clock bar). */
+  timing: PlaylistTiming;
   canUndo: boolean;
   onRefused: (message: string) => void;
   onEditMix: (track: PlayoutTrack) => void;
@@ -31,44 +32,22 @@ interface PlaylistProps {
 
 const ICON_BUTTON = 'flex h-8 w-8 items-center justify-center rounded text-muted hover:bg-raise-2 hover:text-ink disabled:pointer-events-none disabled:opacity-30';
 
-export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDecks, decks, missing, news, canUndo, onRefused, onEditMix }) => {
+/** Start, artist, title, intro, length, player, actions: the header and every row share these. */
+const COLUMNS = 'grid grid-cols-[5.25rem_minmax(0,0.8fr)_minmax(0,1fr)_3rem_3.5rem_2rem_2rem] items-center gap-x-3';
+
+export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDecks, missing, news, timing: { plan, timed }, canUndo, onRefused, onEditMix }) => {
   const t = useT();
   const { playlist, deckItems } = settings;
   const { catalog } = useCatalog();
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [timing, setTiming] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ id: string; place: MenuPlace } | null>(null);
+  const [moreMenu, setMoreMenu] = useState<MenuPlace | null>(null);
   const loadedIn = (itemId: string) => deckIds.find(id => deckItems[id] === itemId);
   const upcoming = playlist.filter(item => !item.played);
   const upcomingSeconds = upcoming.reduce((sum, item) => sum + (item.duration ?? 0), 0);
   const missingCount = upcoming.filter(item => item.path && missing.has(item.path)).length;
 
-  // Wall clock for the start times; a second is fine enough
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  // Fixed times, and fill blocks backtimed to them
-  const timed = useMemo(
-    () => playoutService.scheduled(now),
-    // The schedule follows the playlist and the clock
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [playlist, now],
-  );
-  const plan = useMemo(
-    () => planPlaylist(
-      // Missing files are skipped on air, so they take no time
-      playlist.filter(item => !(item.path && missing.has(item.path))),
-      deckIds.map(id => ({ itemId: decks[id].item?.id ?? null, playing: decks[id].status === 'playing', position: decks[id].position })),
-      item => playoutService.getCues(item),
-      now,
-      { starts: timed, softMaxLate: settings.broadcast.softMaxLate },
-    ),
-    // decks changes ten times a second while playing; the plan only needs whole seconds
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [playlist, deckIds, missing, now, timed, settings.broadcast.softMaxLate],
-  );
   /** Fill items: the fixed time their block ends on. */
   const fillEnds = useMemo(() => {
     const ends = new Map<string, number>();
@@ -79,7 +58,6 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
     return ends;
   }, [timed]);
   const newsByPath = useMemo(() => new Map(news.filter(n => n.path).map(n => [n.path, n])), [news]);
-  const toHour = plan.end !== null && upcoming.length ? toTopOfHour(plan.end, now) : null;
 
   const addFiles = async () => playoutService.addToPlaylist(await pickAudio(true));
 
@@ -87,6 +65,15 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
     if (!playoutService.loadItemIntoDeck(deck, itemId)) {
       onRefused(t('playlist.refused', { id: deck }));
     }
+  };
+
+  /**
+   * Opens a row's menu under its ⋯ button (above it when there is no room below). Fixed to
+   * the window, so the list's scroll box does not cut it off.
+   */
+  const openMenu = (itemId: string, row: HTMLElement) => {
+    setTiming(null);
+    setMenu({ id: itemId, place: placeBelow(row.querySelector<HTMLElement>('[aria-haspopup="menu"]') ?? row) });
   };
 
   const handleDrop = (event: React.DragEvent, index: number) => {
@@ -107,7 +94,7 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
         <div className="flex items-center gap-2">
           <ListMusic size={18} className="text-muted" />
           <h3 className="font-semibold text-ink">{t('playlist.title')}</h3>
-          <span className="text-sm text-muted">
+          <span className="text-sm tabular-nums text-muted">
             {t('playlist.toGo', { count: upcoming.length, time: formatTime(upcomingSeconds) })}
           </span>
           {plan.end !== null && upcoming.length > 0 && (
@@ -115,12 +102,7 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
               className="text-sm text-muted"
               title={plan.estimated ? t('nowPlaying.estimated') : t('playlist.whenLast')}
             >
-              {t('playlist.ends')} <span className="font-mono tabular-nums text-ink-2">{clock(plan.end)}</span>
-              {toHour !== null && Math.abs(toHour) < 3600 && (
-                <span className={`ml-1 font-mono tabular-nums ${toHour < 0 ? 'text-warn' : 'text-ink-2'}`}>
-                  {toHour >= 0 ? t('playlist.beforeHour', { time: formatTime(toHour) }) : t('playlist.pastHour', { time: formatTime(-toHour) })}
-                </span>
-              )}
+              {t('playlist.ends')} <span className="tabular-nums text-ink-2">{clock(plan.end)}</span>
             </span>
           )}
           {missingCount > 0 && (
@@ -145,23 +127,29 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           >
             <Undo2 size={16} />
           </button>
-          <button
-            type="button"
-            onClick={() => playoutService.clearPlayed()}
-            className="rounded px-2 py-1 text-sm text-muted hover:bg-raise-2 hover:text-ink"
-          >
-            {t('playlist.clearPlayed')}
-          </button>
-          <button
-            type="button"
-            onClick={() => playoutService.clearPlaylist()}
-            className="rounded px-2 py-1 text-sm text-muted hover:bg-raise-2 hover:text-ink"
-            disabled={playlist.length === 0}
-          >
-            {t('playlist.clearAll')}
-          </button>
           <PlaylistsDialog playlist={playlist} className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink" />
           <StreamDialog className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink" />
+          <button
+            type="button"
+            className={ICON_BUTTON}
+            onClick={event => setMoreMenu(current => (current ? null : placeBelow(event.currentTarget)))}
+            aria-haspopup="menu"
+            aria-expanded={!!moreMenu}
+            aria-label={t('playlist.more')}
+            title={t('playlist.more')}
+          >
+            <MoreHorizontal size={16} />
+          </button>
+          {moreMenu && (
+            <RowMenu place={moreMenu} label={t('playlist.more')} onClose={() => setMoreMenu(null)}>
+              <MenuItem icon={<Eraser size={14} />} disabled={!playlist.some(item => item.played)} onSelect={() => playoutService.clearPlayed()}>
+                {t('playlist.clearPlayed')}
+              </MenuItem>
+              <MenuItem icon={<Trash2 size={14} />} danger disabled={playlist.length === 0} onSelect={() => playoutService.clearPlaylist()}>
+                {t('playlist.clearAll')}
+              </MenuItem>
+            </RowMenu>
+          )}
           <button
             type="button"
             onClick={() => void addFiles()}
@@ -171,6 +159,18 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           </button>
         </div>
       </header>
+
+      {playlist.length > 0 && (
+        <div aria-hidden="true" className={`${COLUMNS} border-b border-rule px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted`}>
+          <span>{t('playlist.colStart')}</span>
+          <span>{t('playlist.colArtist')}</span>
+          <span>{t('playlist.colTitle')}</span>
+          <span className="text-right">{t('playlist.colIntro')}</span>
+          <span className="text-right">{t('playlist.colLength')}</span>
+          <span className="text-center">{t('playlist.colPlayer')}</span>
+          <span />
+        </div>
+      )}
 
       <ol
         className="min-h-0 flex-1 overflow-y-auto"
@@ -192,6 +192,10 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           const deckPlaying = deck ? playingDecks.has(deck) : false;
           const fillEnd = item.fill && !item.played ? fillEnds.get(item.id) : undefined;
           const newsFile = item.path ? newsByPath.get(item.path) : undefined;
+          const cues = item.kind === 'stream' ? null : playoutService.getCues(item);
+          const intro = cues?.introEnd !== undefined ? cues.introEnd - (cues.cueIn ?? 0) : undefined;
+          const color = item.path && !item.played ? trackColor(catalog.tracks[item.path], catalog.columns) : undefined;
+          const textTone = item.played ? 'text-muted line-through' : 'text-ink';
           return (
             <li
               key={item.id}
@@ -211,36 +215,42 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                 event.stopPropagation();
                 handleDrop(event, dropIndex ?? index);
               }}
-              className={`group grid cursor-grab grid-cols-[2rem_4.25rem_1fr_auto_auto] items-center gap-2 border-b border-rule/60 px-3 py-1.5 ${
+              onContextMenu={event => {
+                event.preventDefault();
+                openMenu(item.id, event.currentTarget);
+              }}
+              className={`${COLUMNS} min-h-11 cursor-grab border-b border-rule/60 px-4 py-1.5 ${
                 dropIndex === index ? 'border-t-2 border-t-focus' : ''
               } ${dropIndex === index + 1 && index === playlist.length - 1 ? 'border-b-2 border-b-focus' : ''} ${
                 deckPlaying ? 'bg-ok-soft' : deck ? 'bg-raise' : ''
               } ${item.played ? 'opacity-45' : ''}`}
             >
-              <span className="text-right font-mono text-xs text-muted">{index + 1}</span>
               {item.fixedTime && !deckPlaying && !item.played ? (
                 <span
-                  className={`flex items-center gap-0.5 font-mono text-xs font-semibold tabular-nums ${item.fixedMode === 'soft' ? 'text-info' : 'text-warn'}`}
+                  className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${item.fixedMode === 'soft' ? 'text-info' : 'text-warn'}`}
                   title={item.fixedMode === 'soft'
                     ? t('playlist.fixedSoftTitle', { time: item.fixedTime })
                     : t('playlist.fixedHardTitle', { time: item.fixedTime })}
                 >
-                  <Clock size={11} className="shrink-0" />
+                  <Clock size={12} className="shrink-0" />
                   {item.fixedTime}
                 </span>
               ) : (
                 <span
-                  className={`flex items-center gap-0.5 font-mono text-xs tabular-nums ${
-                    deckPlaying ? 'font-bold text-ok' : fillEnd !== undefined ? 'text-info' : plan.estimated ? 'text-muted' : 'text-ink-2'
+                  className={`flex items-center gap-1 text-sm tabular-nums ${
+                    deckPlaying ? 'text-xs font-bold tracking-wider text-ok' : fillEnd !== undefined ? 'text-info' : plan.estimated ? 'text-muted' : deck ? 'font-semibold text-ink' : 'text-ink-2'
                   }`}
                   title={fillEnd !== undefined && !deckPlaying
                     ? t('playlist.fillTitle', { time: clock(fillEnd) })
                     : plan.starts.has(item.id) ? (plan.estimated ? t('playlist.expectedIfNow') : t('playlist.expected')) : undefined}
                 >
-                  {fillEnd !== undefined && !deckPlaying && <ArrowDownToLine size={11} className="shrink-0" />}
+                  {fillEnd !== undefined && !deckPlaying && <ArrowDownToLine size={12} className="shrink-0" />}
                   {deckPlaying ? t('playlist.onAir') : plan.starts.has(item.id) ? clock(plan.starts.get(item.id)!) : ''}
                 </span>
               )}
+              <span className={`truncate ${textTone} ${deckPlaying ? 'font-semibold' : ''}`} style={{ color }} title={item.artist}>
+                {item.artist || ' '}
+              </span>
               <span className="flex min-w-0 items-center gap-1.5">
                 {item.path && missing.has(item.path) && (
                   <AlertTriangle size={14} className="shrink-0 text-bad" aria-label={t('playlist.fileNotFound')}>
@@ -258,11 +268,10 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                   </Radio>
                 )}
                 <span
-                  className={`block truncate ${item.played ? 'text-muted line-through' : 'text-ink'}`}
-                  style={{ color: item.path && !item.played ? trackColor(catalog.tracks[item.path], catalog.columns) : undefined }}
+                  className={`block truncate ${textTone} ${deckPlaying ? 'font-semibold' : ''}`}
+                  style={{ color }}
                   title={item.path ?? item.streamUrl ?? item.title}
                 >
-                  {item.artist && <span className="opacity-85">{item.artist} – </span>}
                   {item.title}
                 </span>
                 {newsFile && !item.played && (
@@ -286,86 +295,67 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                   </span>
                 )}
               </span>
-              <span className="flex items-center gap-2">
+              <span className="text-right text-sm tabular-nums text-warn" title={intro !== undefined ? t('deck.intro', { time: formatTime(intro) }) : undefined}>
+                {intro !== undefined && !item.played ? formatTime(intro) : ''}
+              </span>
+              <span className="text-right text-sm tabular-nums text-ink-2">{formatTime(item.duration)}</span>
+              <span className="flex justify-center">
                 {deck && (
-                  <span className={`rounded px-1.5 font-mono text-xs font-bold ${deckPlaying ? 'bg-ok text-on-fill' : 'bg-raise-2 text-ink'}`}>
+                  <span className={`w-6 rounded py-0.5 text-center text-xs font-bold ${deckPlaying ? 'bg-ok text-on-fill' : 'bg-raise-2 text-ink'}`}>
                     {deck}
                   </span>
                 )}
-                <span className="w-12 text-right font-mono text-sm tabular-nums text-ink-2">{formatTime(item.duration)}</span>
               </span>
-              <span className="flex items-center opacity-60 group-hover:opacity-100 group-focus-within:opacity-100">
-                {deckIds.map(id => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`${ICON_BUTTON} font-mono text-xs font-bold`}
-                    onClick={() => load(id, item.id)}
-                    disabled={deck === id}
-                    title={t('playlist.loadInto', { id })}
-                    aria-label={t('playlist.loadIntoAria', { title: item.title, id })}
-                  >
-                    {id}
-                  </button>
-                ))}
+              <span className="relative flex justify-end">
                 <button
                   type="button"
-                  className={ICON_BUTTON}
-                  onClick={() => onEditMix(item)}
-                  disabled={item.kind === 'stream'}
-                  title={item.kind === 'stream' ? t('playlist.noMixForStream') : t('deck.mixEditor')}
+                  className={`${ICON_BUTTON} ${item.fixedTime ? 'text-warn' : item.fill || item.linkNext ? 'text-info' : ''}`}
+                  onClick={event => {
+                    const row = event.currentTarget.closest('li');
+                    if (menu?.id === item.id) setMenu(null);
+                    else if (row) openMenu(item.id, row);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={menu?.id === item.id}
+                  aria-label={t('playlist.actions', { title: item.title })}
+                  title={t('playlist.actionsTitle')}
                 >
-                  <SlidersHorizontal size={14} />
+                  <MoreHorizontal size={16} />
                 </button>
-                <span className="relative">
-                  <button
-                    type="button"
-                    className={`${ICON_BUTTON} ${item.fixedTime ? 'text-warn' : item.fill || item.linkNext ? 'text-info' : ''}`}
-                    onClick={() => setTiming(current => (current === item.id ? null : item.id))}
-                    disabled={item.played || deckPlaying}
-                    title={item.fixedTime ? t('playlist.fixedTimeAt', { time: item.fixedTime }) : t('playlist.timing')}
-                    aria-expanded={timing === item.id}
-                  >
-                    <Clock size={14} />
-                  </button>
-                  {timing === item.id && <FixedTimeEditor item={item} onClose={() => setTiming(null)} />}
-                </span>
-                {item.played ? (
-                  <button type="button" className={ICON_BUTTON} onClick={() => playoutService.setPlayed(item.id, false)} title={t('playlist.markNotPlayed')}>
-                    <RotateCcw size={14} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className={ICON_BUTTON}
-                    onClick={() => playoutService.setPlayed(item.id, true)}
-                    disabled={!!deck}
-                    title={t('playlist.skip')}
-                  >
-                    <X size={14} />
-                  </button>
+                {menu?.id === item.id && (
+                  <RowMenu place={menu.place} label={t('playlist.actions', { title: item.title })} onClose={() => setMenu(null)}>
+                    {deckIds.map(id => (
+                      <MenuItem key={id} icon={<Play size={14} />} disabled={deck === id} onSelect={() => load(id, item.id)}>
+                        {t('playlist.loadInto', { id })}
+                      </MenuItem>
+                    ))}
+                    <MenuItem icon={<SlidersHorizontal size={14} />} disabled={item.kind === 'stream'} onSelect={() => onEditMix(item)}>
+                      {item.kind === 'stream' ? t('playlist.noMixForStream') : t('deck.mixEditor')}
+                    </MenuItem>
+                    <MenuItem icon={<Clock size={14} />} disabled={item.played || deckPlaying} onSelect={() => setTiming(item.id)}>
+                      {item.fixedTime ? t('playlist.fixedTimeAt', { time: item.fixedTime }) : t('playlist.timing')}
+                    </MenuItem>
+                    {item.played ? (
+                      <MenuItem icon={<RotateCcw size={14} />} onSelect={() => playoutService.setPlayed(item.id, false)}>
+                        {t('playlist.markNotPlayed')}
+                      </MenuItem>
+                    ) : (
+                      <MenuItem icon={<X size={14} />} disabled={!!deck} onSelect={() => playoutService.setPlayed(item.id, true)}>
+                        {t('playlist.skip')}
+                      </MenuItem>
+                    )}
+                    <MenuItem icon={<ArrowUp size={14} />} disabled={index === 0} onSelect={() => playoutService.movePlaylistItem(index, index - 1)}>
+                      {t('playlist.moveUp')}
+                    </MenuItem>
+                    <MenuItem icon={<ArrowDown size={14} />} disabled={index === playlist.length - 1} onSelect={() => playoutService.movePlaylistItem(index, index + 1)}>
+                      {t('playlist.moveDown')}
+                    </MenuItem>
+                    <MenuItem icon={<Trash2 size={14} />} danger disabled={deckPlaying} onSelect={() => playoutService.removeFromPlaylist(item.id)}>
+                      {t('playlist.remove')}
+                    </MenuItem>
+                  </RowMenu>
                 )}
-                <button type="button" className={ICON_BUTTON} onClick={() => playoutService.movePlaylistItem(index, index - 1)} disabled={index === 0} title={t('playlist.moveUp')}>
-                  <ArrowUp size={14} />
-                </button>
-                <button
-                  type="button"
-                  className={ICON_BUTTON}
-                  onClick={() => playoutService.movePlaylistItem(index, index + 1)}
-                  disabled={index === playlist.length - 1}
-                  title={t('playlist.moveDown')}
-                >
-                  <ArrowDown size={14} />
-                </button>
-                <button
-                  type="button"
-                  className={ICON_BUTTON}
-                  onClick={() => playoutService.removeFromPlaylist(item.id)}
-                  disabled={deckPlaying}
-                  title={t('playlist.remove')}
-                >
-                  <Trash2 size={14} />
-                </button>
+                {timing === item.id && <FixedTimeEditor item={item} onClose={() => setTiming(null)} />}
               </span>
             </li>
           );
@@ -374,6 +364,94 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
     </section>
   );
 };
+
+/** Room a row's menu needs below its button, px. */
+const MENU_HEIGHT = 300;
+
+type MenuPlace = { right: number; top?: number; bottom?: number };
+
+/** Under an element, right edges lined up; above it when there is no room below. */
+const placeBelow = (element: HTMLElement): MenuPlace => {
+  const anchor = element.getBoundingClientRect();
+  const right = Math.max(8, window.innerWidth - anchor.right);
+  return window.innerHeight - anchor.bottom < MENU_HEIGHT
+    ? { right, bottom: window.innerHeight - anchor.top + 4 }
+    : { right, top: anchor.bottom + 4 };
+};
+
+/** A row's actions: opens from the ⋯ button or a right click; arrow keys move, Escape closes. */
+const RowMenu: React.FC<{ place: MenuPlace; label: string; onClose: () => void; children: React.ReactNode }> = ({ place, label, onClose, children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const items = () => Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+    items()[0]?.focus();
+    const outside = (event: PointerEvent) => {
+      const target = event.target as HTMLElement;
+      // A menu button toggles on its own click
+      if (!ref.current?.contains(target) && !target.closest?.('[aria-haspopup="menu"]')) onClose();
+    };
+    // It stays where it opened: scrolling or resizing would leave it beside its row
+    const away = (event: Event) => {
+      if (!ref.current?.contains(event.target as Node)) onClose();
+    };
+    // On the next tick, so the click that opened the menu does not close it
+    const timer = setTimeout(() => document.addEventListener('pointerdown', outside));
+    window.addEventListener('scroll', away, true);
+    window.addEventListener('resize', onClose);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('pointerdown', outside);
+      window.removeEventListener('scroll', away, true);
+      window.removeEventListener('resize', onClose);
+    };
+  }, [onClose]);
+  return (
+    <div
+      ref={ref}
+      role="menu"
+      aria-label={label}
+      className="fixed z-50 w-60 rounded-md border border-rule-2 bg-paper-2 py-1 text-sm shadow-lg"
+      style={place}
+      // Not a drag handle for the playlist row
+      draggable
+      onDragStart={event => {
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onKeyDown={event => {
+        const items = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+        const at = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === 'Escape' || event.key === 'Tab') onClose();
+        else if (event.key === 'ArrowDown') items[(at + 1) % items.length]?.focus();
+        else if (event.key === 'ArrowUp') items[(at - 1 + items.length) % items.length]?.focus();
+        else return;
+        event.preventDefault();
+      }}
+      onClick={event => {
+        event.stopPropagation();
+        // A choice closes the menu
+        if ((event.target as HTMLElement).closest('[role="menuitem"]')) onClose();
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+const MenuItem: React.FC<{ icon: React.ReactNode; disabled?: boolean; danger?: boolean; onSelect: () => void; children: React.ReactNode }> = ({
+  icon, disabled, danger, onSelect, children,
+}) => (
+  <button
+    type="button"
+    role="menuitem"
+    disabled={disabled}
+    onClick={onSelect}
+    className={`flex min-h-9 w-full items-center gap-2 px-3 text-left hover:bg-raise-2 focus-visible:bg-raise-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40 ${danger ? 'text-bad' : 'text-ink'}`}
+  >
+    <span className="shrink-0 text-muted">{icon}</span>
+    <span className="truncate">{children}</span>
+  </button>
+);
 
 /** Sets the time of day at which automation starts an item. */
 const FixedTimeEditor: React.FC<{ item: PlaylistItem; onClose: () => void }> = ({ item, onClose }) => {

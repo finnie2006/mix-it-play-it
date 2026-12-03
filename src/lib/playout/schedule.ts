@@ -92,6 +92,11 @@ export interface PlaylistPlan {
   end: number | null;
   /** True when nothing plays: times assume the next item starts now. */
   estimated: boolean;
+  /**
+   * Timed items: when the playlist before them would hand over (ms since epoch), before
+   * their fixed time is applied. Later than the time: it runs over; earlier: a gap.
+   */
+  arrivals: Map<string, number>;
 }
 
 /**
@@ -110,6 +115,7 @@ export const planPlaylist = (
   const index = new Map(playlist.map((item, i) => [item.id, i]));
   const onAir = decks.filter(d => d.playing && d.itemId && index.has(d.itemId));
   const starts = new Map<string, number>();
+  const arrivals = new Map<string, number>();
 
   let t = now;
   let from = 0;
@@ -119,7 +125,7 @@ export const planPlaylist = (
     const cues = cuesOf(item);
     const { end } = playWindow(cues, item.duration);
     const handover = cues.startNext ?? end;
-    if (handover === undefined) return { starts, end: null, estimated: false };
+    if (handover === undefined) return { starts, end: null, estimated: false, arrivals };
     t = now + Math.max(0, handover - current.position) * 1000;
     from = index.get(current.itemId!)! + 1;
   }
@@ -128,13 +134,16 @@ export const planPlaylist = (
   for (const item of playlist.slice(from)) {
     if (item.played || playing.has(item.id)) continue;
     const at = timedStarts.get(item.id);
-    if (at) t = timedStart(t, at, timed.softMaxLate);
+    if (at) {
+      arrivals.set(item.id, t);
+      t = timedStart(t, at, timed.softMaxLate);
+    }
     starts.set(item.id, t);
     const length = segueLength(cuesOf(item), item.duration);
-    if (length === undefined) return { starts, end: null, estimated: !onAir.length };
+    if (length === undefined) return { starts, end: null, estimated: !onAir.length, arrivals };
     t += length * 1000;
   }
-  return { starts, end: t, estimated: !onAir.length };
+  return { starts, end: t, estimated: !onAir.length, arrivals };
 };
 
 /** Seconds from `time` to the next full hour after `now` (negative: past it). */
@@ -142,4 +151,24 @@ export const toTopOfHour = (time: number, now: number) => {
   const hour = new Date(now);
   hour.setMinutes(60, 0, 0);
   return (hour.getTime() - time) / 1000;
+};
+
+/** How the playlist meets the next timed start. */
+export interface Backtime {
+  /** The fixed-time item the start leads to. */
+  anchorId: string;
+  /** When the start is due (ms since epoch). */
+  at: number;
+  mode: FixedMode;
+  /** Seconds: above 0 the playlist runs over (cut or late), below 0 it leaves a gap. */
+  over: number;
+}
+
+/** Backtime to the first timed start still ahead, or null when there is none or a length is unknown. */
+export const nextBacktime = (plan: PlaylistPlan, starts: ScheduledStart[], now: number): Backtime | null => {
+  const next = starts
+    .filter(start => start.at > now && plan.arrivals.has(start.itemId))
+    .sort((a, b) => a.at - b.at)[0];
+  if (!next) return null;
+  return { anchorId: next.anchorId, at: next.at, mode: next.mode, over: (plan.arrivals.get(next.itemId)! - next.at) / 1000 };
 };

@@ -27,7 +27,7 @@ export const FaderBadge: React.FC<FaderBadgeProps> = ({ channel, open, label }) 
     >
       <SlidersVertical size={12} />
       <span className="max-w-[10rem] truncate">{label(channel)}</span>
-      <span className="font-mono uppercase">{open ? t('fader.open') : t('fader.closed')}</span>
+      <span className="font-semibold uppercase">{open ? t('fader.open') : t('fader.closed')}</span>
     </span>
   );
 };
