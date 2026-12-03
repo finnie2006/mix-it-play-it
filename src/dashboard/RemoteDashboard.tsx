@@ -3,6 +3,8 @@ import { Activity, AlertTriangle, Maximize, Minimize } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { BroadcastBoard } from '@/components/BroadcastBoard';
 import { NowPlayingPanel } from '@/components/NowPlayingPanel';
+import { PlayoutBoard } from '@/components/PlayoutBoard';
+import type { PlayoutLevels } from '@/services/playoutMeterPublisher';
 import { BridgeClient } from '@/services/bridgeClient';
 import { colorSchemeService } from '@/services/colorSchemeService';
 import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
@@ -31,12 +33,14 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
   const [phase, setPhase] = useState<Phase>('connecting');
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [meterData, setMeterData] = useState<VUMeterData | null>(null);
+  const [playoutLevels, setPlayoutLevels] = useState<PlayoutLevels | null>(null);
   const [firmware, setFirmware] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
     const unsubscribe = bridge.subscribe(message => {
       if (message.type === 'vu_meters' && message.data) setMeterData(message.data);
+      else if (message.type === 'playout_meters' && message.levels) setPlayoutLevels(message.levels);
       else if (message.type === 'firmware_version' && message.version) setFirmware(message.version);
       else if (message.type === 'dashboard_state') {
         setSnapshot(message.state ?? null);
@@ -111,6 +115,7 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
   }
 
   const large = isFullscreen;
+  const nowPlaying = snapshot.nowPlaying ? <NowPlayingPanel view={snapshot.nowPlaying} size={large ? 'large' : 'normal'} /> : null;
   const fullscreenButton = (
     <button
       onClick={toggleFullscreen}
@@ -129,14 +134,25 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
           <span className="text-lg font-semibold">{t('silence.banner')}</span>
         </div>
       )}
-      <BroadcastBoard
-        snapshot={snapshot}
-        meterData={meterData}
-        firmwareVersion={firmware}
-        large={large}
-        nowPlaying={snapshot.nowPlaying ? <NowPlayingPanel view={snapshot.nowPlaying} size={large ? 'large' : 'normal'} /> : null}
-        onAirControls={fullscreenButton}
-      />
+      {snapshot.playout ? (
+        <PlayoutBoard
+          playout={snapshot.playout}
+          levels={playoutLevels}
+          use24Hour={snapshot.use24Hour}
+          large={large}
+          nowPlaying={nowPlaying}
+          controls={fullscreenButton}
+        />
+      ) : (
+        <BroadcastBoard
+          snapshot={snapshot}
+          meterData={meterData}
+          firmwareVersion={firmware}
+          large={large}
+          nowPlaying={nowPlaying}
+          onAirControls={fullscreenButton}
+        />
+      )}
     </div>
   );
 };

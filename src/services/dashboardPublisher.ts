@@ -1,18 +1,30 @@
 import { BridgeClient, bridgeClient } from './bridgeClient';
 import { playoutService } from './playout/playoutService';
 import { serverPlayoutSync } from './serverPlayoutSync';
-import { buildDashboardSnapshot, DashboardSnapshot } from '@/lib/dashboardSnapshot';
+import { isPlayoutOnly } from './appModeService';
+import { buildDashboardSnapshot, DashboardPlayout, DashboardSnapshot } from '@/lib/dashboardSnapshot';
 import { buildNowPlaying } from '@/lib/playout/nowPlaying';
+import type { PlayoutSnapshot } from './playout/playoutService';
 
 /** Often enough for the on-air bar and the playout countdowns, light enough to be free. */
 const PUBLISH_INTERVAL_MS = 250;
 
-const defaultBuild = (mixerConnected: boolean): DashboardSnapshot =>
-  buildDashboardSnapshot({
+/** The players, cartwall and microphone the dashboard shows in playout-only mode. */
+export const playoutBoard = (playout: PlayoutSnapshot): DashboardPlayout => ({
+  players: playout.deckIds.map(id => ({ id, label: `PLAYER ${id}`, playing: playout.decks[id].status === 'playing' })),
+  cartwall: { playing: playout.carts.some(cart => cart.playing) },
+  mic: playout.settings.dashboardMic ? playout.settings.dashboardMic.name.trim() || 'MIC' : null,
+});
+
+const defaultBuild = (mixerConnected: boolean): DashboardSnapshot => {
+  const playout = playoutService.getSnapshot();
+  return buildDashboardSnapshot({
     mixerConnected,
-    nowPlaying: buildNowPlaying(playoutService.getSnapshot(), item => playoutService.getCues(item), Date.now())
+    nowPlaying: buildNowPlaying(playout, item => playoutService.getCues(item), Date.now())
       ?? serverPlayoutSync.followed()?.nowPlaying ?? null,
+    playout: isPlayoutOnly() ? playoutBoard(playout) : undefined,
   });
+};
 
 /**
  * Sends the dashboard state to the bridge, which hands it to the browser dashboard

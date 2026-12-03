@@ -154,7 +154,7 @@ export const OutputSettings: React.FC<OutputSettingsProps> = ({ settings, maxCha
           <p className="-mt-2 text-xs text-muted">
             {t('outputs.whereVoiceTracksAreRecorded')}
           </p>
-          <VoiceInputSelect value={settings.voiceInput} onChange={input => playoutService.setVoiceInput(input)} />
+          <VoiceInputSelect value={settings.voiceInput} onChange={input => input && playoutService.setVoiceInput(input)} />
         </fieldset>
       </div>
     </>

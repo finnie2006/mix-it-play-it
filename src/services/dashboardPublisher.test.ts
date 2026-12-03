@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DashboardPublisher } from './dashboardPublisher';
+import { DashboardPublisher, playoutBoard } from './dashboardPublisher';
+import type { PlayoutSnapshot } from './playout/playoutService';
 import type { BridgeClient, BridgeMessage } from './bridgeClient';
 import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
 
@@ -81,5 +82,25 @@ describe('DashboardPublisher', () => {
     stop();
     vi.advanceTimersByTime(1000);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe('playoutBoard', () => {
+  it('lists the players in use, what plays and the microphone', () => {
+    const playout = {
+      deckIds: ['A', 'B'],
+      decks: { A: { status: 'playing' }, B: { status: 'ready' }, C: { status: 'playing' } },
+      carts: [{ playing: false }, { playing: true }],
+      settings: { dashboardMic: { input: { deviceId: '' }, name: ' Host ' } },
+    } as unknown as PlayoutSnapshot;
+    expect(playoutBoard(playout)).toEqual({
+      players: [{ id: 'A', label: 'PLAYER A', playing: true }, { id: 'B', label: 'PLAYER B', playing: false }],
+      cartwall: { playing: true },
+      mic: 'Host',
+    });
+    playout.settings.dashboardMic = { input: { deviceId: '' }, name: '' };
+    expect(playoutBoard(playout).mic).toBe('MIC');
+    playout.settings.dashboardMic = null;
+    expect(playoutBoard(playout).mic).toBeNull();
   });
 });

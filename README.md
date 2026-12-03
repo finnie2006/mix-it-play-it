@@ -49,7 +49,9 @@ mixer, a Stream Deck (via Bitfocus Companion) or one screen. Prefer your own pla
 drives mAirList, RadioDJ or anything with an HTTP API.
 
 No X-Air mixer? Choose **Playout only** in the setup wizard: the app is then just the playout, for
-web radio, another mixer, or preparing programmes on a second PC.
+web radio, another mixer, or preparing programmes on a second PC. The broadcasting dashboard then
+shows the meters of the players, the cartwall and a microphone of your choice (*Settings* →
+*Dashboard*).
 
 ## Features
 

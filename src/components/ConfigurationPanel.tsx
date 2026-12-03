@@ -1,12 +1,8 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import type { ChannelNameMap } from '@/services/settingsService';
-import { createBackup, restoreBackup } from '@/services/backupService';
-import { isOnAir } from '@/services/onAirReporter';
-import { playoutService } from '@/services/playout/playoutService';
 import { useToast } from '@/hooks/use-toast';
 import { useT } from '@/i18n/useT';
-import { Button } from '@/components/ui/button';
-import { Download, FolderOpen, Upload } from 'lucide-react';
+import { BackupActions } from '@/components/BackupActions';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RadioSoftwareConfig } from '@/components/RadioSoftwareConfig';
 import { FaderMappingConfig } from '@/components/FaderMappingConfig';
@@ -24,8 +20,6 @@ interface ConfigurationPanelProps {
   onSettingsUpdate?: () => void;
   isConnected?: boolean;
   initialTab?: string;
-  /** Only the playout: just the backups, the rest is about the mixer. */
-  playoutOnly?: boolean;
 }
 
 export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
@@ -34,51 +28,10 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
   onSettingsUpdate,
   isConnected = false,
   initialTab = 'radio',
-  playoutOnly = false
 }) => {
 
   const t = useT();
   const { toast } = useToast();
-
-  // Backup logic
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleBackup = async () => {
-    const blob = new Blob([JSON.stringify(await createBackup(), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `xair-complete-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 100);
-  };
-
-  const handleImportClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const input = e.target;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      const json = await file.text();
-      // Restoring reloads the window, which would stop the playout
-      if (isOnAir(playoutService.getSnapshot())) throw new Error(t('backup.onAir'));
-      await restoreBackup(json);
-      toast({ title: t('backup.restored'), description: t('backup.reloading') });
-      onSettingsUpdate?.();
-      setTimeout(() => window.location.reload(), 1000);
-    } catch (error) {
-      toast({ title: t('backup.failed'), description: error instanceof Error ? error.message : String(error), variant: 'destructive' });
-    }
-    // Reset input so same file can be re-imported if needed
-    input.value = '';
-  };
 
   return (
     <div className="space-y-6">
@@ -88,34 +41,12 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
             <Settings className="text-muted" size={28} />
             {t('ui.configuration')}
           </h2>
-          <p className="text-ink-2">{t(playoutOnly ? 'config.playoutOnly' : 'config.configureRadioSoftwareIntegrationFad')}</p>
+          <p className="text-ink-2">{t('config.configureRadioSoftwareIntegrationFad')}</p>
         </div>
-        <div className="flex gap-2 items-center">
-          <Button variant="outline" className="flex items-center gap-2" onClick={() => void handleBackup()} title={t('config.downloadCompleteBackupAllSettings')}>
-            <Download size={16} />
-            {t('config.backupAllSettings')}
-          </Button>
-          <Button variant="outline" className="flex items-center gap-2" onClick={handleImportClick} title={t('config.importSettingsBackupSupportsBoth')}>
-            <Upload size={16} />
-            {t('config.importBackup')}
-          </Button>
-          {window.electronAPI?.backup && (
-            <Button variant="outline" className="flex items-center gap-2" onClick={() => void window.electronAPI?.backup?.openFolder()} title={t('backup.openFolderTitle')}>
-              <FolderOpen size={16} />
-              {t('backup.openFolder')}
-            </Button>
-          )}
-          <input
-            type="file"
-            accept="application/json"
-            ref={fileInputRef}
-            onChange={e => void handleImport(e)}
-            style={{ display: 'none' }}
-          />
-        </div>
+        <BackupActions notify={toast} onRestored={onSettingsUpdate} />
       </div>
 
-      {!playoutOnly && <Tabs defaultValue={initialTab} className="w-full">
+      <Tabs defaultValue={initialTab} className="w-full">
         <TabsList className="grid w-full grid-cols-8 bg-paper-2 border-rule">
           <TabsTrigger value="radio" className="flex items-center gap-2 text-ink-2 data-[state=active]:bg-raise data-[state=active]:text-ink">
             <Radio size={16} />
@@ -197,7 +128,7 @@ export const ConfigurationPanel: React.FC<ConfigurationPanelProps> = ({
         <TabsContent value="scenes" className="mt-6">
           <SceneManager isConnected={isConnected} />
         </TabsContent>
-      </Tabs>}
+      </Tabs>
     </div>
   );
 };

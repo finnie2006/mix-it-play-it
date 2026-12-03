@@ -4,6 +4,7 @@ import type { VoiceInput } from '@/lib/playout/model';
 import { useT } from '@/i18n/useT';
 
 const DEFAULT = 'default';
+const NONE = 'none';
 
 type MultichannelSource = { name: string; description: string; channels: number };
 
@@ -37,14 +38,19 @@ const listInputs = async (): Promise<{ devices: MediaDeviceInfo[]; sources: Mult
 };
 
 interface VoiceInputSelectProps {
-  value: VoiceInput;
-  onChange: (input: VoiceInput) => void;
+  /** Null: no input (only offered with noneLabel). */
+  value: VoiceInput | null;
+  onChange: (input: VoiceInput | null) => void;
+  /** Offers a choice for no input at all, under this name. */
+  noneLabel?: string;
   disabled?: boolean;
   className?: string;
+  /** Read out instead of the voice track label. */
+  label?: string;
 }
 
 /** Where voice tracks are recorded from, chosen like the players' outputs. */
-export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onChange, disabled, className = '' }) => {
+export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onChange, disabled, className = '', label, noneLabel }) => {
   const t = useT();
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [sources, setSources] = useState<MultichannelSource[]>([]);
@@ -61,13 +67,15 @@ export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onCha
     };
   }, []);
 
-  const selected = inputValue(value);
-  const known = selected === DEFAULT
+  const selected = value ? inputValue(value) : NONE;
+  const known = selected === NONE || selected === DEFAULT
     || devices.some(d => `dev:${d.deviceId}` === selected)
     || sources.some(s => selected.startsWith('pw:') && selected.endsWith(`:${s.name}`));
 
   const change = (next: string) => {
-    if (next.startsWith('pw:')) {
+    if (next === NONE) {
+      if (noneLabel !== undefined) onChange(null);
+    } else if (next.startsWith('pw:')) {
       const [, channelText, ...rest] = next.split(':');
       const source = rest.join(':');
       const channel = Number(channelText);
@@ -81,11 +89,12 @@ export const VoiceInputSelect: React.FC<VoiceInputSelectProps> = ({ value, onCha
   };
 
   return (
-    <NativeSelect value={selected} onChange={event => change(event.target.value)} disabled={disabled} className={className} aria-label={t('ui.voiceTrackInput')}>
+    <NativeSelect value={selected} onChange={event => change(event.target.value)} disabled={disabled} className={className} aria-label={label ?? t('ui.voiceTrackInput')}>
+        {noneLabel !== undefined && <option value={NONE}>{noneLabel}</option>}
         <option value={DEFAULT}>{t('voiceInput.systemDefaultInput')}</option>
         {!known && (
           <option value={selected}>
-            {value.pipewire?.label ?? t('voiceInput.savedInput')}{' '}{t('voiceInput.notFound')}
+            {value?.pipewire?.label ?? t('voiceInput.savedInput')}{' '}{t('voiceInput.notFound')}
           </option>
         )}
         {devices.length > 0 && (

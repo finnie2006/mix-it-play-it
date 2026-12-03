@@ -105,6 +105,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       onData: (callback) => subscribe('voice-native-data', (_event, samples) => callback(samples)),
       onEnded: (callback) => subscribe('voice-native-ended', (_event, reason) => callback(reason)),
     },
+    // The microphone meter on the dashboard, from one channel of a PipeWire input (Linux)
+    micMeter: {
+      start: (options) => ipcRenderer.invoke('mic-meter-native-start', options),
+      stop: () => ipcRenderer.invoke('mic-meter-native-stop'),
+      onLevel: (callback) => subscribe('mic-meter-native-level', (_event, peak) => callback(peak)),
+      onEnded: (callback) => subscribe('mic-meter-native-ended', (_event, reason) => callback(reason)),
+    },
   },
 
   // The music database: labels and planning data, play history and export

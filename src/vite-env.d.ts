@@ -145,6 +145,14 @@ interface ElectronBroadcastAPI {
     onData: (callback: (samples: Float32Array) => void) => () => void;
     onEnded: (callback: (reason: string) => void) => () => void;
   };
+  /** The dashboard's microphone meter from one channel of a PipeWire input (Linux): peaks only. */
+  micMeter?: {
+    start: (options: { source: string; rate: number; channel: number }) =>
+      Promise<{ success: true; label: string; channelCount: number } | { success: false; message: string }>;
+    stop: () => Promise<void>;
+    onLevel: (callback: (peak: number) => void) => () => void;
+    onEnded: (callback: (reason: string) => void) => () => void;
+  };
 }
 
 /** One time on air, from the as-run log. */

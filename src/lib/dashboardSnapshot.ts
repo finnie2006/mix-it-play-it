@@ -45,6 +45,14 @@ export interface DashboardMic {
   status: ChannelStatus;
 }
 
+/** What the dashboard shows when the app is only a playout: its own meters instead of the mixer's. */
+export interface DashboardPlayout {
+  players: Array<{ id: string; label: string; playing: boolean }>;
+  cartwall: { playing: boolean };
+  /** The microphone's name; null without one. */
+  mic: string | null;
+}
+
 export interface DashboardSnapshot {
   mixerConnected: boolean;
   hasMappings: boolean;
@@ -62,6 +70,8 @@ export interface DashboardSnapshot {
   nowPlaying: NowPlayingView | null;
   /** The language the studio app shows; the browser dashboard follows it. */
   language?: string;
+  /** Set in playout-only mode: the dashboard then shows the playout's meters (sent apart, see playoutMeterPublisher). */
+  playout?: DashboardPlayout;
 }
 
 /** Values the dashboard component keeps in its own state; read from storage when omitted. */
@@ -72,6 +82,8 @@ export interface DashboardInputs {
   nowPlaying?: NowPlayingView | null;
   /** Playout players to show among the mapped channels; read from the playout when omitted. */
   players?: DashboardPlayer[];
+  /** Playout-only mode: what the dashboard shows instead of the mixer. */
+  playout?: DashboardPlayout;
 }
 
 export function loadMicChannels(): number[] {
@@ -182,5 +194,6 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
     colorScheme: colorSchemeService.getCurrentScheme().id,
     nowPlaying: inputs.nowPlaying ?? null,
     language: getLanguage(),
+    ...(inputs.playout ? { playout: inputs.playout } : {}),
   };
 }

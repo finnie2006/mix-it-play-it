@@ -27,6 +27,7 @@ import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
 import { planRunner } from '@/services/playout/planRunner';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
+import { playoutMeterPublisher } from '@/services/playoutMeterPublisher';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { useT } from '@/i18n/useT';
 import { DashboardWindowButton } from '@/components/DashboardWindowButton';
@@ -103,7 +104,8 @@ const Index = () => {
     reloadMappings
   } = useMixer({ ip: playoutOnly ? '' : mixerIP, port: 10024, model: mixerModel });
 
-  const tabs = MAIN_TABS.filter(({ value }) => !playoutOnly || value === 'playout' || value === 'config');
+  // Only the playout: no tab bar, the backups are in the playout's settings window
+  const tabs = MAIN_TABS.filter(({ value }) => !playoutOnly || value === 'playout');
   const tab = tabs.some(({ value }) => value === currentTab) ? currentTab : 'playout';
   // In fullscreen the connection card is hidden while all is well; it comes back when the mixer drops
   const compactHeader = isFullscreen && isConnected && mixerValidated;
@@ -150,6 +152,8 @@ const Index = () => {
     mixerReady.current = isConnected && mixerValidated;
   }, [isConnected, mixerValidated]);
   useEffect(() => dashboardPublisher.start(() => mixerReady.current), []);
+  // Playout-only mode: the dashboard's meters come from the playout itself
+  useEffect(() => playoutMeterPublisher.start(), []);
 
   // Studio Sync: a server shares its playout with clients, a client follows (and may operate) the server's
   useEffect(() => serverPlayoutSync.start(), []);
@@ -276,7 +280,7 @@ const Index = () => {
 
         <div className={compactHeader ? '' : 'mt-8'}>
           <Tabs value={tab} className="w-full" onValueChange={handleTabChange}>
-            <TabsList className={`mb-6 grid ${playoutFocus ? 'hidden!' : ''} h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 ${playoutOnly ? '' : 'md:grid-cols-5'}`}>
+            <TabsList className={`mb-6 grid ${playoutFocus || tabs.length < 2 ? 'hidden!' : ''} h-auto w-full grid-cols-2 gap-1 rounded-xl border border-rule bg-paper-2 p-1 md:grid-cols-5`}>
               {tabs.map(({ value, label, icon: Icon }) => (
                 <TabsTrigger key={value} value={value} className={TAB_TRIGGER_CLASS}>
                   <Icon size={16} />
@@ -369,7 +373,6 @@ const Index = () => {
                   onSettingsUpdate={reloadMappings}
                   isConnected={isConnected && mixerValidated}
                   initialTab={configPanelTab}
-                  playoutOnly={playoutOnly}
                 />
               </Suspense>
             </TabsContent>

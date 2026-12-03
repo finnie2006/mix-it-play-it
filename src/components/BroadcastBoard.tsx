@@ -14,7 +14,7 @@ import { useT } from '@/i18n/useT';
 const SILENT_DB = -90;
 
 /** A dashboard card whose body stretches, so 'fill' meters can use the full height. */
-const MeterCard: React.FC<{ title: string; icon: React.ReactNode; large: boolean; className?: string; children: React.ReactNode }> = ({
+export const MeterCard: React.FC<{ title: string; icon: React.ReactNode; large: boolean; className?: string; children: React.ReactNode }> = ({
   title, icon, large, className = '', children,
 }) => (
   <Card className={`flex min-h-0 min-w-0 flex-col overflow-hidden border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'} ${className}`}>

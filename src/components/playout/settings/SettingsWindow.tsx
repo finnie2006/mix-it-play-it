@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bot, Disc3, FileClock, FolderPlus, LayoutDashboard, Library as LibraryIcon, Newspaper, SlidersHorizontal, X } from 'lucide-react';
+import { Bot, DatabaseBackup, Disc3, FileClock, FolderPlus, Gauge, LayoutDashboard, Library as LibraryIcon, Newspaper, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BackupActions } from '@/components/BackupActions';
 import { hasCustomTitleBar } from '@/components/TitleBar';
 import { playoutService } from '@/services/playout/playoutService';
 import type { PlayoutSnapshot } from '@/services/playout/playoutService';
@@ -10,13 +11,14 @@ import { usePlayoutOnly } from '@/services/appModeService';
 import { useT } from '@/i18n/useT';
 import type { PlayoutLayout } from '../layout';
 import { BroadcastSettings } from './BroadcastSettings';
+import { DashboardSettings } from './DashboardSettings';
 import { LayoutSettings } from './LayoutSettings';
 import { OutputSettings, SoundSettings } from './OutputSettings';
 import type { Notice, Notify } from './notice';
 
 const NOTICE_MS = 6000;
 
-type Tab = 'outputs' | 'sound' | 'broadcast' | 'news' | 'logs' | 'library' | 'layout';
+type Tab = 'outputs' | 'sound' | 'broadcast' | 'news' | 'logs' | 'library' | 'layout' | 'dashboard' | 'backup';
 
 interface SettingsWindowProps {
   popout: Window;
@@ -52,6 +54,10 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({ popout, playout,
     ['logs', FileClock, t('settings.logs')],
     ['library', LibraryIcon, t('lib.title')],
     ['layout', LayoutDashboard, t('layout.button')],
+    // With a mixer the dashboard and the backups have a place of their own in the app
+    ...(playoutOnly
+      ? [['dashboard', Gauge, t('dashboardSettings.title')], ['backup', DatabaseBackup, t('settings.backups')]] as Array<[Tab, typeof Disc3, string]>
+      : []),
   ];
 
   const broadcast = { settings: settings.broadcast, status: playout.broadcast, news: playout.news, automation: settings.automation, notify };
@@ -91,12 +97,19 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({ popout, playout,
         </nav>
         <main key={tab} className="min-w-0 flex-1 overflow-y-auto p-5">
           <div className="max-w-3xl space-y-4">
-            <h2 className="text-lg font-medium">{tabs.find(([id]) => id === tab)![2]}</h2>
+            <h2 className="text-lg font-medium">{tabs.find(([id]) => id === tab)?.[2]}</h2>
             {tab === 'outputs' && <OutputSettings settings={settings} maxChannels={maxChannels} channelNames={channelNames} notify={notify} />}
             {tab === 'sound' && <SoundSettings settings={settings} analysis={playout.analysis} notify={notify} />}
             {(tab === 'broadcast' || tab === 'news' || tab === 'logs') && <BroadcastSettings {...broadcast} part={tab} />}
             {tab === 'library' && <LibraryFolders folders={settings.libraryFolders} />}
             {tab === 'layout' && <LayoutSettings layout={layout} onChange={onLayout} onReset={onLayoutReset} />}
+            {tab === 'dashboard' && playoutOnly && <DashboardSettings mic={settings.dashboardMic} />}
+            {tab === 'backup' && playoutOnly && (
+              <>
+                <p className="text-sm text-ink-2">{t('settings.backupsHelp')}</p>
+                <BackupActions notify={notify} onRestored={() => popout.close()} className="gap-2 border-rule bg-raise text-ink hover:bg-raise-2" />
+              </>
+            )}
           </div>
         </main>
       </div>

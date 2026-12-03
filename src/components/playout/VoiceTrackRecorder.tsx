@@ -158,7 +158,7 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
 
         <div className="space-y-1.5">
           <Label>{t('ui.input')}</Label>
-          <VoiceInputSelect value={playout.settings.voiceInput} onChange={input => playoutService.setVoiceInput(input)} disabled={recording} />
+          <VoiceInputSelect value={playout.settings.voiceInput} onChange={input => input && playoutService.setVoiceInput(input)} disabled={recording} />
           <p className="text-xs text-muted">
             {t('voiceRec.onLinuxAMultichannelInterface')}
           </p>

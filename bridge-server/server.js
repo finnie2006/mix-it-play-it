@@ -1178,6 +1178,41 @@ function applyNetworkAccess(allowRemote, token) {
     broadcastToClients(networkAccessStatus());
 }
 
+/** Dashboards that watch: the app only measures its playout levels (and opens a microphone) for them. */
+let dashboardViewersSent = -1;
+function dashboardViewers() {
+    let count = 0;
+    clients.forEach(client => {
+        if (client !== dashboardPublisher && (client.viewOnly || client.wantsDashboard) && client.readyState === WebSocket.OPEN) count++;
+    });
+    return count;
+}
+
+function sendDashboardViewers(force = false) {
+    const count = dashboardViewers();
+    if (!dashboardPublisher || dashboardPublisher.readyState !== WebSocket.OPEN || (!force && count === dashboardViewersSent)) return;
+    dashboardViewersSent = count;
+    try {
+        dashboardPublisher.send(JSON.stringify({ type: 'dashboard_viewers', count }));
+    } catch (error) {
+        console.error('Error sending the dashboard viewer count:', error);
+    }
+}
+
+/** Live levels of the app's own playout (playout-only mode, no mixer meters), to the dashboards. */
+function sendPlayoutMeters(levels) {
+    const text = JSON.stringify({ type: 'playout_meters', levels });
+    clients.forEach(client => {
+        if (client !== dashboardPublisher && (client.viewOnly || client.wantsDashboard) && client.readyState === WebSocket.OPEN) {
+            try {
+                client.send(text);
+            } catch (error) {
+                console.error('Error sending playout meters:', error);
+            }
+        }
+    });
+}
+
 function sendDashboardState() {
     const text = JSON.stringify({ type: 'dashboard_state', state: dashboardState });
     clients.forEach(client => {
@@ -1853,12 +1888,17 @@ wss.on('connection', (ws, req) => {
         // Only the app on this computer publishes the dashboard
         if (ws.isLocal && message.state && typeof message.state === 'object') {
           dashboardState = message.state;
+          const newPublisher = dashboardPublisher !== ws;
           dashboardPublisher = ws;
           sendDashboardState();
+          if (newPublisher) sendDashboardViewers(true);
         }
+      } else if (message.type === 'playout_meters') {
+        if (ws === dashboardPublisher && message.levels && typeof message.levels === 'object') sendPlayoutMeters(message.levels);
       } else if (message.type === 'get_dashboard_state') {
         ws.wantsDashboard = true;
         ws.send(JSON.stringify({ type: 'dashboard_state', state: dashboardState }));
+        sendDashboardViewers();
       } else if (message.type === 'bridge_access') {
         const result = integrations.validateNetworkAccess(message.config);
         if (!ws.isLocal) {
@@ -2079,12 +2119,15 @@ wss.on('connection', (ws, req) => {
       dashboardPublisher = null;
       dashboardState = null;
       sendDashboardState();
+    } else {
+      sendDashboardViewers();
     }
   });
 
   ws.on('error', (error) => {
     console.error('❌ WebSocket error:', error);
     clients.delete(ws);
+    sendDashboardViewers();
   });
 });
 

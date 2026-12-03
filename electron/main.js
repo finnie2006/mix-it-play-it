@@ -28,6 +28,8 @@ const nativeAudio = createRequire(import.meta.url)(join(__dirname, 'nativeAudioC
 const nativeCapture = new nativeAudio.NativeCapture();
 // A second capture for recording voice tracks, so the RTA can keep running meanwhile
 const voiceCapture = new nativeAudio.NativeCapture();
+// A third for the microphone meter on the dashboard: it stays open while voice tracks are recorded
+const micMeterCapture = new nativeAudio.NativeCapture();
 
 const isDev = !app.isPackaged;
 
@@ -529,6 +531,32 @@ ipcMain.handle('voice-native-stop', async () => {
   voiceCapture.stop();
 });
 
+// The dashboard's microphone meter from one channel of a PipeWire input: only the peak goes to the page
+ipcMain.handle('mic-meter-native-start', async (event, options) => {
+  const sender = event.sender;
+  try {
+    const info = await micMeterCapture.start(
+      options || {},
+      samples => {
+        if (sender.isDestroyed()) return;
+        let peak = 0;
+        for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+        sender.send('mic-meter-native-level', peak);
+      },
+      reason => { if (!sender.isDestroyed()) sender.send('mic-meter-native-ended', reason); },
+    );
+    sender.once('destroyed', () => micMeterCapture.stop());
+    sender.once('did-start-navigation', () => micMeterCapture.stop());
+    return { success: true, ...info };
+  } catch (error) {
+    return { success: false, message: error.message };
+  }
+});
+
+ipcMain.handle('mic-meter-native-stop', async () => {
+  micMeterCapture.stop();
+});
+
 // Studio Sync: playout commands from clients are carried out by the app window, which answers with a result
 const pendingCommands = new Map();
 let nextCommandId = 1;
@@ -686,6 +714,7 @@ app.on('before-quit', () => {
   if (keepAwakeBlocker !== null) powerSaveBlocker.stop(keepAwakeBlocker);
   nativeCapture.stop();
   voiceCapture.stop();
+  micMeterCapture.stop();
   stopPlayout();
   // Stop Studio Sync server
   if (cloudSyncServer) {

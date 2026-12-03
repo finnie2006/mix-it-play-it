@@ -18,6 +18,7 @@ import {
   TAG_KEYS,
   TrackCues,
   VoiceInput,
+  DashboardMic,
   activeDecks,
   faderEdge,
   formatNowPlaying,
@@ -686,6 +687,10 @@ export class PlayoutService {
 
   setVoiceInput(input: VoiceInput) {
     this.commit({ voiceInput: input });
+  }
+
+  setDashboardMic(mic: DashboardMic | null) {
+    this.commit({ dashboardMic: mic });
   }
 
   updatePreviewOutput(output: OutputAssignment) {
@@ -1459,6 +1464,19 @@ export class PlayoutService {
     const levels: [number, number] = runtime.slot.voice?.levels() ?? [0, 0];
     for (const tail of runtime.tails) {
       const [l, r] = tail.levels();
+      levels[0] = Math.max(levels[0], l);
+      levels[1] = Math.max(levels[1], r);
+    }
+    return levels;
+  }
+
+  /** Output level of the cartwall per channel (0..1): the loudest cart. */
+  cartwallLevels(): [number, number] {
+    const levels: [number, number] = [0, 0];
+    for (const runtime of this.carts.values()) {
+      const voice = runtime.slot.voice;
+      if (!voice?.playing) continue;
+      const [l, r] = voice.levels();
       levels[0] = Math.max(levels[0], l);
       levels[1] = Math.max(levels[1], r);
     }

@@ -167,6 +167,13 @@ export interface VoiceInput {
   pipewire?: { source: string; channel: number; label: string };
 }
 
+/** A microphone shown on the dashboard when the app is only a playout (there is no mixer to meter it). */
+export interface DashboardMic {
+  input: VoiceInput;
+  /** Shown under its meter. */
+  name: string;
+}
+
 export const sameOutput = (a: OutputAssignment, b: OutputAssignment) =>
   a.deviceId === b.deviceId &&
   a.channelOffset === b.channelOffset &&
@@ -284,6 +291,8 @@ export interface PlayoutSettings {
   preview: OutputAssignment;
   /** Microphone input for recording voice tracks. */
   voiceInput: VoiceInput;
+  /** Microphone meter on the dashboard in playout-only mode; null: none. */
+  dashboardMic: DashboardMic | null;
   /** Library folders, scanned for audio. */
   libraryFolders: string[];
   cartwall: CartwallSettings;
@@ -341,6 +350,7 @@ export const defaultPlayoutSettings = (): PlayoutSettings => ({
   },
   preview: { deviceId: '', channelOffset: 0 },
   voiceInput: { deviceId: '' },
+  dashboardMic: null,
   libraryFolders: [],
   autoLoadNext: true,
   automation: false,
@@ -537,6 +547,9 @@ export const fromStored = (raw: unknown): PlayoutSettings => {
     },
     preview: { ...defaults.preview, ...stored.preview },
     voiceInput: voiceInputFromStored(stored.voiceInput),
+    dashboardMic: stored.dashboardMic && typeof stored.dashboardMic === 'object'
+      ? { input: voiceInputFromStored(stored.dashboardMic.input), name: text(stored.dashboardMic.name, '').slice(0, 40) }
+      : null,
     libraryFolders: Array.isArray(stored.libraryFolders) ? stored.libraryFolders.filter(f => typeof f === 'string') : [],
     autoLoadNext: stored.autoLoadNext ?? defaults.autoLoadNext,
     automation: stored.automation === true,

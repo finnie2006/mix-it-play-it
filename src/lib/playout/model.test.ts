@@ -85,6 +85,14 @@ describe('storage', () => {
     expect(restored.deckItems).toEqual({ A: 'a', B: null, C: 'c' });
     expect(restored.playlist[0]).toMatchObject({ album: 'Alb', year: 1999 });
   });
+  it('keeps the dashboard microphone', () => {
+    const settings = defaultPlayoutSettings();
+    expect(settings.dashboardMic).toBeNull();
+    settings.dashboardMic = { input: { deviceId: '', pipewire: { source: 'xr18', channel: 2, label: 'XR18 · USB 3' } }, name: 'Host' };
+    expect(fromStored(JSON.parse(JSON.stringify(toStorable(settings)))).dashboardMic).toEqual(settings.dashboardMic);
+    expect(fromStored({ dashboardMic: { input: 'x', name: 5 } }).dashboardMic).toEqual({ input: { deviceId: '' }, name: '' });
+    expect(fromStored({ dashboardMic: 'x' }).dashboardMic).toBeNull();
+  });
   it('survives garbage', () => {
     expect(fromStored('nope').cartwall.carts).toHaveLength(12);
     expect(fromStored({ cartwall: { rows: 99, columns: -3, carts: 'x' } }).cartwall.carts).toHaveLength(8);
