@@ -482,6 +482,22 @@ ipcMain.handle('set-password-protection-state', async (event, enabled) => {
   return { success: true };
 });
 
+/** Windows each capture already watches: started again and again, a capture adds its listeners only once. */
+const watchedWindows = new WeakMap();
+
+/** Stops a capture when the window that started it closes or reloads. */
+function stopWithWindow(capture, sender) {
+  let watched = watchedWindows.get(capture);
+  if (!watched) watchedWindows.set(capture, (watched = new WeakSet()));
+  if (watched.has(sender)) return;
+  watched.add(sender);
+  sender.on('destroyed', () => capture.stop());
+  // A reload or another page; not a frame inside it, nor a jump within the page
+  sender.on('did-start-navigation', details => {
+    if (details.isMainFrame && !details.isSameDocument) capture.stop();
+  });
+}
+
 // Native (PipeWire) audio capture for the RTA
 ipcMain.handle('rta-native-list', async () => nativeAudio.listSources());
 
@@ -494,8 +510,7 @@ ipcMain.handle('rta-native-start', async (event, options) => {
       reason => { if (!sender.isDestroyed()) sender.send('rta-native-ended', reason); },
     );
     // Never keep capturing for a window that is gone
-    sender.once('destroyed', () => nativeCapture.stop());
-    sender.once('did-start-navigation', () => nativeCapture.stop());
+    stopWithWindow(nativeCapture, sender);
     return { success: true, ...info };
   } catch (error) {
     return { success: false, message: error.message };
@@ -519,8 +534,7 @@ ipcMain.handle('voice-native-start', async (event, options) => {
       samples => { if (!sender.isDestroyed()) sender.send('voice-native-data', samples); },
       reason => { if (!sender.isDestroyed()) sender.send('voice-native-ended', reason); },
     );
-    sender.once('destroyed', () => voiceCapture.stop());
-    sender.once('did-start-navigation', () => voiceCapture.stop());
+    stopWithWindow(voiceCapture, sender);
     return { success: true, ...info };
   } catch (error) {
     return { success: false, message: error.message };
@@ -545,8 +559,7 @@ ipcMain.handle('mic-meter-native-start', async (event, options) => {
       },
       reason => { if (!sender.isDestroyed()) sender.send('mic-meter-native-ended', reason); },
     );
-    sender.once('destroyed', () => micMeterCapture.stop());
-    sender.once('did-start-navigation', () => micMeterCapture.stop());
+    stopWithWindow(micMeterCapture, sender);
     return { success: true, ...info };
   } catch (error) {
     return { success: false, message: error.message };

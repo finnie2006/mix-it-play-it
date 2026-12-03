@@ -187,10 +187,11 @@ describe('PlayoutMeterPublisher', () => {
   });
 
   it('notices a microphone that went away', async () => {
-    const { levels, viewers, ended, openMic, stop } = setup({ mic: MIC });
+    const { levels, viewers, ended, openMic, meters, stop } = setup({ mic: MIC });
     viewers(1);
     await vi.advanceTimersByTimeAsync(100);
     ended[0]('The input was disconnected');
+    expect(meters[0].stopped).toBe(true);
     await vi.advanceTimersByTimeAsync(100);
     expect(levels().at(-1)).toMatchObject({ mic: null, micProblem: 'The input was disconnected' });
     await vi.advanceTimersByTimeAsync(10_000);

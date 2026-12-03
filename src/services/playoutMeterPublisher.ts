@@ -135,6 +135,8 @@ export class PlayoutMeterPublisher {
     };
     this.openMic(mic.input, reason => {
       if (this.meterKey !== key) return;
+      // Stopped as well, so its listeners go away before the next try
+      this.meter?.stop();
       this.meter = null;
       failed(reason);
     }).then(
