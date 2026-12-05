@@ -328,10 +328,4 @@ interface ElectronAPI {
 
 interface Window {
   electronAPI?: ElectronAPI;
-  /** Only in the desktop app's dashboard window: its fullscreen state, which the page cannot leave by itself. */
-  dashboardWindow?: {
-    isFullscreen: () => Promise<boolean>;
-    setFullscreen: (enabled: boolean) => Promise<boolean>;
-    onFullscreenChanged: (callback: (fullscreen: boolean) => void) => () => void;
-  };
 }

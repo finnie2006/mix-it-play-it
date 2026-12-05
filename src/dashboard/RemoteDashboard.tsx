@@ -76,19 +76,7 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
   useEffect(() => setLanguageOverride(language), [language]);
 
   useEffect(() => {
-    // The desktop app's dashboard window is fullscreen as a window, not through the page: it says so itself
-    const own = window.dashboardWindow;
-    if (own) {
-      let cancelled = false;
-      void own.isFullscreen().then(value => {
-        if (!cancelled) setIsFullscreen(value);
-      });
-      const unsubscribe = own.onFullscreenChanged(setIsFullscreen);
-      return () => {
-        cancelled = true;
-        unsubscribe();
-      };
-    }
+    // Also the desktop app's dashboard window: the app makes it fullscreen through the page
     const sync = () => setIsFullscreen(!!document.fullscreenElement);
     sync();
     document.addEventListener('fullscreenchange', sync);
@@ -96,8 +84,7 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
   }, []);
 
   const toggleFullscreen = () => {
-    if (window.dashboardWindow) void window.dashboardWindow.setFullscreen(!isFullscreen);
-    else if (document.fullscreenElement) document.exitFullscreen?.();
+    if (document.fullscreenElement) document.exitFullscreen?.();
     else document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
 

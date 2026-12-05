@@ -71,6 +71,29 @@ function loadPage(window) {
   else window.loadFile(join(options.appDir, '../dist/dashboard.html'), { query });
 }
 
+/** The window shows by then, also when it has not drawn yet. */
+const SHOW_AT_THE_LATEST_MS = 4000;
+
+/**
+ * Fullscreen through the page (as a user's click would), so the page knows it is fullscreen and
+ * its own button can leave it. Electron makes the window fullscreen with it.
+ */
+function setPageFullscreen(window, enabled) {
+  if (window.isDestroyed()) return;
+  const code = enabled
+    ? 'document.fullscreenElement ? true : document.documentElement.requestFullscreen().then(() => true)'
+    : 'document.fullscreenElement ? document.exitFullscreen().then(() => true) : true';
+  window.webContents.executeJavaScript(code, true)
+    .catch(() => false)
+    .then(done => {
+      if (window.isDestroyed()) return;
+      // The page refused: fullscreen as a window, as before (its button then cannot leave it)
+      if (enabled && !done) window.setFullScreen(true);
+      // Fullscreen as a window (not through the page) also ends
+      if (!enabled && window.isFullScreen()) window.setFullScreen(false);
+    });
+}
+
 export function openDashboardWindow(displayId = null) {
   if (isOpen()) {
     const current = screen.getDisplayMatching(dashboardWindow.getBounds());
@@ -107,33 +130,31 @@ export function openDashboardWindow(displayId = null) {
       contextIsolation: true,
       sandbox: true,
       backgroundThrottling: false,
-      preload: join(options.appDir, 'dashboardPreload.cjs'),
     },
   });
   dashboardWindow = window;
   loadPage(window);
 
-  window.once('ready-to-show', () => {
-    // On a screen of its own it fills the screen; next to the app it is an ordinary window
-    if (!ownDisplay) window.setFullScreen(true);
+  // Shown once it has drawn, or after a few seconds anyway: never an open window nobody can see
+  let shown = false;
+  const reveal = () => {
+    if (shown || window.isDestroyed()) return;
+    shown = true;
     window.show();
-  });
-
-  // The page shows the right fullscreen button, also after F11 or Escape
-  const tellFullscreen = () => {
-    if (!window.isDestroyed()) window.webContents.send('dashboard-window-fullscreen-changed', window.isFullScreen());
+    // On a screen of its own it fills the screen; next to the app it is an ordinary window
+    if (!ownDisplay) setPageFullscreen(window, true);
   };
-  window.on('enter-full-screen', tellFullscreen);
-  window.on('leave-full-screen', tellFullscreen);
+  window.once('ready-to-show', reveal);
+  setTimeout(reveal, SHOW_AT_THE_LATEST_MS);
 
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F11') {
       event.preventDefault();
-      window.setFullScreen(!window.isFullScreen());
+      setPageFullscreen(window, !window.isFullScreen());
     } else if (input.key === 'Escape' && window.isFullScreen()) {
       event.preventDefault();
-      window.setFullScreen(false);
+      setPageFullscreen(window, false);
     }
   });
 
@@ -200,14 +221,6 @@ ipcMain.handle('dashboard-window-open', (_event, displayId) =>
   openDashboardWindow(typeof displayId === 'number' ? displayId : null));
 ipcMain.handle('dashboard-window-close', () => {
   closeDashboardWindow();
-  return true;
-});
-/** Only the dashboard window itself may ask or change its fullscreen state. */
-const fromDashboard = event => isOpen() && event.sender === dashboardWindow.webContents;
-ipcMain.handle('dashboard-window-is-fullscreen', event => fromDashboard(event) && dashboardWindow.isFullScreen());
-ipcMain.handle('dashboard-window-set-fullscreen', (event, enabled) => {
-  if (!fromDashboard(event)) return false;
-  dashboardWindow.setFullScreen(enabled === true);
   return true;
 });
 ipcMain.handle('dashboard-window-state', () => ({ open: isOpen(), displays: listDisplays() }));
