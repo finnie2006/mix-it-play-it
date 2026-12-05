@@ -267,6 +267,8 @@ interface UpdateState {
   progress: number | null;
   message: string | null;
   notes: string | null;
+  /** The newest version while it is still being rolled out (not downloadable yet). */
+  rollout: string | null;
 }
 
 interface ElectronUpdaterAPI {

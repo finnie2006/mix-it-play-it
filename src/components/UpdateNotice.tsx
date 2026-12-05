@@ -53,6 +53,7 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ className = '' }) =>
               {state.notes}
             </pre>
           )}
+          {state.rollout && <p className="text-sm text-muted">{t('update.rollingOutNote', { version: state.version ?? '', rollout: state.rollout })}</p>}
           {state.status === 'error' && <p className="text-sm text-bad">{state.message}</p>}
           {state.status === 'downloaded' && onAir && (
             <p className="rounded-md border border-bad bg-bad-soft px-3 py-2 text-sm text-ink">
@@ -89,8 +90,10 @@ export const UpdateCheck: React.FC = () => {
     idle: '',
     unsupported: state.message ?? '',
     checking: t('update.checking'),
-    none: t('update.none'),
-    available: t('update.available', { version: state.version ?? '' }),
+    none: state.rollout ? t('update.rollingOut', { version: state.rollout }) : t('update.none'),
+    available: state.rollout
+      ? t('update.availableRolling', { version: state.version ?? '', rollout: state.rollout })
+      : t('update.available', { version: state.version ?? '' }),
     downloading: t('update.downloadingVersion', { version: state.version ?? '', progress: state.progress ?? 0 }),
     downloaded: t('update.ready', { version: state.version ?? '' }),
     error: t('update.error', { message: state.message ?? '' }),

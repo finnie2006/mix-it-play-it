@@ -1,13 +1,18 @@
 // Updates through GitHub releases (electron-updater). Nothing happens behind the
 // presenter's back: the app checks and reports, downloading and installing wait for
 // a click, and an update downloaded but not installed goes in when the app quits.
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, net } from 'electron';
 import electronUpdater from 'electron-updater';
+import { compareVersions, missingUpdateFile, pickRelease } from './updateFallback.js';
 
 const { autoUpdater } = electronUpdater;
 
 const FIRST_CHECK_MS = 30_000;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+
+/** Where the releases are (as in package.json, build.publish). */
+const OWNER = 'finnie2006';
+const REPO = 'mix-it-play-it';
 
 /** Packaged installs only: the portable .exe and a dev run cannot update themselves. */
 const unsupportedReason = () => {
@@ -19,7 +24,8 @@ const unsupportedReason = () => {
   return null;
 };
 
-let state = { status: 'idle', version: null, current: app.getVersion(), progress: null, message: null, notes: null };
+// rollout: the newest release while it is still being built (its update files are not there yet)
+let state = { status: 'idle', version: null, current: app.getVersion(), progress: null, message: null, notes: null, rollout: null };
 
 function setState(next) {
   state = { ...state, ...next };
@@ -42,12 +48,48 @@ async function check() {
     return state;
   }
   if (state.status === 'downloading' || state.status === 'downloaded') return state;
+  // Back to the newest release, after an older one was offered while it was being built
+  autoUpdater.setFeedURL({ provider: 'github', owner: OWNER, repo: REPO });
+  setState({ rollout: null });
   try {
     await autoUpdater.checkForUpdates();
   } catch (error) {
-    setState({ status: 'error', message: error?.message ?? String(error) });
+    if (!(await checkCompleteRelease(error))) setState({ status: 'error', message: error?.message ?? String(error) });
   }
   return state;
+}
+
+/**
+ * The newest release has no update files yet: it is still being built. Offers the newest
+ * release that is complete, when that is newer than this one. False when that is not the case.
+ */
+async function checkCompleteRelease(error) {
+  const file = missingUpdateFile(error?.message);
+  if (!file) return false;
+  let releases;
+  try {
+    const response = await net.fetch(`https://api.github.com/repos/${OWNER}/${REPO}/releases?per_page=15`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (!response.ok) return false;
+    releases = await response.json();
+  } catch {
+    return false;
+  }
+  const { newest, ready } = pickRelease(releases, file, app.getVersion());
+  if (!newest || compareVersions(newest, app.getVersion()) <= 0) return false;
+  if (!ready) {
+    setState({ status: 'none', version: null, message: null, rollout: newest });
+    return true;
+  }
+  setState({ rollout: newest });
+  autoUpdater.setFeedURL({ provider: 'generic', url: `https://github.com/${OWNER}/${REPO}/releases/download/${ready.tag}` });
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (fallbackError) {
+    setState({ status: 'error', message: fallbackError?.message ?? String(fallbackError) });
+  }
+  return true;
 }
 
 export function registerUpdater() {
