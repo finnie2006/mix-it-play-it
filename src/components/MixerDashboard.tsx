@@ -17,6 +17,12 @@ interface MixerDashboardProps {
   channelNames?: ChannelNameMap;
 }
 
+/**
+ * Channel cards over the full width: more columns on wider screens, cards stay about as wide.
+ * At 2560 px 16 channels fit in two rows of 8.
+ */
+const CHANNEL_GRID = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 min-[1920px]:grid-cols-6 min-[2400px]:grid-cols-8';
+
 export const MixerDashboard: React.FC<MixerDashboardProps> = ({ 
   isConnected, 
   faderValues = {},
@@ -81,7 +87,7 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
         </p>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <div className={CHANNEL_GRID}>
         {Array.from({ length: maxChannels }, (_, i) => {
           const channel = i + 1;
           const value = faderValues[channel] || 0;
@@ -113,7 +119,7 @@ export const MixerDashboard: React.FC<MixerDashboardProps> = ({
         <p className="text-sm text-muted mb-4">
           {t('mixerDash.realTimeGateAndCompressor')}
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className={CHANNEL_GRID}>
           {Array.from({ length: maxChannels }, (_, i) => {
             const channel = i + 1;
             return (

@@ -210,8 +210,8 @@ const Index = () => {
       {!playoutOnly && <SilenceAlarm />}
       {!playoutOnly && <ConnectionAlert mixerReady={isConnected && mixerValidated} />}
       
-      {/* The broadcasting dashboard and the playout use the full width; other tabs keep the reading width */}
-      <div className={`container mx-auto ${playoutFocus ? 'p-4' : 'p-6'} ${tab === 'meters' || tab === 'playout' ? 'max-w-none!' : ''}`}>
+      {/* Full width for every tab, so the header and tab bar stay put; the configuration keeps a reading width */}
+      <div className={playoutFocus ? 'p-4' : 'p-6'}>
         <div className={`mb-8 app-header-window p-px md:p-0 ${playoutFocus ? 'hidden' : ''}`}>
           {/* Classic Window Titlebar (Only visible in WinClassic via CSS) */}
           <div className="classic-titlebar hidden">
@@ -364,7 +364,7 @@ const Index = () => {
               </Suspense>
             </TabsContent>
             
-            <TabsContent value="config">
+            <TabsContent value="config" className="mx-auto max-w-[96rem]">
               <Suspense fallback={<TabFallback />}>
                 <ConfigurationPanel 
                   key={settingsVersion}
