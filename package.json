@@ -208,10 +208,15 @@
     "ws": "^8.22.0",
     "minimatch@9": "^11.0.9",
     "minimatch@10": "^11.0.9",
-    "tar": "^8.1.3",
     "@electron/asar": "^4.3.4",
     "@electron/universal": "^3.0.6",
-    "rimraf@2": "file:../../tools/rimraf-compat"
+    "rimraf@2": "file:../../tools/rimraf-compat",
+    "app-builder-lib": {
+      "tar": "^8.1.3",
+      "node-gyp": {
+        "tar": "^7.5.7"
+      }
+    }
   },
   "desktopName": "xair-radio-control.desktop"
 }
