@@ -1,0 +1,7 @@
+{
+  "name": "rimraf",
+  "version": "2.7.1-compat",
+  "description": "rimraf 2 API on fs.rm, for temp (electron-winstaller): the real rimraf 2 depends on a vulnerable glob",
+  "main": "index.js",
+  "license": "MIT"
+}
