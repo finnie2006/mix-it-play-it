@@ -5,6 +5,7 @@ import { registerMediaScheme, registerPlayout, stopPlayout } from './playoutMain
 import { registerBroadcast } from './broadcastMain.js';
 import { registerCatalog } from './catalogMain.js';
 import { registerPlanner } from './plannerMain.js';
+import { registerAds } from './adsMain.js';
 import { registerStreams } from './streamMain.js';
 import { registerPlaylists } from './playlistMain.js';
 import { registerBackup } from './backupMain.js';
@@ -663,6 +664,7 @@ app.whenReady().then(async () => {
   registerBroadcast();
   registerCatalog();
   registerPlanner();
+  registerAds();
   registerStreams();
   registerBackup();
   registerPlaylists();

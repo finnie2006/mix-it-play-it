@@ -134,6 +134,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     deleteDay: (date) => ipcRenderer.invoke('planner-day-delete', date),
   },
 
+  // Commercials: advertisers, campaigns and blocks, and the schedule per date
+  ads: {
+    load: () => ipcRenderer.invoke('ads-load'),
+    save: (ads) => ipcRenderer.invoke('ads-save', ads),
+    days: () => ipcRenderer.invoke('ads-days'),
+    loadDay: (date) => ipcRenderer.invoke('ads-day-load', date),
+    saveDay: (date, day) => ipcRenderer.invoke('ads-day-save', date, day),
+    deleteDay: (date) => ipcRenderer.invoke('ads-day-delete', date),
+    aired: (from, to) => ipcRenderer.invoke('ads-aired', from, to),
+  },
+
   // Saved playlists, and M3U files
   playlists: {
     list: () => ipcRenderer.invoke('playlists-list'),

@@ -103,6 +103,45 @@ export async function readPlayStats(dir) {
   return stats;
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const AD_KINDS = ['spot', 'reminder', 'jingle'];
+/** Days of log read for one report at most. */
+export const AIRED_DAYS = 400;
+
+/** The commercials on air from one date to another (inclusive), oldest first, for proof of broadcast. */
+export async function readAired(dir, from, to) {
+  if (typeof from !== 'string' || typeof to !== 'string' || !DATE.test(from) || !DATE.test(to)) throw new Error('Not a date');
+  let names;
+  try {
+    names = await fsp.readdir(dir);
+  } catch {
+    return [];
+  }
+  const dates = names.flatMap(name => {
+    const match = LOG.exec(name);
+    const date = match ? `${match[1]}-${match[2]}-${match[3]}` : null;
+    return date && date >= from && date <= to ? [date] : [];
+  }).sort().slice(-AIRED_DAYS);
+  const found = [];
+  for (const date of dates) {
+    const text = await fsp.readFile(join(dir, `as-run-${date}.csv`), 'utf8').catch(() => '');
+    for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/).slice(1)) {
+      if (!line) continue;
+      const fields = parseCsvLine(line);
+      const kind = fields[18];
+      if (!AD_KINDS.includes(kind)) continue;
+      const [day, start, , played, length, , , artist, title, , , , path, ended, campaignId, campaign, advertiser, block] = fields;
+      const at = new Date(`${day}T${start}`).getTime();
+      if (!Number.isFinite(at)) continue;
+      found.push({
+        at, played: Number(played) || 0, length: length === '' ? null : Number(length), title: title ?? '', advertiser: advertiser || artist || '',
+        path: path ?? '', ended: ended ?? '', campaignId: campaignId ?? '', campaign: campaign ?? '', block: block ?? '', kind,
+      });
+    }
+  }
+  return found.sort((a, b) => a.at - b.at);
+}
+
 /** Everything on air since a moment (ms since epoch), from the as-run log. */
 export async function readRecent(dir, since) {
   const found = [];

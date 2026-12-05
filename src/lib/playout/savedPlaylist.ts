@@ -1,4 +1,4 @@
-import { PlaylistItem, isStreamUrl, newId, titleFromPath } from './model';
+import { PlaylistItem, adTagFrom, isStreamUrl, newId, titleFromPath } from './model';
 
 /** Playlist items as they are saved: without what only holds for this broadcast. */
 export const toSavedItems = (playlist: PlaylistItem[]): Array<Partial<PlaylistItem>> =>
@@ -6,7 +6,7 @@ export const toSavedItems = (playlist: PlaylistItem[]): Array<Partial<PlaylistIt
     .filter(item => (item.path || item.streamUrl) && !item.hourly)
     .map(item => {
       const rest: Partial<PlaylistItem> = { ...item };
-      for (const key of ['id', 'played', 'blobUrl', 'fallback', 'planAt'] as const) delete rest[key];
+      for (const key of ['id', 'played', 'startedAt', 'endedAt', 'ended', 'blobUrl', 'fallback', 'planAt'] as const) delete rest[key];
       return rest;
     });
 
@@ -42,6 +42,8 @@ export const fromSavedItems = (raw: unknown): PlaylistItem[] => {
     if (fixedTime) Object.assign(result, { fixedTime, fixedMode: item.fixedMode === 'soft' ? 'soft' : 'hard' });
     if (item.fill === true) result.fill = true;
     if (item.linkNext === true) result.linkNext = true;
+    const ad = adTagFrom(item.ad);
+    if (ad) result.ad = ad;
     return [result];
   });
 };

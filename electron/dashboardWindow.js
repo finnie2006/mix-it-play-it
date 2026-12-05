@@ -107,6 +107,7 @@ export function openDashboardWindow(displayId = null) {
       contextIsolation: true,
       sandbox: true,
       backgroundThrottling: false,
+      preload: join(options.appDir, 'dashboardPreload.cjs'),
     },
   });
   dashboardWindow = window;
@@ -117,6 +118,13 @@ export function openDashboardWindow(displayId = null) {
     if (!ownDisplay) window.setFullScreen(true);
     window.show();
   });
+
+  // The page shows the right fullscreen button, also after F11 or Escape
+  const tellFullscreen = () => {
+    if (!window.isDestroyed()) window.webContents.send('dashboard-window-fullscreen-changed', window.isFullScreen());
+  };
+  window.on('enter-full-screen', tellFullscreen);
+  window.on('leave-full-screen', tellFullscreen);
 
   window.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
@@ -192,6 +200,14 @@ ipcMain.handle('dashboard-window-open', (_event, displayId) =>
   openDashboardWindow(typeof displayId === 'number' ? displayId : null));
 ipcMain.handle('dashboard-window-close', () => {
   closeDashboardWindow();
+  return true;
+});
+/** Only the dashboard window itself may ask or change its fullscreen state. */
+const fromDashboard = event => isOpen() && event.sender === dashboardWindow.webContents;
+ipcMain.handle('dashboard-window-is-fullscreen', event => fromDashboard(event) && dashboardWindow.isFullScreen());
+ipcMain.handle('dashboard-window-set-fullscreen', (event, enabled) => {
+  if (!fromDashboard(event)) return false;
+  dashboardWindow.setFullScreen(enabled === true);
   return true;
 });
 ipcMain.handle('dashboard-window-state', () => ({ open: isOpen(), displays: listDisplays() }));

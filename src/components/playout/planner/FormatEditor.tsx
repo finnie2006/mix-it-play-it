@@ -8,13 +8,16 @@ import {
   FormatLine, HourFormat, MAX_LINES, MAX_SECONDS, Mark, SHUFFLE_GROUPS, ShuffleGroup, countMatches, cycleMark, describeMarks,
 } from '@/lib/playout/planner';
 import { plannerService } from '@/services/playout/plannerService';
+import { useAds } from '@/hooks/useAds';
 import { useT } from '@/i18n/useT';
 import type { MessageKey } from '@/i18n/i18n';
 import { PlanHour } from './PlanHour';
 
 const FIELD = 'h-8 rounded border border-rule bg-raise px-2 text-sm text-ink';
 const SMALL = 'flex h-7 w-7 shrink-0 items-center justify-center rounded hover:bg-raise-2 hover:text-ink disabled:pointer-events-none disabled:opacity-30';
-const TYPES: Array<[FormatLine['type'], MessageKey]> = [['criteria', 'planner.type.criteria'], ['track', 'planner.type.track'], ['stream', 'planner.type.stream']];
+const TYPES: Array<[FormatLine['type'], MessageKey]> = [
+  ['criteria', 'planner.type.criteria'], ['track', 'planner.type.track'], ['stream', 'planner.type.stream'], ['break', 'planner.type.break'],
+];
 const MARK_LOOK: Record<Mark, [symbol: string, className: string, label: MessageKey]> = {
   yes: ['✓', 'border-ok text-ok', 'planner.mark.yes'],
   alt: ['●', 'border-warn text-warn', 'planner.mark.alt'],
@@ -32,6 +35,7 @@ interface Props {
 /** One hour format: its lines, what each line asks for, and planning an hour with it. */
 export const FormatEditor: React.FC<Props> = ({ format, rows, columns, onPlanned }) => {
   const t = useT();
+  const { ads } = useAds();
   const [name, setName] = useState(format.name);
   const [active, setActive] = useState<string | null>(format.lines[0]?.id ?? null);
   const index = format.lines.findIndex(line => line.id === active);
@@ -63,12 +67,14 @@ export const FormatEditor: React.FC<Props> = ({ format, rows, columns, onPlanned
     const options = { id, shuffle: old.shuffle, link: old.link, fill: old.fill, restart: old.restart };
     const next: FormatLine = type === 'criteria' ? { ...options, type, marks: {} }
       : type === 'track' ? { ...options, type, path: '', title: '' }
+      : type === 'break' ? { ...options, type, blockId: ads.blocks.find(b => !format.lines.some(l => l.type === 'break' && l.blockId === b.id))?.id ?? '' }
       : { ...options, type, url: '', title: '', duration: 3600 };
     update({ lines: format.lines.map(l => (l.id === id ? next : l)) });
   };
   const info = (l: FormatLine) =>
     l.type === 'criteria' ? describeMarks(l.marks, columns) || t('planner.anyTrack')
       : l.type === 'track' ? (l.path ? [l.artist, l.title].filter(Boolean).join(' – ') : t('planner.chooseTrack'))
+      : l.type === 'break' ? ads.blocks.find(b => b.id === l.blockId)?.name ?? t('planner.chooseBreak')
       : l.title || l.url || t('planner.chooseStream');
 
   const toggle = (l: FormatLine, key: 'link' | 'restart' | 'fill', label: MessageKey, icon: React.ReactNode) => (
@@ -191,6 +197,18 @@ export const FormatEditor: React.FC<Props> = ({ format, rows, columns, onPlanned
             </>
           )}
           {line?.type === 'track' && <TrackFields key={line.id} line={line} rows={rows} onChange={change => setLine(line.id, change)} />}
+          {line?.type === 'break' && (
+            <div className="grid gap-3 text-sm">
+              <p className="text-xs text-muted">{t('planner.breakHelp')}</p>
+              <label className="grid gap-1">{t('planner.breakBlock')}
+                <select className={FIELD} value={line.blockId} onChange={event => setLine(line.id, { blockId: event.target.value })}>
+                  {!ads.blocks.some(b => b.id === line.blockId) && <option value={line.blockId}>{t('planner.chooseBreak')}</option>}
+                  {ads.blocks.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+              </label>
+              {!ads.blocks.length && <p className="text-warn">{t('planner.noBreaks')}</p>}
+            </div>
+          )}
           {line?.type === 'stream' && (
             <div className="grid gap-3 text-sm">
               <label className="grid gap-1">{t('planner.streamName')}<Input value={line.title} maxLength={300} onChange={event => setLine(line.id, { title: event.target.value })} className="border-rule bg-raise text-ink" /></label>

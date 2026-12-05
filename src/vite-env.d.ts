@@ -107,6 +107,26 @@ interface AsRunEntry {
   path?: string;
   /** How it went off air. */
   ended: 'end' | 'stop' | 'handover' | 'eject';
+  /** Part of a commercial block. */
+  ad?: import('@/lib/playout/model').AdTag;
+}
+
+/** A line of a commercial block from the as-run log. */
+interface AiredAd {
+  /** ms since epoch. */
+  at: number;
+  /** Seconds on air. */
+  played: number;
+  /** Planned length, seconds (null: not known). */
+  length: number | null;
+  title: string;
+  advertiser: string;
+  path: string;
+  ended: string;
+  campaignId: string;
+  campaign: string;
+  block: string;
+  kind: 'spot' | 'reminder' | 'jingle';
 }
 
 interface NowPlayingPayload {
@@ -190,6 +210,20 @@ interface ElectronPlannerAPI {
   loadDay: (date: string) => Promise<unknown>;
   saveDay: (date: string, plan: unknown) => Promise<boolean>;
   deleteDay: (date: string) => Promise<void>;
+}
+
+interface ElectronAdsAPI {
+  /** null when there is none yet. */
+  load: () => Promise<unknown>;
+  save: (ads: unknown) => Promise<boolean>;
+  /** The dates ("2026-12-03") with a schedule, oldest first. */
+  days: () => Promise<string[]>;
+  /** null when that date has none. */
+  loadDay: (date: string) => Promise<unknown>;
+  saveDay: (date: string, day: unknown) => Promise<boolean>;
+  deleteDay: (date: string) => Promise<void>;
+  /** The commercials that were on air on these days (inclusive), oldest first. */
+  aired: (from: string, to: string) => Promise<AiredAd[]>;
 }
 
 interface SavedPlaylistInfo {
@@ -286,6 +320,7 @@ interface ElectronAPI {
   broadcast?: ElectronBroadcastAPI;
   catalog?: ElectronCatalogAPI;
   planner?: ElectronPlannerAPI;
+  ads?: ElectronAdsAPI;
   playlists?: ElectronPlaylistsAPI;
   backup?: ElectronBackupAPI;
   updater?: ElectronUpdaterAPI;
@@ -293,4 +328,10 @@ interface ElectronAPI {
 
 interface Window {
   electronAPI?: ElectronAPI;
+  /** Only in the desktop app's dashboard window: its fullscreen state, which the page cannot leave by itself. */
+  dashboardWindow?: {
+    isFullscreen: () => Promise<boolean>;
+    setFullscreen: (enabled: boolean) => Promise<boolean>;
+    onFullscreenChanged: (callback: (fullscreen: boolean) => void) => () => void;
+  };
 }

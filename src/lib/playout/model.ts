@@ -60,8 +60,16 @@ export const isStreamUrl = (value: unknown): value is string => {
 /** Tag fields copied along with a track. */
 export const TAG_KEYS = ['album', 'year', 'genre', 'bpm'] as const;
 
+/** How an item went off air: played to its end, stopped or faded, taken over by the next, ejected. */
+export type PlayEnd = 'end' | 'stop' | 'handover' | 'eject';
+
 export interface PlaylistItem extends PlayoutTrack {
   played?: boolean;
+  /** When it went on air (ms since epoch): shown as its start time once played. */
+  startedAt?: number;
+  /** When it went off air (ms since epoch), and how: as in the as-run log. */
+  endedAt?: number;
+  ended?: PlayEnd;
   /** Automation starts this item at this time of day ("HH:MM" or "HH:MM:SS"). */
   fixedTime?: string;
   /** Hard: at the time, the item on air fades out. Soft: the item follows the one on air. */
@@ -77,7 +85,33 @@ export interface PlaylistItem extends PlayoutTrack {
   hourly?: boolean;
   /** Put in from the day's plan: when its block starts (ms since epoch). */
   planAt?: number;
+  /** Part of a commercial block. */
+  ad?: AdTag;
 }
+
+/** What an item of a commercial block is, for the playlist and the as-run log. */
+export interface AdTag {
+  kind: 'spot' | 'reminder' | 'jingle';
+  /** The name of the block. */
+  block: string;
+  campaignId?: string;
+  campaign?: string;
+  advertiser?: string;
+}
+
+const AD_KINDS: ReadonlyArray<AdTag['kind']> = ['spot', 'reminder', 'jingle'];
+
+/** A stored ad tag; undefined when it is not one. */
+export const adTagFrom = (raw: unknown): AdTag | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const value = raw as Record<string, unknown>;
+  if (!AD_KINDS.includes(value.kind as AdTag['kind']) || typeof value.block !== 'string') return undefined;
+  const tag: AdTag = { kind: value.kind as AdTag['kind'], block: value.block.slice(0, 120) };
+  for (const key of ['campaignId', 'campaign', 'advertiser'] as const) {
+    if (typeof value[key] === 'string' && value[key]) tag[key] = (value[key] as string).slice(0, 120);
+  }
+  return tag;
+};
 
 export type FixedMode = 'hard' | 'soft';
 
@@ -298,6 +332,10 @@ export interface PlayoutSettings {
   cartwall: CartwallSettings;
   /** After a player stops or finishes, load the next playlist item into it. */
   autoLoadNext: boolean;
+  /** Keep only this many played items in the playlist, the most recent; null: keep them all. */
+  keepPlayed: number | null;
+  /** The playlist scrolls along when the next item goes on air. */
+  followOnAir: boolean;
   /** Automation: start the next loaded item at the start-next point (or end) of the one on air. */
   automation: boolean;
   /** The players' Fade button fades out over this many seconds. */
@@ -353,6 +391,8 @@ export const defaultPlayoutSettings = (): PlayoutSettings => ({
   dashboardMic: null,
   libraryFolders: [],
   autoLoadNext: true,
+  keepPlayed: null,
+  followOnAir: true,
   automation: false,
   automationDeck: null,
   fadeOutSeconds: 3,
@@ -442,6 +482,18 @@ export const nextItemToLoad = (
   return playlist.find(item => !item.played && !loaded.has(item.id) && !(item.path && missing.has(item.path))) ?? null;
 };
 
+/**
+ * Leaves out played items beyond the most recent `keep` (later in the playlist is more recent).
+ * Items in `inUse` (loaded or on air) stay, and do not count.
+ */
+export const trimPlayed = (playlist: PlaylistItem[], keep: number | null, inUse: ReadonlySet<string>): PlaylistItem[] => {
+  if (keep === null) return playlist;
+  const played = playlist.filter(item => item.played && !inUse.has(item.id));
+  if (played.length <= keep) return playlist;
+  const gone = new Set(played.slice(0, played.length - keep).map(item => item.id));
+  return playlist.filter(item => !gone.has(item.id));
+};
+
 /** Moves an item; `to` is the index it ends up at. */
 export const moveItem = <T>(list: T[], from: number, to: number): T[] => {
   if (from === to || from < 0 || from >= list.length) return list;
@@ -481,12 +533,16 @@ export const toStorable = (settings: PlayoutSettings): PlayoutSettings => {
     .map(item => ({
       ...storableTrack(item)!,
       played: item.played,
+      startedAt: item.startedAt,
+      endedAt: item.endedAt,
+      ended: item.ended,
       fixedTime: item.fixedTime,
       fixedMode: item.fixedMode,
       fill: item.fill,
       linkNext: item.linkNext,
       hourly: item.hourly,
       planAt: item.planAt,
+      ad: item.ad,
     }));
   const kept = new Set(playlist.map(item => item.id));
   return {
@@ -552,6 +608,8 @@ export const fromStored = (raw: unknown): PlayoutSettings => {
       : null,
     libraryFolders: Array.isArray(stored.libraryFolders) ? stored.libraryFolders.filter(f => typeof f === 'string') : [],
     autoLoadNext: stored.autoLoadNext ?? defaults.autoLoadNext,
+    keepPlayed: Number.isInteger(stored.keepPlayed) && stored.keepPlayed! >= 0 ? Math.min(stored.keepPlayed!, 500) : null,
+    followOnAir: stored.followOnAir ?? defaults.followOnAir,
     automation: stored.automation === true,
     fadeOutSeconds: Number.isFinite(stored.fadeOutSeconds) ? Math.min(15, Math.max(0.5, stored.fadeOutSeconds!)) : defaults.fadeOutSeconds,
     automationDeck: DECK_IDS.includes(stored.automationDeck as DeckId) ? (stored.automationDeck as DeckId) : null,

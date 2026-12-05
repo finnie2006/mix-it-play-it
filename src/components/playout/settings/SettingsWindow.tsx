@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bot, DatabaseBackup, Disc3, FileClock, FolderPlus, Gauge, LayoutDashboard, Library as LibraryIcon, Newspaper, SlidersHorizontal, X } from 'lucide-react';
+import { Bot, DatabaseBackup, Disc3, FileClock, FolderPlus, Gauge, LayoutDashboard, Library as LibraryIcon, ListMusic, Newspaper, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BackupActions } from '@/components/BackupActions';
 import { hasCustomTitleBar } from '@/components/TitleBar';
@@ -13,12 +13,13 @@ import type { PlayoutLayout } from '../layout';
 import { BroadcastSettings } from './BroadcastSettings';
 import { DashboardSettings } from './DashboardSettings';
 import { LayoutSettings } from './LayoutSettings';
+import { PlaylistSettings } from './PlaylistSettings';
 import { OutputSettings, SoundSettings } from './OutputSettings';
 import type { Notice, Notify } from './notice';
 
 const NOTICE_MS = 6000;
 
-type Tab = 'outputs' | 'sound' | 'broadcast' | 'news' | 'logs' | 'library' | 'layout' | 'dashboard' | 'backup';
+type Tab = 'outputs' | 'sound' | 'playlist' | 'broadcast' | 'news' | 'logs' | 'library' | 'layout' | 'dashboard' | 'backup';
 
 interface SettingsWindowProps {
   popout: Window;
@@ -49,6 +50,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({ popout, playout,
   const tabs: Array<[Tab, typeof Disc3, string]> = [
     ['outputs', Disc3, t(playoutOnly ? 'outputs.outputsOnly' : 'outputs.outputsFaderStart')],
     ['sound', SlidersHorizontal, t('settings.sound')],
+    ['playlist', ListMusic, t('playlist.title')],
     ['broadcast', Bot, t('broadcast.title')],
     ['news', Newspaper, t('settings.news')],
     ['logs', FileClock, t('settings.logs')],
@@ -99,6 +101,7 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({ popout, playout,
           <div className="max-w-3xl space-y-4">
             <h2 className="text-lg font-medium">{tabs.find(([id]) => id === tab)?.[2]}</h2>
             {tab === 'outputs' && <OutputSettings settings={settings} maxChannels={maxChannels} channelNames={channelNames} notify={notify} />}
+            {tab === 'playlist' && <PlaylistSettings settings={settings} />}
             {tab === 'sound' && <SoundSettings settings={settings} analysis={playout.analysis} notify={notify} />}
             {(tab === 'broadcast' || tab === 'news' || tab === 'logs') && <BroadcastSettings {...broadcast} part={tab} />}
             {tab === 'library' && <LibraryFolders folders={settings.libraryFolders} />}

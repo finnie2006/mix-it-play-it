@@ -1,10 +1,12 @@
 import { buildRows } from '@/lib/playout/catalog';
 import { FixedMode, PlaylistItem, TrackCues, playWindow } from '@/lib/playout/model';
 import {
-  DayFormat, DayPlan, HourFormat, HourPlan, PlannerData, PlannerSettings, Use, dayPlanFrom, dayStart, emptyPlanner, planDaySteps, planHour, plannerFrom, usesOfBlock,
+  DayFormat, DayPlan, HourFormat, HourPlan, PlanBreak, PlannerData, PlannerSettings, Use, dateKey, dayPlanFrom, dayStart, emptyPlanner, planDaySteps, planHour, plannerFrom,
+  usesOfBlock,
 } from '@/lib/playout/planner';
 import { planPlaylist, segueLength } from '@/lib/playout/schedule';
 import { CatalogService, catalogService } from './catalogService';
+import { adsService } from './adsService';
 
 const SAVE_DELAY_MS = 300;
 /** Planning a day stops this often to let the players and the screen go on. */
@@ -227,10 +229,21 @@ export class PlannerService {
     };
   }
 
-  /** Chooses the tracks for an hour. Nothing is put in the playlist. */
+  /** The commercial blocks from one moment to another; none when they cannot be read. */
+  private async breaks(start: number, until: number): Promise<PlanBreak[]> {
+    const dates = [...new Set([dateKey(start), dateKey(until)])];
+    try {
+      return (await Promise.all(dates.map(date => adsService.breaksFor(date)))).flat();
+    } catch (error) {
+      console.warn('Planner: no commercials', error);
+      return [];
+    }
+  }
+
+  /** Chooses the tracks for an hour, around the commercial blocks. Nothing is put in the playlist. */
   async plan(request: PlanRequest): Promise<HourPlan> {
     const { format, start, until, fixed } = request;
-    return planHour({ format, start, until, fixed, ...await this.prepare(request) });
+    return planHour({ format, start, until, fixed, breaks: await this.breaks(start, until), ...await this.prepare(request) });
   }
 
   /** Plans a date and saves it. */
@@ -238,7 +251,9 @@ export class PlannerService {
     const { date, day, after, now = Date.now() } = request;
     const known = await this.prepare(request, date);
     const keep = after === undefined ? [] : (await this.loadDay(date))?.blocks;
-    const steps = planDaySteps({ date, day, after, keep, now, formats: this.state.planner.formats, ...known });
+    const start = dayStart(date) ?? now;
+    const breaks = await this.breaks(start, start);
+    const steps = planDaySteps({ date, day, after, keep, now, breaks, formats: this.state.planner.formats, ...known });
     let step = steps.next();
     let since = performance.now();
     while (!step.done) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  defaultPlayoutSettings, faderEdge, formatTime, fromStored, moveItem, nextItemToLoad, parseLength, resizeCarts, titleFromPath, toStorable,
+  defaultPlayoutSettings, faderEdge, formatTime, fromStored, moveItem, nextItemToLoad, parseLength, resizeCarts, titleFromPath, toStorable, trimPlayed,
 } from './model';
 
 const link = { startThreshold: 5, stopThreshold: 2 };
@@ -30,6 +30,28 @@ describe('nextItemToLoad', () => {
     expect(nextItemToLoad(playlist, { A: null, B: 'b' })?.id).toBe('c');
     expect(nextItemToLoad(playlist, { A: null, B: null })?.id).toBe('b');
     expect(nextItemToLoad(playlist, { A: 'b', B: 'c' })).toBeNull();
+  });
+});
+
+describe('trimPlayed', () => {
+  const playlist = [
+    { id: 'a', title: 'A', played: true },
+    { id: 'b', title: 'B', played: true },
+    { id: 'c', title: 'C', played: true },
+    { id: 'd', title: 'D' },
+    { id: 'e', title: 'E', played: true },
+  ];
+  const ids = (list: Array<{ id: string }>) => list.map(item => item.id).join('');
+  it('keeps everything without a limit', () => {
+    expect(trimPlayed(playlist, null, new Set())).toBe(playlist);
+  });
+  it('keeps the most recent played items, and all unplayed ones', () => {
+    expect(ids(trimPlayed(playlist, 2, new Set()))).toBe('cde');
+    expect(ids(trimPlayed(playlist, 0, new Set()))).toBe('d');
+    expect(trimPlayed(playlist, 4, new Set())).toBe(playlist);
+  });
+  it('keeps items in use, without counting them', () => {
+    expect(ids(trimPlayed(playlist, 1, new Set(['a'])))).toBe('ade');
   });
 });
 

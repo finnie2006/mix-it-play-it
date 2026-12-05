@@ -45,11 +45,11 @@ export const StationClock: React.FC<{ timing: PlaylistTiming; playlist: Playlist
       <div className="min-w-0" title={plan.estimated ? t('nowPlaying.estimated') : t('playlist.whenLast')}>
         <div className={LABEL}>{t('clock.ends')}</div>
         <div className="flex items-baseline gap-2 leading-none tabular-nums">
-          <span className="text-2xl font-semibold text-ink">
+          <span className="text-2xl font-semibold leading-none text-ink">
             {new Date(plan.end).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
           </span>
           {Math.abs(hour) < 3600 && (
-            <span className={`text-sm ${hour < 0 ? 'text-warn' : 'text-muted'}`}>
+            <span className={`text-sm leading-none ${hour < 0 ? 'text-warn' : 'text-muted'}`}>
               {hour >= 0 ? t('playlist.beforeHour', { time: formatTime(hour) }) : t('playlist.pastHour', { time: formatTime(-hour) })}
             </span>
           )}

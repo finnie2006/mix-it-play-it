@@ -16,6 +16,7 @@ import { MixEditor } from './MixEditor';
 import { VoiceTrackEditor } from './VoiceTrackEditor';
 import { SettingsWindow } from './settings/SettingsWindow';
 import { PlannerDialog } from './planner/PlannerDialog';
+import { AdsDialog } from './ads/AdsDialog';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
 import { StationClock } from './StationClock';
@@ -312,6 +313,10 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
             </SelectContent>
           </Select>
           <PlannerDialog
+            entries={playout.library.entries}
+            className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
+          />
+          <AdsDialog
             entries={playout.library.entries}
             className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
           />

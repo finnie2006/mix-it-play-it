@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Eraser, Link2, ListMusic, Mic, MoreHorizontal, Newspaper, Play, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Crosshair, Eraser, Link2, ListMusic, Mic, MoreHorizontal, Newspaper, Play, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { DeckId, FixedMode, PlaylistItem, PlayoutSettings, PlayoutTrack, formatTime, formatTimeOfDay, parseTimeOfDay } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
@@ -43,7 +43,19 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
   const [timing, setTiming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; place: MenuPlace } | null>(null);
   const [moreMenu, setMoreMenu] = useState<MenuPlace | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [onAirInView, setOnAirInView] = useState(true);
+  const list = useRef<HTMLOListElement>(null);
+  /** When the user last scrolled or clicked in the list themselves. */
+  const userActive = useRef(0);
   const loadedIn = (itemId: string) => deckIds.find(id => deckItems[id] === itemId);
+  // The row picked for the keyboard (Delete, arrows), while it is still there
+  const selected = chosen !== null && playlist.some(item => item.id === chosen) ? chosen : null;
+  // The newest item on air (during a crossfade two are)
+  const onAirId = playlist.filter(item => {
+    const deck = loadedIn(item.id);
+    return deck !== undefined && playingDecks.has(deck);
+  }).at(-1)?.id ?? null;
   const upcoming = playlist.filter(item => !item.played);
   const upcomingSeconds = upcoming.reduce((sum, item) => sum + (item.duration ?? 0), 0);
   const missingCount = upcoming.filter(item => item.path && missing.has(item.path)).length;
@@ -58,6 +70,66 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
     return ends;
   }, [timed]);
   const newsByPath = useMemo(() => new Map(news.filter(n => n.path).map(n => [n.path, n])), [news]);
+
+  const rowOf = (itemId: string) => list.current?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(itemId)}"]`) ?? null;
+
+  /** Scrolls the item on air to the top of the list, with one row above it. */
+  const scrollToOnAir = (behavior: ScrollBehavior) => {
+    const box = list.current;
+    const row = onAirId ? rowOf(onAirId) : null;
+    if (!box || !row) return;
+    const offset = row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    box.scrollTo({ top: box.scrollTop + offset - row.offsetHeight, behavior });
+  };
+
+  // Follows the next item on air, unless the user is busy in the list
+  useEffect(() => {
+    if (!onAirId || !settings.followOnAir || Date.now() - userActive.current < FOLLOW_PAUSE_MS) return;
+    scrollToOnAir('smooth');
+    // Only when another item goes on air
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onAirId, settings.followOnAir]);
+
+  // Whether the item on air is in view, for the "To on air" button
+  useEffect(() => {
+    const row = onAirId ? rowOf(onAirId) : null;
+    if (!row || !list.current) {
+      setOnAirInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setOnAirInView(entry.isIntersecting), { root: list.current, threshold: 0.5 });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [onAirId, playlist.length]);
+
+  /** Delete removes the chosen row (Undo brings it back); the arrows choose another, Escape none. */
+  const onListKey = (event: React.KeyboardEvent) => {
+    // Not while typing, or in a menu or dialog of a row
+    if ((event.target as HTMLElement).closest('input, textarea, select, [role="menu"], [role="dialog"]')) return;
+    const index = selected ? playlist.findIndex(item => item.id === selected) : -1;
+    const choose = (item: PlaylistItem | undefined) => {
+      if (!item) return;
+      setChosen(item.id);
+      rowOf(item.id)?.scrollIntoView({ block: 'nearest' });
+    };
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      if (index < 0) return;
+      const deck = loadedIn(playlist[index].id);
+      if (deck && playingDecks.has(deck)) return;
+      playoutService.removeFromPlaylist(playlist[index].id);
+      setChosen(playlist[index + 1]?.id ?? playlist[index - 1]?.id ?? null);
+    } else if (event.key === 'ArrowDown') {
+      choose(playlist[Math.min(playlist.length - 1, index + 1)]);
+    } else if (event.key === 'ArrowUp') {
+      choose(playlist[Math.max(0, index - 1)]);
+    } else if (event.key === 'Escape' && selected) {
+      setChosen(null);
+    } else {
+      return;
+    }
+    userActive.current = Date.now();
+    event.preventDefault();
+  };
 
   const addFiles = async () => playoutService.addToPlaylist(await pickAudio(true));
 
@@ -89,7 +161,7 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
   };
 
   return (
-    <section aria-label={t('playlist.title')} className="flex h-full min-h-[20rem] flex-col rounded-lg border border-rule bg-paper-2">
+    <section aria-label={t('playlist.title')} className="relative flex h-full min-h-[20rem] flex-col rounded-lg border border-rule bg-paper-2">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="flex items-center gap-2">
           <ListMusic size={18} className="text-muted" />
@@ -173,7 +245,14 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
       )}
 
       <ol
-        className="min-h-0 flex-1 overflow-y-auto"
+        ref={list}
+        tabIndex={0}
+        aria-label={t('playlist.listAria')}
+        className="min-h-0 flex-1 overflow-y-auto focus:outline-none"
+        onKeyDown={onListKey}
+        onWheel={() => { userActive.current = Date.now(); }}
+        onTouchMove={() => { userActive.current = Date.now(); }}
+        onPointerDown={() => { userActive.current = Date.now(); }}
         onDragOver={event => {
           event.preventDefault();
           if (playlist.length === 0) setDropIndex(0);
@@ -196,9 +275,14 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           const intro = cues?.introEnd !== undefined ? cues.introEnd - (cues.cueIn ?? 0) : undefined;
           const color = item.path && !item.played ? trackColor(catalog.tracks[item.path], catalog.columns) : undefined;
           const textTone = item.played ? 'text-muted line-through' : 'text-ink';
+          // A played item shows when it went on air
+          const started = item.played ? item.startedAt : undefined;
           return (
             <li
               key={item.id}
+              data-item-id={item.id}
+              aria-selected={selected === item.id}
+              onClick={() => setChosen(item.id)}
               draggable
               onDragStart={event => {
                 event.dataTransfer.setData('application/x-playlist-index', String(index));
@@ -223,7 +307,10 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                 dropIndex === index ? 'border-t-2 border-t-focus' : ''
               } ${dropIndex === index + 1 && index === playlist.length - 1 ? 'border-b-2 border-b-focus' : ''} ${
                 deckPlaying ? 'bg-ok-soft' : deck ? 'bg-raise' : ''
-              } ${item.played ? 'opacity-45' : ''}`}
+              } ${selected === item.id ? 'ring-1 ring-inset ring-focus' : ''
+                // Dims the cells, not the row: opacity on the row would trap its menu in the row's
+                // stacking context, faded and under the rows after it, which then take its clicks
+              } ${item.played ? '[&>*:not(:last-child)]:opacity-45' : ''}`}
             >
               {item.fixedTime && !deckPlaying && !item.played ? (
                 <span
@@ -242,10 +329,11 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
                   }`}
                   title={fillEnd !== undefined && !deckPlaying
                     ? t('playlist.fillTitle', { time: clock(fillEnd) })
+                    : started !== undefined ? playedTitle(item, t)
                     : plan.starts.has(item.id) ? (plan.estimated ? t('playlist.expectedIfNow') : t('playlist.expected')) : undefined}
                 >
                   {fillEnd !== undefined && !deckPlaying && <ArrowDownToLine size={12} className="shrink-0" />}
-                  {deckPlaying ? t('playlist.onAir') : plan.starts.has(item.id) ? clock(plan.starts.get(item.id)!) : ''}
+                  {deckPlaying ? t('playlist.onAir') : started !== undefined ? clock(started) : plan.starts.has(item.id) ? clock(plan.starts.get(item.id)!) : ''}
                 </span>
               )}
               <span className={`truncate ${textTone} ${deckPlaying ? 'font-semibold' : ''}`} style={{ color }} title={item.artist}>
@@ -361,9 +449,37 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           );
         })}
       </ol>
+      {onAirId && !onAirInView && (
+        <button
+          type="button"
+          onClick={() => scrollToOnAir('smooth')}
+          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-rule-2 bg-paper-2 px-3 py-1.5 text-sm font-medium text-ok shadow-lg hover:bg-raise-2"
+        >
+          <Crosshair size={14} /> {t('playlist.toOnAir')}
+        </button>
+      )}
     </section>
   );
 };
+
+/** After the user scrolled or clicked in the list, it does not follow the item on air for this long. */
+const FOLLOW_PAUSE_MS = 20_000;
+
+/** A played item's start time, explained: when it went off air, and whether it played in full. */
+const playedTitle = (item: PlaylistItem, t: ReturnType<typeof useT>) => {
+  if (item.startedAt === undefined || item.endedAt === undefined) return t('playlist.started');
+  const start = clock(item.startedAt);
+  const end = clock(item.endedAt);
+  const played = (item.endedAt - item.startedAt) / 1000;
+  // Taken over by the next item at its start-next point: the outro is left, that counts as whole
+  const whole = item.ended === 'end' || (item.ended === 'handover' && (item.duration === undefined || item.duration - played <= HANDOVER_OUTRO_SECONDS));
+  return whole
+    ? t('playlist.playedWhole', { start, end })
+    : t('playlist.playedCut', { start, end, played: formatTime(played), length: formatTime(item.duration) });
+};
+
+/** The most an outro can be that the next item plays over, for the item to count as played whole. */
+const HANDOVER_OUTRO_SECONDS = 30;
 
 /** Room a row's menu needs below its button, px. */
 const MENU_HEIGHT = 300;

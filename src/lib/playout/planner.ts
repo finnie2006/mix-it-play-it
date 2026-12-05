@@ -32,7 +32,9 @@ export type CriteriaLine = LineOptions & { type: 'criteria'; marks: Marks };
 /** `duration`: the length to plan with instead of the file's own, seconds. */
 export type TrackLine = LineOptions & { type: 'track'; path: string; title: string; artist?: string; duration?: number };
 export type StreamLine = LineOptions & { type: 'stream'; url: string; title: string; duration: number };
-export type FormatLine = CriteriaLine | TrackLine | StreamLine;
+/** Where a commercial block comes, instead of on its time. */
+export type BreakLine = LineOptions & { type: 'break'; blockId: string };
+export type FormatLine = CriteriaLine | TrackLine | StreamLine | BreakLine;
 
 export interface HourFormat {
   id: string;
@@ -144,6 +146,7 @@ const lineFrom = (raw: unknown): FormatLine | null => {
     return { ...options, type: 'track', path, title: text(raw.title), ...(artist ? { artist } : {}), ...(duration ? { duration } : {}) };
   }
   if (raw.type === 'stream') return { ...options, type: 'stream', url: text(raw.url, 2000), title: text(raw.title), duration: number(raw.duration, MAX_SECONDS, 3600) };
+  if (raw.type === 'break') return { ...options, type: 'break', blockId: text(raw.blockId, MAX_NAME) };
   return null;
 };
 
@@ -486,9 +489,43 @@ export interface SkippedLine {
   reason: 'none' | 'missing';
 }
 
+/** Which commercial block: the block of the schedule, at an hour of a date. */
+export interface BreakRef {
+  date: string;
+  blockId: string;
+  hour: number;
+}
+
+/** How a commercial block takes its place (see AdBlockMode in ads.ts). */
+export type BreakMode = 'slide' | 'soft' | 'hard' | 'fill';
+
+/** A commercial block for the planner: when it is due, and what is in it now. */
+export interface PlanBreak {
+  ref: BreakRef;
+  name: string;
+  mode: BreakMode;
+  /** Its time; for a fill block when it ends. */
+  at: number;
+  /** With their lengths; none when nothing is booked yet. */
+  items: PlaylistItem[];
+}
+
+/** Where a commercial block went: its items are those from index on, count of them. */
+export interface PlannedBreak {
+  ref: BreakRef;
+  name: string;
+  mode: BreakMode;
+  at: number;
+  index: number;
+  count: number;
+  /** A fill block at the end: it ends where the next block starts. */
+  end?: true;
+}
+
 export interface HourPlan {
   items: PlannedItem[];
   skipped: SkippedLine[];
+  breaks: PlannedBreak[];
   /** When the last item ends. */
   end: number;
   /** When it has to end. */
@@ -508,10 +545,33 @@ export interface PlanInput {
   lengthOf: (item: PlaylistItem) => number | undefined;
   /** Fixes the first item to the start time. */
   fixed?: FixedMode;
+  /** Commercial blocks; those due in this hour are planned in. */
+  breaks?: PlanBreak[];
   random?: () => number;
 }
 
 const MAX_ITEMS = 500;
+
+const breakSeconds = (items: PlaylistItem[]) => items.reduce((sum, item) => sum + (item.duration ?? 0), 0);
+
+/** The items of a commercial block as they go in the plan, from a moment on. */
+export const breakPlanItems = (planned: Omit<PlannedBreak, 'index' | 'count'>, items: PlaylistItem[], from: number): PlannedItem[] => {
+  let at = from;
+  return items.map((source, i) => {
+    const item: PlaylistItem = { ...source };
+    // On its time: the first one says so
+    if (i === 0 && (planned.mode === 'soft' || planned.mode === 'hard')) Object.assign(item, { fixedTime: timeOfDay(planned.at), fixedMode: planned.mode });
+    if (planned.end) item.fill = true;
+    const length = item.duration ?? 0;
+    const result: PlannedItem = { item, at, length, lineId: `break:${planned.ref.blockId}`, lineNumber: 0 };
+    at += length * 1000;
+    return result;
+  });
+};
+
+/** Whether a commercial block belongs to the hour from start to until: a fill block on the hour belongs to the one before. */
+const breakIn = (b: PlanBreak, start: number, until: number) =>
+  (b.mode === 'fill' ? b.at > start && b.at <= until : b.at >= start && b.at < until);
 
 /** Lines of each shuffle group in random order; restart and fill belong to the place. */
 export const shuffleLines = (lines: FormatLine[], random: () => number): FormatLine[] => {
@@ -548,8 +608,16 @@ const itemOf = (entry: LibraryEntry): PlaylistItem => ({
 });
 
 /** Plans an hour, with a pause after every line (so a whole day can be planned while on air). */
-export function* planSteps({ format, start, until, rows, uses, settings, lengthOf, fixed, random = Math.random }: PlanInput): Generator<void, HourPlan> {
+export function* planSteps({ format, start, until, rows, uses, settings, lengthOf, fixed, breaks = [], random = Math.random }: PlanInput): Generator<void, HourPlan> {
   const target = until;
+  // Commercial blocks: by a line of the format when it has one for the block, else on their time
+  const lined = new Set(format.lines.flatMap(line => (line.type === 'break' ? [line.blockId] : [])));
+  const own = breaks.filter(b => breakIn(b, start, until)).sort((a, b) => a.at - b.at);
+  const atEnd = own.filter(b => !lined.has(b.ref.blockId) && b.mode === 'fill' && b.at >= target);
+  const timed = own.filter(b => !lined.has(b.ref.blockId) && !atEnd.includes(b));
+  const byLine = own.filter(b => lined.has(b.ref.blockId));
+  const plannedBreaks: PlannedBreak[] = [];
+  const dueOf = (b: PlanBreak) => (b.mode === 'fill' ? b.at - breakSeconds(b.items) * 1000 : b.at);
   const index = new UseIndex(uses);
   const byPath = new Map(rows.map(row => [row.entry.path, row]));
   const numbers = new Map(format.lines.map((line, i) => [line.id, i + 1]));
@@ -565,6 +633,7 @@ export function* planSteps({ format, start, until, rows, uses, settings, lengthO
     let item: PlaylistItem;
     let choice: PlannedItem['choice'];
     let own: number | undefined;
+    if (line.type === 'break') return null;
     if (line.type === 'criteria') {
       const found = chooseTrack(rows, line.marks, at, index, settings, random);
       if (!found) return skip('none');
@@ -594,7 +663,8 @@ export function* planSteps({ format, start, until, rows, uses, settings, lengthO
   while (last > 0 && lines[last - 1].fill) last--;
   const body = lines.slice(0, last);
   const fill: PlannedItem[] = [];
-  let fillStart = target;
+  // Fill blocks at the end come last: the fill lines end where they start
+  let fillStart = target - atEnd.reduce((sum, b) => sum + breakSeconds(b.items), 0) * 1000;
   for (const line of lines.slice(last).reverse()) {
     const planned = plan(line, fillStart);
     yield;
@@ -607,31 +677,59 @@ export function* planSteps({ format, start, until, rows, uses, settings, lengthO
 
   const items: PlannedItem[] = [];
   let at = start + format.reserve * 1000;
+  /** Puts a commercial block in at a moment; also an empty one, so what is booked later still finds its place. */
+  const putBreak = (b: PlanBreak, from: number, end?: true) => {
+    const planned = { ref: b.ref, name: b.name, mode: b.mode, at: b.at, ...(end ? { end } : {}) };
+    plannedBreaks.push({ ...planned, index: items.length, count: b.items.length });
+    const added = breakPlanItems(planned, b.items, from);
+    items.push(...added);
+    return from + breakSeconds(b.items) * 1000;
+  };
   const restart = Math.max(0, body.findIndex(line => line.restart));
   let i = 0;
   let added = false;
   while (body.length && at < fillStart && items.length < MAX_ITEMS) {
+    while (timed.length && at >= dueOf(timed[0])) at = putBreak(timed.shift()!, at);
     if (i >= body.length) {
       // A whole round without a single track: there is nothing left
       if (!added) break;
       added = false;
       i = restart;
     }
-    const planned = plan(body[i++], at);
+    const line = body[i++];
+    if (line.type === 'break') {
+      const index = byLine.findIndex(b => b.ref.blockId === line.blockId);
+      if (index >= 0) at = putBreak(byLine.splice(index, 1)[0], at);
+      continue;
+    }
+    const planned = plan(line, at);
     yield;
     if (!planned) continue;
+    // A block due while this item plays: before it, when that is nearer its time
+    const next = timed[0];
+    if (next) {
+      const due = dueOf(next);
+      const end = at + planned.length * 1000;
+      if (due < end && due - at < end - due) {
+        at = putBreak(timed.shift()!, at);
+        planned.at = at;
+      }
+    }
     added = true;
     items.push(planned);
     at += planned.length * 1000;
   }
+  // Blocks the hour did not get to
+  for (const b of [...timed, ...byLine].sort((a, b) => a.at - b.at)) at = putBreak(b, at);
   // A block plays as a whole, behind what comes before it
   for (const planned of fill) {
     planned.at = Math.max(planned.at, at);
     items.push(planned);
     at = planned.at + planned.length * 1000;
   }
+  for (const b of atEnd) at = putBreak(b, Math.max(at, b.at - breakSeconds(b.items) * 1000), true);
   if (fixed && items.length) Object.assign(items[0].item, { fixedTime: timeOfDay(start), fixedMode: fixed });
-  return { items, skipped: [...skipped.values()].sort((a, b) => a.lineNumber - b.lineNumber), end: at, target };
+  return { items, skipped: [...skipped.values()].sort((a, b) => a.lineNumber - b.lineNumber), breaks: plannedBreaks, end: at, target };
 }
 
 export const planHour = (input: PlanInput): HourPlan => {
@@ -676,6 +774,8 @@ export interface PlannedBlock {
   formatName: string;
   items: PlannedItem[];
   skipped: SkippedLine[];
+  /** Where the commercial blocks are. */
+  breaks?: PlannedBreak[];
 }
 
 export interface DayPlan {
@@ -714,12 +814,14 @@ export interface DayInput {
   keep?: PlannedBlock[];
   /** Only plans blocks that start after this. */
   after?: number;
+  /** The commercial blocks of the date. */
+  breaks?: PlanBreak[];
   now: number;
   random?: () => number;
 }
 
 /** Plans a day block by block; what is planned counts for the blocks after it. */
-export function* planDaySteps({ date, day, formats, rows, uses, settings, lengthOf, keep = [], after = -Infinity, now, random }: DayInput): Generator<void, DayPlan> {
+export function* planDaySteps({ date, day, formats, rows, uses, settings, lengthOf, keep = [], after = -Infinity, breaks, now, random }: DayInput): Generator<void, DayPlan> {
   const blocks = keep.filter(block => block.start <= after);
   const known = [...uses, ...blocks.flatMap(usesOfBlock)];
   let end = blocks.at(-1)?.items.at(-1) ? endOf(blocks.at(-1)!) : null;
@@ -734,14 +836,16 @@ export function* planDaySteps({ date, day, formats, rows, uses, settings, length
     const start = entry.mode === 'slide' && end !== null ? end : entry.start;
     const steps = planSteps({
       format, start, until: entry.until, rows, uses: known, settings, lengthOf, random, fixed: entry.mode === 'slide' ? undefined : entry.mode,
+      // Those of the block's own time: a sliding block may start a little late
+      breaks: breaks?.filter(b => breakIn(b, entry.start, entry.until)).map(b => (start > entry.start && b.at < start ? { ...b, at: start } : b)),
     });
     let step = steps.next();
     while (!step.done) {
       yield;
       step = steps.next();
     }
-    const { items, skipped } = step.value;
-    const block: PlannedBlock = { ...entry, formatName: format.name, items, skipped };
+    const { items, skipped, breaks: placed } = step.value;
+    const block: PlannedBlock = { ...entry, formatName: format.name, items, skipped, ...(placed.length ? { breaks: placed } : {}) };
     blocks.push(block);
     known.push(...usesOfBlock(block));
     end = step.value.end;
@@ -754,8 +858,9 @@ const endOf = (block: PlannedBlock) => {
   return last ? last.at + last.length * 1000 : block.start;
 };
 
+/** What a block plays, for the rules on tracks and artists: commercials do not count. */
 export const usesOfBlock = (block: PlannedBlock): Use[] =>
-  block.items.map(({ at, item }) => ({ at, path: item.path, artist: item.artist, title: item.title }));
+  block.items.filter(({ item }) => !item.ad).map(({ at, item }) => ({ at, path: item.path, artist: item.artist, title: item.title }));
 
 /** Seconds a block ends too early (0: it is full). A block without a format is wholly empty. */
 export const shortOf = (block: PlannedBlock) => Math.max(0, Math.round((block.until - endOf(block)) / 1000));
@@ -790,14 +895,56 @@ export const dayPlanFrom = (raw: unknown): DayPlan | null => {
       const at = time(line.at);
       return at === null ? [] : [{ lineId: text(line.lineId, MAX_NAME), lineNumber: number(line.lineNumber, MAX_LINES), at, reason: line.reason === 'missing' ? 'missing' : 'none' }];
     });
+    const breaks = (Array.isArray(block.breaks) ? block.breaks : []).filter(isObject).flatMap((raw): PlannedBreak[] => {
+      const ref = isObject(raw.ref) ? raw.ref : {};
+      const at = time(raw.at);
+      const index = number(raw.index, items.length, -1);
+      const count = number(raw.count, items.length, -1);
+      if (at === null || index < 0 || count < 0 || index + count > items.length || typeof ref.date !== 'string' || dayStart(ref.date) === null) return [];
+      const hour = number(ref.hour, 23, -1);
+      const blockId = text(ref.blockId, MAX_NAME);
+      if (hour < 0 || !blockId) return [];
+      const mode = (['slide', 'soft', 'hard', 'fill'] as const).find(m => m === raw.mode) ?? 'slide';
+      return [{ ref: { date: ref.date, blockId, hour }, name: text(raw.name, 120), mode, at, index, count, ...(raw.end === true ? { end: true as const } : {}) }];
+    });
     return [{
       start, until, items, skipped,
+      ...(breaks.length ? { breaks } : {}),
       mode: BLOCK_MODES.includes(block.mode as BlockMode) ? block.mode as BlockMode : 'slide',
       formatId: text(block.formatId, MAX_NAME),
       formatName: text(block.formatName, MAX_NAME),
     }];
   });
   return { version: 1, date: raw.date, dayName: text(raw.dayName, MAX_NAME), plannedAt: time(raw.plannedAt) ?? 0, blocks: blocks.sort((a, b) => a.start - b.start) };
+};
+
+/**
+ * A block with its commercial blocks filled with what is booked now (fresh: the items of a
+ * commercial block, or undefined to keep what was planned). What comes after moves along.
+ */
+export const withBreaks = (block: PlannedBlock, fresh: (planned: PlannedBreak) => PlaylistItem[] | undefined): PlannedBlock => {
+  if (!block.breaks?.length) return block;
+  const items: PlannedItem[] = [];
+  const breaks: PlannedBreak[] = [];
+  let shift = 0;
+  let cursor = 0;
+  const copyUntil = (index: number) => {
+    for (; cursor < index; cursor++) items.push({ ...block.items[cursor], at: block.items[cursor].at + shift });
+  };
+  for (const planned of [...block.breaks].sort((a, b) => a.index - b.index)) {
+    copyUntil(planned.index);
+    const old = block.items.slice(planned.index, planned.index + planned.count);
+    const before = items.at(-1);
+    const from = old[0]?.at ?? (before ? before.at + before.length * 1000 - shift : block.items[planned.index]?.at ?? block.start);
+    const next = fresh(planned);
+    const placed = next ? breakPlanItems(planned, next, from + shift) : old.map(p => ({ ...p, at: p.at + shift }));
+    breaks.push({ ...planned, index: items.length, count: placed.length });
+    items.push(...placed);
+    if (next) shift += (breakSeconds(next) - old.reduce((sum, p) => sum + p.length, 0)) * 1000;
+    cursor = planned.index + planned.count;
+  }
+  copyUntil(block.items.length);
+  return { ...block, items, breaks };
 };
 
 /** What of a block is left to play from a moment on: whole, or from the item due then. */

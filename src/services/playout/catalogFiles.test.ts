@@ -3,7 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 // @ts-expect-error plain JavaScript module of the Electron main process
-import { parseCsvLine, readCatalog, readHistory, readPlayStats, readRecent, writeCatalog } from '../../../electron/catalogFiles.js';
+import { parseCsvLine, readAired, readCatalog, readHistory, readPlayStats, readRecent, writeCatalog } from '../../../electron/catalogFiles.js';
 
 let dir = '';
 beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'mipi-catalog-')); });
@@ -55,5 +55,28 @@ describe('as-run history', () => {
     const recent = await readRecent(dir, new Date('2026-01-01T10:30:00').getTime());
     expect(recent.map((use: { title: string }) => use.title).sort()).toEqual(['One', 'Say "hi"; now', 'Two']);
     expect(await readRecent(dir, new Date('2026-01-03').getTime())).toEqual([]);
+  });
+});
+
+describe('commercials on air', () => {
+  it('reads the lines of commercial blocks of the dates asked for', async () => {
+    const head = '\uFEFFDate;Start;End;Played (s);Length (s);Source;Player;Artist;Title;Album;Year;Genre;File;Ended;Campaign ID;Campaign;Advertiser;Block;Commercial\r\n';
+    await writeFile(join(dir, 'as-run-2026-12-01.csv'), `${head}2026-12-01;14:29:00;14:29:25;25;25;player;B;Bakkerij;Kerstbrood;;;;/ads/k.mp3;end;c1;Kerst;Bakkerij Jansen;Half;spot\r\n`);
+    await writeFile(join(dir, 'as-run-2026-12-02.csv'), [
+      `${head}2026-12-02;09:00:00;09:03:00;180;180;player;A;Band;Song;;;;/m/a.mp3;end`,
+      '2026-12-02;09:29:00;09:29:10;10;30;player;A;Garage;Lente;;;;/ads/g.mp3;stop;c2;"Lente; actie";Garage;Half;spot',
+      '2026-12-02;09:29:10;09:29:13;3;3;player;A;;Tune;;;;/j/t.mp3;end;;;;Half;jingle',
+      '',
+    ].join('\r\n'));
+    await writeFile(join(dir, 'as-run-2026-12-05.csv'), `${head}2026-12-05;10:29:00;10:29:25;25;25;player;B;B;K;;;;/ads/k.mp3;end;c1;Kerst;B;Half;spot\r\n`);
+    const aired = await readAired(dir, '2026-12-01', '2026-12-02');
+    expect(aired.map((a: AiredAd) => [a.campaignId, a.campaign, a.advertiser, a.kind, a.played, a.length, a.ended])).toEqual([
+      ['c1', 'Kerst', 'Bakkerij Jansen', 'spot', 25, 25, 'end'],
+      ['c2', 'Lente; actie', 'Garage', 'spot', 10, 30, 'stop'],
+      ['', '', '', 'jingle', 3, 3, 'end'],
+    ]);
+    expect(aired[0].at).toBe(new Date(2026, 11, 1, 14, 29).getTime());
+    await expect(readAired(dir, '../x', '2026-12-02')).rejects.toThrow();
+    expect(await readAired(join(dir, 'none'), '2026-12-01', '2026-12-02')).toEqual([]);
   });
 });

@@ -33,6 +33,7 @@ import {
   moveItem,
   newId,
   nextItemToLoad,
+  trimPlayed,
   normalizeCues,
   pickFallback,
   playWindow,
@@ -134,6 +135,9 @@ export interface LibraryState {
   progress: { done: number; total: number } | null;
   error?: string;
 }
+
+/** Clears when an item went on and off air, for one that will play again. */
+const NOT_AIRED = { startedAt: undefined, endedAt: undefined, ended: undefined };
 
 export interface PlayoutSnapshot {
   settings: PlayoutSettings;
@@ -452,6 +456,10 @@ export class PlayoutService {
 
   private commit(next: Partial<PlayoutSettings>) {
     this.settings = { ...this.settings, ...next };
+    if ((next.playlist || next.keepPlayed !== undefined) && this.settings.keepPlayed !== null) {
+      const inUse = new Set([...Object.values(this.settings.deckItems).filter((id): id is string => !!id), ...this.onAir.keys()]);
+      this.settings = { ...this.settings, playlist: trimPlayed(this.settings.playlist, this.settings.keepPlayed, inUse) };
+    }
     this.save();
     if (next.playlist) this.scheduleFileCheck();
     if (next.playlist || next.deckItems || next.automation !== undefined || next.automationDeck !== undefined || next.deckCount) {
@@ -718,6 +726,15 @@ export class PlayoutService {
     }
     this.commit({ deckCount: count });
     this.fillEmptyDecks();
+  }
+
+  /** Keep only the most recent played items in the playlist; null: keep them all. */
+  setKeepPlayed(count: number | null) {
+    this.commit({ keepPlayed: count === null ? null : Math.max(0, Math.round(count)) });
+  }
+
+  setFollowOnAir(enabled: boolean) {
+    this.commit({ followOnAir: enabled });
   }
 
   setAutoLoadNext(enabled: boolean) {
@@ -1662,7 +1679,7 @@ export class PlayoutService {
       this.setDeckItem(other, null);
     }
     if (item.played) {
-      this.commit({ playlist: this.settings.playlist.map(p => (p.id === itemId ? { ...p, played: false } : p)) });
+      this.commit({ playlist: this.settings.playlist.map(p => (p.id === itemId ? { ...p, played: false, ...NOT_AIRED } : p)) });
     }
     this.setDeckItem(id, this.settings.playlist.find(p => p.id === itemId)!);
     return true;
@@ -1906,7 +1923,9 @@ export class PlayoutService {
   private goneOnAir(id: DeckId, item: PlaylistItem) {
     if (this.onAir.has(item.id)) return;
     if (item.kind === 'stream' && item.streamUrl) this.streamTitles.delete(item.streamUrl);
-    this.onAir.set(item.id, { startedAt: Date.now(), deck: id });
+    const startedAt = Date.now();
+    this.onAir.set(item.id, { startedAt, deck: id });
+    this.commit({ playlist: this.settings.playlist.map(p => (p.id === item.id ? { ...p, startedAt, endedAt: undefined, ended: undefined } : p)) });
     if (item.kind !== 'voice') this.announce(item);
     if (item.hourly || (item.planAt !== undefined && item.fixedTime)) this.dropOvertaken();
   }
@@ -1915,12 +1934,14 @@ export class PlayoutService {
     const entry = this.onAir.get(item.id);
     if (!entry) return;
     this.onAir.delete(item.id);
+    const endedAt = Date.now();
+    this.commit({ playlist: this.settings.playlist.map(p => (p.id === item.id ? { ...p, endedAt, ended } : p)) });
     if (item.path) catalogService.notePlayed(item.path, entry.startedAt);
     if (item.path) this.recentPaths = [item.path, ...this.recentPaths.filter(p => p !== item.path)].slice(0, 100);
     if (!this.settings.broadcast.asRun) return;
     void broadcastApi()?.asRunAppend({
       startedAt: entry.startedAt,
-      endedAt: Date.now(),
+      endedAt,
       duration: item.duration,
       source: item.kind === 'voice' ? 'voice' : item.kind === 'stream' ? 'stream' : item.fallback ? 'fallback' : 'player',
       player: entry.deck,
@@ -1931,6 +1952,7 @@ export class PlayoutService {
       genre: item.genre,
       path: item.path ?? item.streamUrl,
       ended,
+      ...(item.ad ? { ad: item.ad } : {}),
     }).catch(error => console.warn('As-run log failed:', error));
   }
 
@@ -2733,7 +2755,7 @@ export class PlayoutService {
 
   setPlayed(itemId: string, played: boolean) {
     if (this.deckIds().some(id => this.settings.deckItems[id] === itemId)) return;
-    this.commit({ playlist: this.settings.playlist.map(p => (p.id === itemId ? { ...p, played } : p)) });
+    this.commit({ playlist: this.settings.playlist.map(p => (p.id === itemId ? { ...p, played, ...(played ? {} : NOT_AIRED) } : p)) });
     this.fillEmptyDecks();
   }
 

@@ -1,6 +1,7 @@
 import { DayPlan, PlannedBlock, dateKey, dayFormatOf, dayStart, itemsFrom } from '@/lib/playout/planner';
 import { fromSavedItems, toSavedItems } from '@/lib/playout/savedPlaylist';
 import { PlanContext, PlannerService, plannerService } from './plannerService';
+import { AdsService, adsService } from './adsService';
 import { PlayoutService, playoutService } from './playoutService';
 
 const TICK_MS = 10_000;
@@ -27,7 +28,7 @@ export class PlanRunner {
   private loadedUntil = numberFrom(LOADED_KEY);
   private lastTry = 0;
 
-  constructor(private planner: PlannerService, private playout: PlayoutService) {}
+  constructor(private planner: PlannerService, private playout: PlayoutService, private ads?: Pick<AdsService, 'freshen'>) {}
 
   start() {
     if (this.timer || typeof window === 'undefined' || !window.electronAPI?.planner) return;
@@ -79,12 +80,17 @@ export class PlanRunner {
         const current = block.start <= now;
         // Halfway an hour: only when there is nothing else to play
         if (current && this.playout.hasUpcoming()) continue;
-        this.put(block, now);
+        await this.put(block, now);
       }
     }
   }
 
-  private put(block: PlannedBlock, now: number) {
+  private async put(planned: PlannedBlock, now: number) {
+    // The commercials as they are booked now, also those booked after the day was planned
+    const block = this.ads ? await this.ads.freshen(planned).catch(error => {
+      console.warn('Planner: commercials not refreshed', error);
+      return planned;
+    }) : planned;
     this.loadedUntil = block.start;
     try {
       localStorage.setItem(LOADED_KEY, String(block.start));
@@ -119,4 +125,4 @@ export class PlanRunner {
   }
 }
 
-export const planRunner = new PlanRunner(plannerService, playoutService);
+export const planRunner = new PlanRunner(plannerService, playoutService, adsService);

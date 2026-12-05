@@ -3,7 +3,9 @@ import { Row, TrackMeta, buildRows, fullWeek, setHours } from './catalog';
 import {
   DayFormat, FormatLine, HourFormat, Marks, PlanInput, PlannerSettings, RuleId, RuleMode, UseIndex, breaksRule, chooseTrack, countMatches, cycleMark,
   blocksOf, dateKey, dayFormatOf, dayPlanFrom, dayStart, defaultSettings, emptyPlanner, itemsFrom, matches, planDaySteps, planHour, plannerFrom, shortOf, shuffleLines,
+  BreakMode, PlanBreak, usesOfBlock, withBreaks,
 } from './planner';
+import type { PlaylistItem } from './model';
 
 const HOUR = 3600_000;
 // A Wednesday
@@ -307,5 +309,94 @@ describe('planning a day', () => {
     expect(rest.some(item => item.fixedTime)).toBe(false);
     expect(itemsFrom(block, block.start + 60_000)[0]).toMatchObject({ path: block.items[0].item.path });
     expect(itemsFrom(block, block.start + 60_000)[0].fixedTime).toBeUndefined();
+  });
+});
+
+describe('commercial blocks', () => {
+  const MIN = 60_000;
+  const spot = (path: string, duration = 30): PlaylistItem => ({ id: path, title: path, path, duration, ad: { kind: 'spot', block: 'B' } });
+  const ad = (blockId: string, at: number, mode: BreakMode, items: PlaylistItem[] = [spot(`${blockId}-1`), spot(`${blockId}-2`)]): PlanBreak => ({
+    ref: { date: '2026-12-02', blockId, hour: 14 }, name: blockId, mode, at, items,
+  });
+  // Tracks of 4 minutes: boundaries at :00, :04, :08 ... :28, :32
+  const rows = many('t', 40);
+  const paths = (items: Array<{ item: PlaylistItem }>) => items.map(({ item }) => item.path);
+
+  it('puts a sliding block between the tracks nearest its time', () => {
+    const result = plan({ format: format([line('a')]), rows, breaks: [ad('half', START + 29 * MIN, 'slide')] });
+    const index = paths(result.items).indexOf('half-1');
+    // :28 is nearer to :29 than :32
+    expect(result.items[index].at).toBe(START + 28 * MIN);
+    expect(paths(result.items).slice(index, index + 2)).toEqual(['half-1', 'half-2']);
+    expect(result.items[index + 2].at).toBe(START + 29 * MIN);
+    expect(result.breaks).toEqual([expect.objectContaining({ index, count: 2, mode: 'slide' })]);
+    expect(result.items[index].item.fixedTime).toBeUndefined();
+  });
+
+  it('gives a block on its time that time', () => {
+    const result = plan({ format: format([line('a')]), rows, breaks: [ad('half', START + 30 * MIN, 'soft')] });
+    const first = result.items.find(({ item }) => item.path === 'half-1')!;
+    expect(first.item).toMatchObject({ fixedTime: '14:30:00', fixedMode: 'soft' });
+  });
+
+  it('ends a fill block on its time, after the fill lines', () => {
+    const result = plan({
+      format: format([line('m', want('hit')), line('j', want('jingle'), { fill: true })]),
+      // 10 x 354 s + 10 s + 2 x 25 s: exactly the hour
+      rows: [...many('h', 30, kind('hit'), { duration: 354 }), row('jingle', kind('jingle'), { duration: 10 })],
+      breaks: [ad('end', START + HOUR, 'fill', [spot('end-1', 25), spot('end-2', 25)])],
+    });
+    expect(paths(result.items).slice(-3)).toEqual(['jingle', 'end-1', 'end-2']);
+    const last = result.items.at(-1)!;
+    expect(last.at + last.length * 1000).toBe(START + HOUR);
+    expect(result.items.slice(-2).every(({ item }) => item.fill)).toBe(true);
+    expect(result.breaks[0]).toMatchObject({ end: true });
+  });
+
+  it('puts a block where the format has a line for it, and others on their time', () => {
+    const result = plan({
+      format: format([line('j', want('jingle')), { id: 'b', type: 'break', blockId: 'top' }, line('h', want('hit'))]),
+      rows: [row('jingle', kind('jingle'), { duration: 10 }), ...many('h', 30, kind('hit'))],
+      breaks: [ad('half', START + 30 * MIN, 'slide'), ad('top', START + 2 * MIN, 'slide')],
+    });
+    expect(paths(result.items).slice(0, 3)).toEqual(['jingle', 'top-1', 'top-2']);
+    expect(paths(result.items)).toContain('half-1');
+    // Only once, also when the format goes round
+    expect(paths(result.items).filter(path => path === 'top-1')).toHaveLength(1);
+  });
+
+  it('leaves blocks of other hours alone, and a fill block on the hour to the hour before', () => {
+    const result = plan({ format: format([line('a')]), rows, breaks: [ad('old', START, 'fill'), ad('next', START + HOUR, 'slide')] });
+    expect(result.breaks).toEqual([]);
+  });
+
+  it('keeps the place of an empty block, and fills it when it goes in the playlist', () => {
+    const result = plan({ format: format([line('a')]), rows, breaks: [ad('half', START + 29 * MIN, 'soft', [])] });
+    expect(result.breaks).toEqual([expect.objectContaining({ count: 0 })]);
+    const block = { start: START, until: START + HOUR, mode: 'hard' as const, formatId: 'f', formatName: 'F', items: result.items, skipped: [], breaks: result.breaks };
+    const filled = withBreaks(block, () => [spot('late', 60)]);
+    const index = paths(filled.items).indexOf('late');
+    expect(filled.items[index]).toMatchObject({ at: START + 28 * MIN, length: 60 });
+    expect(filled.items[index].item).toMatchObject({ fixedTime: '14:29:00', fixedMode: 'soft' });
+    // What comes after moves a minute on
+    expect(filled.items[index + 1].at).toBe(result.items[index].at + MIN);
+    expect(filled.breaks).toEqual([expect.objectContaining({ index, count: 1 })]);
+    // Taken out again
+    const emptied = withBreaks(filled, () => []);
+    expect(paths(emptied.items)).toEqual(paths(result.items));
+    expect(emptied.items.map(i => i.at)).toEqual(result.items.map(i => i.at));
+    // Unknown: stays as it was
+    expect(withBreaks(filled, () => undefined).items).toEqual(filled.items);
+  });
+
+  it('does not count commercials for the rules, and is read back from disk', () => {
+    const result = plan({ format: format([line('a')]), rows, breaks: [ad('half', START + 29 * MIN, 'slide')] });
+    const block = { start: START, until: START + HOUR, mode: 'hard' as const, formatId: 'f', formatName: 'F', items: result.items, skipped: [], breaks: result.breaks };
+    expect(usesOfBlock(block).map(use => use.path)).not.toContain('half-1');
+    const back = dayPlanFrom(JSON.parse(JSON.stringify({ version: 1, date: '2026-12-02', dayName: 'D', plannedAt: 0, blocks: [block] })))!;
+    expect(back.blocks[0].breaks).toEqual(result.breaks);
+    expect(back.blocks[0].items.find(({ item }) => item.path === 'half-1')!.item.ad).toEqual({ kind: 'spot', block: 'B' });
+    const broken = dayPlanFrom(JSON.parse(JSON.stringify({ version: 1, date: '2026-12-02', blocks: [{ ...block, breaks: [{ ...result.breaks[0], count: 999 }] }] })))!;
+    expect(broken.blocks[0].breaks).toBeUndefined();
   });
 });

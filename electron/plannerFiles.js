@@ -41,14 +41,14 @@ export async function loadDay(dir, date) {
   }
 }
 
-/** Saves a day in one go, and removes the oldest ones. */
-export async function saveDay(dir, date, plan, now = Date.now()) {
+/** Saves a day in one go, and removes those older than keepDays. */
+export async function saveDay(dir, date, plan, now = Date.now(), keepDays = KEEP_DAYS) {
   const path = fileOf(dir, date);
   if (!plan || typeof plan !== 'object' || plan.date !== date) throw new Error('Not a day plan');
   await fsp.mkdir(dir, { recursive: true });
   await fsp.writeFile(`${path}.tmp`, JSON.stringify(plan));
   await fsp.rename(`${path}.tmp`, path);
-  const oldest = new Date(now - KEEP_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const oldest = new Date(now - keepDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
   for (const old of await listDays(dir)) if (old < oldest) await fsp.unlink(fileOf(dir, old)).catch(() => {});
 }
 

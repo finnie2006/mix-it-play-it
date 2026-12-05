@@ -37,4 +37,10 @@ describe('planned days', () => {
     await saveDay(dir, '2026-12-03', { date: '2026-12-03' }, NOW);
     expect(await listDays(dir)).toEqual(['2026-12-01', '2026-12-03']);
   });
+  it('can be kept longer', async () => {
+    await writeFile(join(dir, '2026-09-01.json'), '{}');
+    await writeFile(join(dir, '2025-10-01.json'), '{}');
+    await saveDay(dir, '2026-12-03', { date: '2026-12-03' }, NOW, 400);
+    expect(await listDays(dir)).toEqual(['2026-09-01', '2026-12-03']);
+  });
 });

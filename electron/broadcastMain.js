@@ -13,7 +13,12 @@ import { listAudioFiles } from './playoutMain.js';
 export const asRunDir = () => join(app.getPath('userData'), 'as-run');
 // Semicolons: Excel with Dutch (and most European) settings opens these columns directly
 const SEP = ';';
-const HEADER = ['Date', 'Start', 'End', 'Played (s)', 'Length (s)', 'Source', 'Player', 'Artist', 'Title', 'Album', 'Year', 'Genre', 'File', 'Ended'];
+const HEADER = [
+  'Date', 'Start', 'End', 'Played (s)', 'Length (s)', 'Source', 'Player', 'Artist', 'Title', 'Album', 'Year', 'Genre', 'File', 'Ended',
+  // Only on lines of commercial blocks
+  'Campaign ID', 'Campaign', 'Advertiser', 'Block', 'Commercial',
+];
+const AD_KINDS = ['spot', 'reminder', 'jingle'];
 
 const pad = n => String(n).padStart(2, '0');
 const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -54,6 +59,9 @@ export function asRunLine(entry) {
       str(entry.genre, 100),
       str(entry.path, 2000),
       str(entry.ended, 20),
+      ...(entry.ad && typeof entry.ad === 'object' && AD_KINDS.includes(entry.ad.kind)
+        ? [str(entry.ad.campaignId, 120), str(entry.ad.campaign, 120), str(entry.ad.advertiser, 120), str(entry.ad.block, 120), entry.ad.kind]
+        : []),
     ]),
   };
 }

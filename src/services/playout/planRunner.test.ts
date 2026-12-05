@@ -58,6 +58,22 @@ describe('feeding automation', () => {
     expect(playout.addPlanned.mock.lastCall![1]).toBe(at(15));
   });
 
+  it('puts in the commercials as they are booked now', async () => {
+    const { planner, playout } = setup({ '2026-12-02': dayPlan('2026-12-02', block(at(14))) });
+    const freshen = vi.fn(async (planned: PlannedBlock) => ({ ...planned, items: planned.items.slice(0, 2) }));
+    const runner = new PlanRunner(planner as unknown as PlannerService, playout as unknown as PlayoutService, { freshen });
+    await runner.tick(at(13, 30));
+    expect(freshen).toHaveBeenCalledTimes(1);
+    expect(playout.addPlanned.mock.lastCall![0]).toHaveLength(2);
+  });
+
+  it('puts the hour in as planned when the commercials cannot be read', async () => {
+    const { planner, playout } = setup({ '2026-12-02': dayPlan('2026-12-02', block(at(14))) });
+    const runner = new PlanRunner(planner as unknown as PlannerService, playout as unknown as PlayoutService, { freshen: async () => { throw new Error('disk'); } });
+    await runner.tick(at(13, 30));
+    expect(playout.addPlanned.mock.lastCall![0]).toHaveLength(12);
+  });
+
   it('does not put it in again after a restart', async () => {
     const { runner, make, playout } = setup({ '2026-12-02': dayPlan('2026-12-02', block(at(14))) });
     await runner.tick(at(13, 45));
