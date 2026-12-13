@@ -1,4 +1,4 @@
-name: Build X-Air radio App
+name: Build Mix It Play It
 
 on:
   push:

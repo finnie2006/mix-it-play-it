@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a Mixing Station (XR18) tablet layout for X-Air Radio Control.
+"""Generate a Mixing Station (XR18) tablet layout for Mix It Play It.
 
 Writes a Mixing Station settings folder ("settings-Radio-Studio-Tablet") with:
   - layer.json   : the standard XR18 layers plus a "Radio" layer
@@ -100,7 +100,7 @@ def button(x, y, w, h, label, click=(), long_click=(), style="", size=14):
 
 
 def start_stop(x, y, w, h, ch_type, offset):
-    """Toggles the channel on/off (mix.on). X-Air Radio Control turns that into START/STOP:
+    """Toggles the channel on/off (mix.on). Mix It Play It turns that into START/STOP:
     for the built-in playout when the player's fader start has "Mute button works as
     start/stop" on (the default), and for mAirList when the fader mapping has "Listen to
     mute button" on. Lit = channel on = playing (while the fader is open)."""

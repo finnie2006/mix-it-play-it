@@ -23,12 +23,51 @@ const VARIABLES: Array<[string, MessageKey]> = [
   ['scene_number', 'companion.numberOfTheCurrentScene'],
 ];
 
+/** The built-in playout's variables; for players B and C and the other carts the same with their letter or number. */
+const PLAYOUT_VARIABLES: Array<[string, MessageKey]> = [
+  ['automation', 'companion.varAutomation'],
+  ['next', 'companion.varNext'],
+  ['deck_a_status', 'companion.varDeckStatus'],
+  ['deck_a_title', 'companion.varDeckTitle'],
+  ['deck_a_artist', 'companion.varDeckArtist'],
+  ['deck_a_remaining', 'companion.varDeckRemaining'],
+  ['cart_1', 'companion.varCart'],
+  ['cart_1_title', 'companion.varCartTitle'],
+  ['cart_1_remaining', 'companion.varCartRemaining'],
+];
+
 const ENDPOINTS: Array<[string, string, MessageKey]> = [
   ['POST', '/api/scene/3/load', 'companion.loadMixerScene3'],
   ['POST', '/api/radio/command?command=PLAYER%201-1%20START', 'companion.sendACommandToThe'],
   ['GET', '/api/status', 'companion.currentStateAsJson'],
   ['GET', '/api/scenes', 'companion.namedScenesAsJson'],
 ];
+
+/** Buttons for the built-in playout (players a, b, c; carts by their number on the cartwall). */
+const PLAYOUT_ENDPOINTS: Array<[string, string, MessageKey]> = [
+  ['POST', '/api/playout/deck/a/toggle', 'companion.playoutDeck'],
+  ['POST', '/api/playout/next', 'companion.playoutNext'],
+  ['POST', '/api/playout/cart/1', 'companion.playoutCart'],
+  ['POST', '/api/playout/carts/stop', 'companion.playoutStopCarts'],
+  ['POST', '/api/playout/automation/toggle', 'companion.playoutAutomation'],
+  ['GET', '/api/playout', 'companion.playoutState'],
+];
+
+const EndpointList: React.FC<{ endpoints: Array<[string, string, MessageKey]> }> = ({ endpoints }) => {
+  const t = useT();
+  return (
+    <ul className="space-y-1">
+      {endpoints.map(([method, path, meaning]) => (
+        <li key={path} className="grid gap-1 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-3">
+          <code className="rounded bg-raise px-2 py-1 font-mono text-xs text-ink break-all">
+            <span className="text-muted">{method}</span> {path}
+          </code>
+          <span className="text-xs text-muted">{t(meaning)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 const Code: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <code className="block rounded bg-raise px-2 py-1 font-mono text-xs text-ink break-all">{children}</code>
@@ -77,19 +116,13 @@ export const CompanionConfig: React.FC = () => {
           <p className="text-sm text-ink-2">
             {t('companion.inCompanionAddAConnection')}{' '}<strong>Generic: HTTP Requests</strong>{t('companion.thenGiveEachButtonAn')}
           </p>
-          <ul className="space-y-1">
-            {ENDPOINTS.map(([method, path, meaning]) => (
-              <li key={path} className="grid gap-1 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-3">
-                <code className="rounded bg-raise px-2 py-1 font-mono text-xs text-ink break-all">
-                  <span className="text-muted">{method}</span> {path}
-                </code>
-                <span className="text-xs text-muted">{t(meaning)}</span>
-              </li>
-            ))}
-          </ul>
+          <EndpointList endpoints={ENDPOINTS} />
           <p className="text-xs text-muted">
             <code>/api/radio/command</code>{' '}{t('companion.forwardsTheCommandToThe')}
           </p>
+          <h4 className="pt-1 text-sm font-medium text-ink">{t('companion.playoutButtons')}</h4>
+          <EndpointList endpoints={PLAYOUT_ENDPOINTS} />
+          <p className="text-xs text-muted">{t('companion.playoutButtonsHint')}</p>
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-2 rounded border border-rule p-3">
@@ -159,6 +192,19 @@ export const CompanionConfig: React.FC = () => {
               </li>
             ))}
           </ul>
+          <h4 className="pt-1 text-sm font-medium text-ink">{t('companion.playoutVariables')}</h4>
+          <ul className="space-y-1 text-xs">
+            {PLAYOUT_VARIABLES.map(([name, meaning]) => (
+              <li key={name} className="flex gap-3">
+                <code className="w-40 shrink-0 font-mono text-ink">{prefix}{name}</code>
+                <span className="text-ink-2">{t(meaning)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">
+            {t('companion.playoutVariablesHint')}{' '}
+            <code className="font-mono">$(custom:{prefix}deck_a_status) == 'playing'</code>{' '}{t('companion.1Red')}
+          </p>
         </section>
 
         <Button onClick={handleSave} className="w-full bg-primary hover:bg-primary/85">

@@ -1,18 +1,20 @@
 <p align="center">
-  <img src="assets/icon.png" alt="X-Air Radio Control icon" width="128" height="128" />
+  <img src="assets/icon.png" alt="Mix It Play It icon" width="128" height="128" />
 </p>
 
-<h1 align="center">X-Air Radio Control</h1>
+<h1 align="center">Mix It Play It</h1>
 
 <p align="center">
   Turn a Behringer X-Air mixer into a complete radio studio: broadcast console logic and a full
   playout in one app.
 </p>
 
+<p align="center"><sub>Formerly <b>X-Air Radio Control</b>. Not affiliated with Behringer or Music Tribe; X-Air is their trademark.</sub></p>
+
 <p align="center">
-  <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20X-Air%20radio%20App/badge.svg" alt="Build Status" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20Mix%20It%20Play%20It/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-2.8.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-3.0.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -26,7 +28,7 @@ desk. A radio studio needs more: faders that start the music, microphones that m
 and light the on-air sign, and a playout that keeps the station running, also when nobody touches
 it.
 
-X-Air Radio Control is a desktop app (Windows, Linux, macOS) that adds both halves. With the mixer
+Mix It Play It is a desktop app (Windows, Linux, macOS) that adds both halves. With the mixer
 and one PC you get what usually takes a dedicated broadcast console **and** a separate playout
 system:
 
@@ -36,7 +38,7 @@ system:
   automation, fixed times and fill blocks, voice tracks, internet streams, hourly news,
   dead-air protection and an as-run log for royalty reports.
 
-| On its own, an X-Air mixer… | With X-Air Radio Control… |
+| On its own, an X-Air mixer… | With Mix It Play It… |
 |---|---|
 | Faders only change levels | Faders start and stop the players and the cartwall |
 | Opening a mic does nothing else | Open mics mute the studio speakers, show ON AIR with a mic timer, and can switch an on-air light |
@@ -202,12 +204,14 @@ A command that is itself a full `http://` or `https://` URL is called as-is.
 Set this up under **Settings → Companion**. It works in both directions:
 
 - **Buttons control the app.** Add Companion's *Generic: HTTP Requests* module with base URL
-  `http://127.0.0.1:8080`, then use POST actions such as `/api/scene/3/load` or
-  `/api/radio/command?command=PLAYER%201-1%20START`.
+  `http://127.0.0.1:8080`, then use POST actions such as `/api/scene/3/load`, or for the
+  built-in playout `/api/playout/deck/a/toggle`, `/api/playout/next`, `/api/playout/cart/1`
+  and `/api/playout/automation/toggle`.
 - **The app lights up the buttons.** The app sets Companion custom variables
   (`xair_onair`, `xair_speakers_muted`, `xair_silence`, `xair_mixer`, `xair_scene`,
-  `xair_scene_number`). Create them in Companion first, then use them in button feedbacks,
-  e.g. a red button while a microphone is open.
+  `xair_scene_number`, and for the playout per player its status, title and time left, per cart
+  whether it plays). Create the ones you use in Companion first, then use them in button
+  feedbacks and texts, e.g. a red button with a countdown while player A is on air.
 
 All endpoints, the access rules and remote use (with a token) are in
 [bridge-server/README.md](bridge-server/README.md#http-api-companion--stream-deck).
@@ -218,10 +222,10 @@ All endpoints, the access rules and remote use (with a token) are in
 
 1. **Download** the latest release from the [Releases](https://github.com/finnie2006/mix-it-play-it/releases) page:
    - Windows: installer (`…-setup.exe`) or portable (`…-portable.exe`)
-   - Linux: `….AppImage` (make it executable: `chmod +x X-Air-Radio-Control-*.AppImage`)
+   - Linux: `….AppImage` (make it executable: `chmod +x Mix-It-Play-It-*.AppImage`)
    - macOS (experimental): `…-mac-arm64.dmg` for Apple Silicon, `…-mac-x64.dmg` for Intel. The
      app is not signed, so macOS refuses the first start: right-click the app → *Open*, or run
-     `xattr -cr "/Applications/X-Air Radio Control.app"`. Updates on macOS are downloaded by hand.
+     `xattr -cr "/Applications/Mix It Play It.app"`. Updates on macOS are downloaded by hand.
 2. **Install** and launch the app. The Windows installer asks:
    - for **only you** or **all users** (all users needs administrator rights)
    - the install folder

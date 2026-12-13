@@ -1,6 +1,6 @@
 # Mixing Station tablet layout
 
-A landscape tablet layout for Mixing Station (XR18) that matches X-Air Radio Control.
+A landscape tablet layout for Mixing Station (XR18) that matches Mix It Play It.
 
 | Layout | Contents |
 | --- | --- |
@@ -13,7 +13,7 @@ always lands on channel N; the tablet just puts the mics first.
 A **Radio** layer is also added with the same channels.
 
 The **START/STOP** buttons under the players and cartwall switch the channel on/off (mix.on).
-X-Air Radio Control turns that into start/stop: in the built-in **Playout** (fader start on, with
+Mix It Play It turns that into start/stop: in the built-in **Playout** (fader start on, with
 "Mute button works as start/stop", the default; START only plays while the fader is open, STOP runs
 the fader-down action) and for mAirList (fader mapping with "Listen to mute button"). A muted player
 counts as closed, so automation skips it.

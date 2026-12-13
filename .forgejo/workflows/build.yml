@@ -10,7 +10,7 @@
 #   needs Wine (64-bit) to stamp the exe resources (icon, version info).
 # - No GitHub release job (softprops/action-gh-release only works against github.com).
 
-name: Build X-Air radio App
+name: Build Mix It Play It
 
 on:
   push:

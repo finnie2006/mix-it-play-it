@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Copy, Minus, Square, X } from 'lucide-react';
 import { useFullscreen } from '@/hooks/useFullscreen';
 import { useT } from '@/i18n/useT';
+import { APP_NAME } from '@/lib/appName';
 
 const controls = typeof window !== 'undefined' ? window.electronAPI?.windowControls : undefined;
 /** The app draws its own title bar only where the window manager draws none (Linux on Wayland). */
@@ -30,7 +31,7 @@ export const TitleBar: React.FC = () => {
       className="relative z-[60] flex h-8 shrink-0 select-none items-center border-b border-rule bg-paper-2 [-webkit-app-region:drag]"
       onDoubleClick={() => void controls.toggleMaximize()}
     >
-      <span className="flex-1 truncate px-3 text-xs text-muted">X-Air Radio Control</span>
+      <span className="flex-1 truncate px-3 text-xs text-muted">{APP_NAME}</span>
       <button type="button" className={BUTTON} title={t('window.minimise')} onClick={() => void controls.minimize()} onDoubleClick={e => e.stopPropagation()}>
         <Minus size={14} />
       </button>

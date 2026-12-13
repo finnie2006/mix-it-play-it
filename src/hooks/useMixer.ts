@@ -134,7 +134,12 @@ export const useMixer = (config: MixerConfig) => {
       // NEW: Request channel names when mixer is validated
       if (mixer) {
         // Small delay to ensure mixer is fully ready
-        channelNameTimer = setTimeout(() => mixer.requestChannelNames(), 1000);
+        channelNameTimer = setTimeout(() => {
+          // The first query at connect can go out before the mixer answers; ask again now
+          // so faders that were already open are known without moving them.
+          mixer.requestFaderStates();
+          void mixer.requestChannelNames();
+        }, 1000);
       }
     }
 

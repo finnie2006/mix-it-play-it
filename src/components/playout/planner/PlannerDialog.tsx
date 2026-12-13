@@ -20,17 +20,30 @@ import { formatColor } from './formatColor';
 const OUTLINE = 'h-8 gap-1 border-rule bg-raise px-2 text-xs text-ink hover:bg-raise-2 hover:text-ink';
 
 /** The format planner: hour formats, and the rules for choosing tracks. */
-export const PlannerDialog: React.FC<{ entries: LibraryEntry[]; className?: string }> = React.memo(({ entries, className }) => {
+interface PlannerDialogProps {
+  entries: LibraryEntry[];
+  className?: string;
+  /** Opened from elsewhere (a menu): no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export const PlannerDialog: React.FC<PlannerDialogProps> = React.memo(({ entries, className, open: openFromOutside, onOpenChange }) => {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
   if (!window.electronAPI?.planner) return null;
+  const controlled = openFromOutside !== undefined;
+  const open = controlled ? openFromOutside : openHere;
+  const setOpen = controlled ? (onOpenChange ?? (() => {})) : setOpenHere;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
+      {!controlled && (
       <DialogTrigger asChild>
         <button type="button" className={className} title={t('planner.buttonTitle')}>
           <CalendarClock size={16} /> {t('planner.button')}
         </button>
       </DialogTrigger>
+      )}
       <DialogContent className="flex h-[92vh] max-w-[96rem] flex-col border-rule bg-paper-2 text-ink sm:w-[96vw]">
         <DialogHeader>
           <DialogTitle>{t('planner.title')}</DialogTitle>

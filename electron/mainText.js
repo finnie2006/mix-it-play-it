@@ -5,11 +5,11 @@ import { app } from 'electron';
 const TEXTS = {
   en: {
     onAirTitle: 'Something is on air',
-    onAirDetail: 'Closing X-Air Radio Control stops the players and carts that are playing now.',
+    onAirDetail: 'Closing Mix It Play It stops the players and carts that are playing now.',
     keepRunning: 'Keep running',
     closeAnyway: 'Close anyway',
     portBusyTitle: 'The bridge port is in use',
-    portBusyDetail: 'Another program uses port {port}, which X-Air Radio Control needs to talk to the mixer. ' +
+    portBusyDetail: 'Another program uses port {port}, which Mix It Play It needs to talk to the mixer. ' +
       'Close that program and choose Try again. Without it the app runs, but cannot reach the mixer.',
     noFreePortDetail: 'Port {port} and the ports {from} to {to} are all in use by other programs, so the bridge cannot start. ' +
       'Close one of those programs and choose Try again. Without it the app runs, but cannot reach the mixer.',
@@ -19,11 +19,11 @@ const TEXTS = {
   },
   nl: {
     onAirTitle: 'Er is iets on air',
-    onAirDetail: 'Als je X-Air Radio Control sluit, stoppen de spelers en carts die nu spelen.',
+    onAirDetail: 'Als je Mix It Play It sluit, stoppen de spelers en carts die nu spelen.',
     keepRunning: 'Laten draaien',
     closeAnyway: 'Toch sluiten',
     portBusyTitle: 'De bridge-poort is bezet',
-    portBusyDetail: 'Een ander programma gebruikt poort {port}, die X-Air Radio Control nodig heeft om met de mixer te praten. ' +
+    portBusyDetail: 'Een ander programma gebruikt poort {port}, die Mix It Play It nodig heeft om met de mixer te praten. ' +
       'Sluit dat programma en kies Opnieuw proberen. Zonder de poort draait de app wel, maar zonder mixer.',
     noFreePortDetail: 'Poort {port} en de poorten {from} tot en met {to} zijn allemaal bezet door andere programma\'s, dus de bridge kan niet starten. ' +
       'Sluit een van die programma\'s en kies Opnieuw proberen. Zonder de poort draait de app wel, maar zonder mixer.',

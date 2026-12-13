@@ -1,4 +1,5 @@
-import { AlertTriangle, Bot, Settings2 } from 'lucide-react';
+import { AlertTriangle, Bot, CalendarClock, ChevronDown, Info, Megaphone, Settings2 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DeckId, PlayoutTrack, singleAutomationDeck } from '@/lib/playout/model';
@@ -19,7 +20,10 @@ import { PlannerDialog } from './planner/PlannerDialog';
 import { AdsDialog } from './ads/AdsDialog';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
 import { Splitter } from './Splitter';
+import { MenuItem, RowMenu } from './Menu';
+import { MenuPlace, placeBelow } from './menuPlace';
 import { StationClock } from './StationClock';
+import { useTalkTime } from './useTalkTime';
 import { usePlaylistTiming } from './usePlaylistTiming';
 import { useT } from '@/i18n/useT';
 import { usePlayoutOnly } from '@/services/appModeService';
@@ -36,9 +40,11 @@ interface PlayoutPanelProps {
 
 /** Height (px) the playlist and library always keep: 20rem. */
 const MIN_MIDDLE = 320;
-/** A panel with the cartwall under it keeps at least 12rem. */
-const MIN_PANEL = 192;
+/** A panel with the cartwall under it keeps 20rem too: the playlist and library never get smaller. */
+const MIN_PANEL = MIN_MIDDLE;
 const MIN_CARTWALL = 110;
+/** Height of a vertical splitter (h-4). */
+const SPLITTER = 16;
 
 /** Space kept free below the panel when it fills the window. */
 const BOTTOM_GAP = 24;
@@ -94,6 +100,8 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   const cartRef = useRef<HTMLDivElement>(null);
   const columnRef = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState(false);
+  const [manageMenu, setManageMenu] = useState<MenuPlace | null>(null);
+  const [openDialog, setOpenDialog] = useState<'planner' | 'ads' | null>(null);
   const [dropTarget, setDropTarget] = useState<CartwallPlace | null>(null);
   const { layout, update, reset } = usePlayoutLayout();
   const wide = useMediaQuery('(min-width: 80rem)');
@@ -112,6 +120,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   );
 
   const timing = usePlaylistTiming(playout.settings, deckIds, playout.decks, playout.missing);
+  const talk = useTalkTime(playingDecks.size > 0, timing.now);
 
   /** Cued players with a known start; the earliest is the one automation starts next. */
   const deckStarts = useMemo(() => {
@@ -146,6 +155,20 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
 
   const anyFaderStart =
     deckIds.some(id => playout.settings.decks[id].faderStart.enabled) || playout.settings.cartwall.faderStart.enabled;
+  /** Fader start is set up but the mixer is not there: the one hint worth showing all the time. */
+  const faderWaiting = !playoutOnly && anyFaderStart && !isConnected;
+  const automationDeck = singleAutomationDeck(playout.settings);
+  const hint = playout.settings.automation && automationDeck
+    ? t('panel.autoSingle', { id: automationDeck })
+    : playout.settings.automation
+    ? t('panel.autoOn')
+    : playoutOnly
+    ? t('panel.playoutOnlyHint')
+    : anyFaderStart
+    ? isConnected
+      ? t('panel.faderLive')
+      : t('panel.faderWaiting')
+    : t('panel.faderHint');
 
   const decks = (
     <div className={`grid shrink-0 gap-4 md:grid-cols-2 ${deckIds.length === 3 ? 'xl:grid-cols-3' : ''}`}>
@@ -196,7 +219,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   /** A panel with the cartwall under it, in the same column; the splitter sets the cartwall's height. */
   const withCartwall = (panel: React.ReactNode) => (
     <div ref={columnRef} className="flex h-full min-h-0 flex-col">
-      <div className="min-h-[12rem] flex-1 basis-0">{panel}</div>
+      <div className="flex-1 basis-0" style={{ minHeight: MIN_PANEL }}>{panel}</div>
       <Splitter
         direction="vertical"
         containerRef={columnRef}
@@ -210,9 +233,17 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
     </div>
   );
 
+  const cartwallUnder = layout.cartwall === 'under-left' || layout.cartwall === 'under-right';
+
   // Playlist and library side by side; the splitter sets the share of the left one
   const middle = (
-    <div ref={middleRef} className="flex min-h-[20rem] flex-1 basis-0">
+    <div
+      ref={middleRef}
+      className="flex flex-1 basis-0"
+      // With the cartwall under the playlist or library, that column needs room for both;
+      // otherwise the playlist (20rem at least) runs over the cartwall's header.
+      style={{ minHeight: cartwallUnder ? MIN_PANEL + SPLITTER + MIN_CARTWALL : MIN_MIDDLE }}
+    >
       <div className="min-w-0" style={{ flex: `0 0 calc(${layout.split * 100}% - 0.5rem)` }}>
         {layout.cartwall === 'under-left' ? withCartwall(first) : first}
       </div>
@@ -269,20 +300,21 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h2 className="sr-only">{t('panel.title')}</h2>
-          <StationClock timing={timing} playlist={playout.settings.playlist} />
-          <p className="max-w-md text-sm text-muted">
-            {playout.settings.automation && singleAutomationDeck(playout.settings)
-              ? t('panel.autoSingle', { id: singleAutomationDeck(playout.settings) ?? '' })
-              : playout.settings.automation
-              ? t('panel.autoOn')
-              : playoutOnly
-              ? t('panel.playoutOnlyHint')
-              : anyFaderStart
-              ? isConnected
-                ? t('panel.faderLive')
-                : t('panel.faderWaiting')
-              : t('panel.faderHint')}
-          </p>
+          <StationClock timing={timing} playlist={playout.settings.playlist} talk={talk} />
+          {/* How it works now: on hover, not in the way while on air */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md text-muted hover:bg-raise hover:text-ink" aria-label={hint}>
+                <Info size={16} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-sm border-rule bg-paper-3 text-ink">{hint}</TooltipContent>
+          </Tooltip>
+          {faderWaiting && (
+            <span role="status" className="flex items-center gap-1.5 rounded-md bg-warn-soft px-2.5 py-1 text-sm text-warn">
+              <AlertTriangle size={14} /> {t('panel.faderWaiting')}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -312,22 +344,30 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
               ))}
             </SelectContent>
           </Select>
-          <PlannerDialog
-            entries={playout.library.entries}
-            className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
-          />
-          <AdsDialog
-            entries={playout.library.entries}
-            className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
-          />
+          {/* Preparation, not needed while on air: one menu instead of three buttons */}
           <button
             type="button"
-            onClick={openSettings}
+            onClick={event => setManageMenu(current => (current ? null : placeBelow(event.currentTarget)))}
+            aria-haspopup="menu"
+            aria-expanded={!!manageMenu}
             className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
-            title={t('settings.buttonTitle')}
+            title={t('panel.manageTitle')}
           >
-            <Settings2 size={16} /> {t('settings.button')}
+            {t('panel.manage')} <ChevronDown size={14} className="text-muted" />
           </button>
+          {manageMenu && (
+            <RowMenu place={manageMenu} label={t('panel.manageTitle')} onClose={() => setManageMenu(null)}>
+              {window.electronAPI?.planner && (
+                <MenuItem icon={<CalendarClock size={14} />} onSelect={() => setOpenDialog('planner')}>{t('planner.button')}</MenuItem>
+              )}
+              {window.electronAPI?.ads && (
+                <MenuItem icon={<Megaphone size={14} />} onSelect={() => setOpenDialog('ads')}>{t('ads.button')}</MenuItem>
+              )}
+              <MenuItem icon={<Settings2 size={14} />} onSelect={openSettings}>{t('settings.button')}</MenuItem>
+            </RowMenu>
+          )}
+          <PlannerDialog entries={playout.library.entries} open={openDialog === 'planner'} onOpenChange={open => setOpenDialog(open ? 'planner' : null)} />
+          <AdsDialog entries={playout.library.entries} open={openDialog === 'ads'} onOpenChange={open => setOpenDialog(open ? 'ads' : null)} />
           {extraActions}
         </div>
       </div>

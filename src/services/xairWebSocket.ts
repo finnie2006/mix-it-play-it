@@ -266,6 +266,11 @@ export class XAirWebSocket {
     }
   }
 
+  /** Ask the mixer again where every fader and mute switch is (answers come as normal updates). */
+  requestFaderStates() {
+    this.subscribeFaderUpdates();
+  }
+
   sendCommand(address: string, args: Array<string | number | boolean> = []) {
     if (this.integratedBridge?.isActive()) {
       return this.integratedBridge.sendOSCMessage(address, args);

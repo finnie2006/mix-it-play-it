@@ -10,6 +10,7 @@ const {
   companionVariables,
   CompanionPusher,
   handleApiRequest,
+  parsePlayoutRoute,
 } = require('../../bridge-server/integrations.js');
 
 describe('custom HTTP commands', () => {
@@ -76,9 +77,10 @@ describe('Companion variables', () => {
     expect(Object.keys(companionVariables(state, 'bad prefix/'))[0]).toBe('xair_onair');
   });
 
-  it('only sends changed values and retries values Companion rejected', async () => {
+  it('only sends changed values and retries values Companion rejected after a while', async () => {
     const send = vi.fn().mockResolvedValue({ success: true });
-    const pusher = new CompanionPusher(send);
+    let now = 0;
+    const pusher = new CompanionPusher(send, () => now);
     expect(await pusher.push(state)).toEqual([]); // disabled: nothing sent
 
     pusher.configure({ enabled: true, host: '127.0.0.1', port: 8000, prefix: 'xair_' });
@@ -96,10 +98,56 @@ describe('Companion variables', () => {
 
     send.mockClear();
     await pusher.push({ ...state, onAir: false });
+    expect(send).not.toHaveBeenCalled(); // not at once: maybe it does not exist in Companion
+    now = 30_000;
+    await pusher.push({ ...state, onAir: false });
     expect(send).toHaveBeenCalledTimes(1); // the failed value is retried
     send.mockClear();
     await pusher.push({ ...state, onAir: false });
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('adds the playout variables while the app sends its playout', () => {
+    const playout = {
+      automation: true,
+      next: 'B',
+      decks: [
+        { id: 'A', status: 'playing', title: 'Oons heurde nie klaage', artist: 'CV Fienut', remaining: 187, fading: false },
+        { id: 'B', status: 'empty', title: '', artist: '', remaining: null, fading: false },
+      ],
+      carts: [
+        { number: 1, title: 'Jingle', playing: true, remaining: 4 },
+        { number: 2, title: '', playing: false, remaining: null },
+      ],
+    };
+    expect(companionVariables({ ...state, playout }, 'x_')).toMatchObject({
+      x_automation: '1',
+      x_next: 'B',
+      x_deck_a_status: 'playing',
+      x_deck_a_title: 'Oons heurde nie klaage',
+      x_deck_a_artist: 'CV Fienut',
+      x_deck_a_remaining: '3:07',
+      x_deck_b_status: 'empty',
+      x_deck_b_remaining: '',
+      x_cart_1: 'playing',
+      x_cart_1_remaining: '0:04',
+      x_cart_2: 'empty',
+    });
+    expect(Object.keys(companionVariables(state, 'x_'))).not.toContain('x_automation');
+  });
+});
+
+describe('playout buttons', () => {
+  it('reads the button from the path', () => {
+    expect(parsePlayoutRoute('/api/playout/deck/a/toggle')).toEqual({ type: 'deck', deck: 'A', action: 'toggle' });
+    expect(parsePlayoutRoute('/api/playout/deck/C/FADE')).toEqual({ type: 'deck', deck: 'C', action: 'fade' });
+    expect(parsePlayoutRoute('/api/playout/next')).toEqual({ type: 'next' });
+    expect(parsePlayoutRoute('/api/playout/cart/12')).toEqual({ type: 'cart', number: 12 });
+    expect(parsePlayoutRoute('/api/playout/carts/stop')).toEqual({ type: 'stopCarts' });
+    expect(parsePlayoutRoute('/api/playout/automation/toggle')).toEqual({ type: 'automation', mode: 'toggle' });
+    for (const bad of ['/api/playout/deck/d/play', '/api/playout/deck/a/eject', '/api/playout/cart/0', '/api/playout/cart/100', '/api/playout/automation/maybe']) {
+      expect(parsePlayoutRoute(bad)).toBeNull();
+    }
   });
 });
 
@@ -130,6 +178,8 @@ function apiContext(overrides = {}) {
     getScenes: () => [{ number: 1, name: 'Show' }],
     loadScene: vi.fn(() => true),
     runCommand: vi.fn(async (command: string) => ({ success: true, statusCode: 200, command })),
+    getPlayout: () => ({ automation: false, next: 'A', decks: [], carts: [] }),
+    runPlayout: vi.fn(async () => ({ ok: true })),
     ...overrides,
   };
 }
@@ -184,6 +234,39 @@ describe('bridge HTTP API', () => {
     const missing = fakeResponse();
     await handleApiRequest(fakeRequest('POST', '/api/radio/command'), missing, ctx);
     expect(missing.status).toBe(400);
+  });
+
+  it('serves the playout, or 503 while the app is not running', async () => {
+    const res = fakeResponse();
+    await handleApiRequest(fakeRequest('GET', '/api/playout'), res, apiContext());
+    expect(res.body).toEqual({ ok: true, automation: false, next: 'A', decks: [], carts: [] });
+    const gone = fakeResponse();
+    await handleApiRequest(fakeRequest('GET', '/api/playout'), gone, apiContext({ getPlayout: () => null }));
+    expect(gone.status).toBe(503);
+  });
+
+  it('passes playout buttons to the app, POST only', async () => {
+    const ctx = apiContext();
+    const res = fakeResponse();
+    await handleApiRequest(fakeRequest('POST', '/api/playout/deck/b/play'), res, ctx);
+    expect(ctx.runPlayout).toHaveBeenCalledWith({ type: 'deck', deck: 'B', action: 'play' });
+    expect(res.body).toEqual({ ok: true });
+
+    const get = fakeResponse();
+    await handleApiRequest(fakeRequest('GET', '/api/playout/next'), get, ctx);
+    expect(get.status).toBe(405);
+    const unknown = fakeResponse();
+    await handleApiRequest(fakeRequest('POST', '/api/playout/rewind'), unknown, ctx);
+    expect(unknown.status).toBe(404);
+    expect(ctx.runPlayout).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a refused playout button with the app\'s reason', async () => {
+    const res = fakeResponse();
+    await handleApiRequest(fakeRequest('POST', '/api/playout/cart/3'), res,
+      apiContext({ runPlayout: async () => ({ ok: false, status: 409, error: 'That cart is empty' }) }));
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ ok: false, error: 'That cart is empty' });
   });
 
   it('reports a failed playout command as 502', async () => {

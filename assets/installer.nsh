@@ -7,6 +7,10 @@
 !include LogicLib.nsh
 
 !define FIREWALL_RULE "${PRODUCT_NAME}"
+; The app was called this until 3.0.0: its autostart shortcut, firewall rule and data folders
+; carry that name and point at its old .exe
+!define OLD_PRODUCT_NAME "X-Air Radio Control"
+!define OLD_PACKAGE_NAME "xair-radio-control"
 
 !ifndef BUILD_UNINSTALLER
   Var OptionsDialog
@@ -64,6 +68,25 @@
   !macroend
 
   !macro customInstall
+    ; Over a version from before the rename (update or a new install over it): the old
+    ; shortcut and rule point at an .exe that is gone, so move them to the new name
+    ${if} ${FileExists} "$SMSTARTUP\${OLD_PRODUCT_NAME}.lnk"
+      Delete "$SMSTARTUP\${OLD_PRODUCT_NAME}.lnk"
+      CreateShortCut "$SMSTARTUP\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0
+    ${endif}
+    nsExec::Exec 'netsh advfirewall firewall show rule name="${OLD_PRODUCT_NAME}"'
+    Pop $0
+    ${if} $0 == 0
+      ; Needs administrator; otherwise Windows asks itself the first time the app listens
+      nsExec::Exec 'netsh advfirewall firewall delete rule name="${OLD_PRODUCT_NAME}"'
+      Pop $0
+      ${if} $0 == 0
+        nsExec::Exec 'netsh advfirewall firewall delete rule name="${FIREWALL_RULE}"'
+        Pop $0
+        nsExec::Exec 'netsh advfirewall firewall add rule name="${FIREWALL_RULE}" dir=in action=allow program="$INSTDIR\${APP_EXECUTABLE_FILENAME}" enable=yes profile=private,domain'
+        Pop $0
+      ${endif}
+    ${endif}
     ${ifNot} ${isUpdated}
       ${if} $WantAutostart == ${BST_CHECKED}
         CreateShortCut "$SMSTARTUP\${PRODUCT_NAME}.lnk" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME}" 0
@@ -83,8 +106,11 @@
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     Delete "$SMSTARTUP\${PRODUCT_NAME}.lnk"
+    Delete "$SMSTARTUP\${OLD_PRODUCT_NAME}.lnk"
     ; Only works when uninstalling as administrator; harmless otherwise
     nsExec::Exec 'netsh advfirewall firewall delete rule name="${FIREWALL_RULE}"'
+    Pop $0
+    nsExec::Exec 'netsh advfirewall firewall delete rule name="${OLD_PRODUCT_NAME}"'
     Pop $0
 
     ; Settings, as-run logs and recorded voice tracks live in %APPDATA%; keep them unless asked
@@ -93,6 +119,9 @@
       SetShellVarContext current
       RMDir /r "$APPDATA\${APP_PACKAGE_NAME}"
       RMDir /r "$APPDATA\${PRODUCT_NAME}"
+      ; A folder from before the rename that could not be moved
+      RMDir /r "$APPDATA\${OLD_PACKAGE_NAME}"
+      RMDir /r "$APPDATA\${OLD_PRODUCT_NAME}"
     keepData:
   ${endif}
 !macroend

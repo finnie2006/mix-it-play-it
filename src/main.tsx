@@ -4,9 +4,10 @@ import './index.css'
 import { colorSchemeService } from './services/colorSchemeService'
 import { migrateLegacyPassword } from './services/passwordService'
 import { initLanguage } from './i18n/i18n'
+import { APP_NAME } from './lib/appName'
 
 // Set document title
-document.title = 'X-Air Radio Control';
+document.title = APP_NAME;
 
 // Page language, and tell the desktop app which one (for its own dialogs)
 initLanguage();

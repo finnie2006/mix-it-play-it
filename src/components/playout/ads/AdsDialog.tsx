@@ -14,17 +14,30 @@ import { ReportsTab } from './ReportsTab';
 import { FIELD, whole } from './format';
 
 /** Commercials: advertisers, campaigns, the blocks they go in, the schedule and the reports. */
-export const AdsDialog: React.FC<{ entries: LibraryEntry[]; className?: string }> = React.memo(({ entries, className }) => {
+interface AdsDialogProps {
+  entries: LibraryEntry[];
+  className?: string;
+  /** Opened from elsewhere (a menu): no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export const AdsDialog: React.FC<AdsDialogProps> = React.memo(({ entries, className, open: openFromOutside, onOpenChange }) => {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [openHere, setOpenHere] = useState(false);
   if (!window.electronAPI?.ads) return null;
+  const controlled = openFromOutside !== undefined;
+  const open = controlled ? openFromOutside : openHere;
+  const setOpen = controlled ? (onOpenChange ?? (() => {})) : setOpenHere;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
+      {!controlled && (
       <DialogTrigger asChild>
         <button type="button" className={className} title={t('ads.buttonTitle')}>
           <Megaphone size={16} /> {t('ads.button')}
         </button>
       </DialogTrigger>
+      )}
       <DialogContent className="flex h-[92vh] max-w-[96rem] flex-col border-rule bg-paper-2 text-ink sm:w-[96vw]">
         <DialogHeader>
           <DialogTitle>{t('ads.title')}</DialogTitle>

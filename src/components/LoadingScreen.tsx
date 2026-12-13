@@ -2,6 +2,7 @@ import React from 'react';
 import { Radio } from 'lucide-react';
 import packageJson from '../../package.json';
 import { useT } from '@/i18n/useT';
+import { APP_NAME } from '@/lib/appName';
 
 interface LoadingScreenProps {
   isVisible: boolean;
@@ -20,7 +21,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ isVisible }) => {
 
         <div className="text-center space-y-2">
           <h1 className="text-3xl font-medium text-ink">
-            X-Air Radio Control
+            {APP_NAME}
           </h1>
           <p className="text-muted">
             {t('loading.subtitle')}

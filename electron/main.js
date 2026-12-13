@@ -17,6 +17,7 @@ import { spawn } from 'child_process';
 import { createRequire } from 'module';
 import { promises as fsp } from 'fs';
 import { chooseBridgePort, DEFAULT_BRIDGE_PORT, FALLBACK_PORTS } from './bridgePort.js';
+import { migrateUserData } from './userDataMigration.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -33,6 +34,10 @@ const voiceCapture = new nativeAudio.NativeCapture();
 const micMeterCapture = new nativeAudio.NativeCapture();
 
 const isDev = !app.isPackaged;
+
+// Renamed from "X-Air Radio Control" in 3.0.0: take the old data folder along. Before the
+// single-instance lock, because its lock file lives in that folder too.
+app.setPath('userData', migrateUserData(app.getPath('appData'), app.getName()).path);
 
 // One app per computer: a second one would start a second playout and fight over the
 // bridge port. Starting the app again brings the running one to the front instead.

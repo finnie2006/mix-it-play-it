@@ -1107,7 +1107,8 @@ export class PlayoutService {
     }
 
     this.onDeckChannelsChanged(this.deckIds().filter(id => closedBefore.includes(id) !== this.deckClosed(id)));
-    if (touched && previous !== undefined && previous !== value) this.notify();
+    // The first reading after connecting counts too: a fader already open must show as open
+    if (touched && previous !== value) this.notify();
   }
 
   /**
@@ -1505,6 +1506,42 @@ export class PlayoutService {
     await this.decks[id].slot.voice?.pause();
     this.applyDucking();
     this.notify();
+  }
+
+  /**
+   * "Next" from a button (Stream Deck): starts the player automation would start next and
+   * fades out what is on air, unless that is already past its start-next point (then it
+   * plays its outro under the new item, as at a normal hand-over).
+   */
+  async startNext(): Promise<{ ok: true; deck: DeckId } | { ok: false; error: string }> {
+    if (this.settings.automation && this.automationDeck) {
+      return { ok: false, error: `Automation runs through player ${this.automationDeck}: start next is for separate players` };
+    }
+    const playing = this.playingInPlaylistOrder();
+    const next = this.nextReadyDeck(playing[playing.length - 1] ?? null);
+    if (!next) return { ok: false, error: 'No player is ready (loaded, with its fader open)' };
+    for (const id of playing) {
+      const snap = this.deckSnapshot(id);
+      const point = snap.cues.startNext ?? snap.end;
+      // Automation must not hand over from it a second time
+      this.decks[id].handedOver = true;
+      if (point === undefined || snap.position < point) void this.fadeOutDeck(id);
+    }
+    console.log(`⏭️ Start next: player ${next}`);
+    await this.playDeck(next);
+    return { ok: true, deck: next };
+  }
+
+  /** The player "start next" would start now, for button feedback. */
+  nextDeck(): DeckId | null {
+    if (this.settings.automation && this.automationDeck) return null;
+    const playing = this.playingInPlaylistOrder();
+    return this.nextReadyDeck(playing[playing.length - 1] ?? null);
+  }
+
+  private playingInPlaylistOrder(): DeckId[] {
+    const index = (id: DeckId) => this.settings.playlist.findIndex(p => p.id === this.settings.deckItems[id]);
+    return this.deckIds().filter(id => this.deckSnapshot(id).status === 'playing').sort((a, b) => index(a) - index(b));
   }
 
   togglePlayDeck(id: DeckId) {

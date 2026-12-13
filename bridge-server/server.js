@@ -83,7 +83,7 @@ function loadSettingsFileBridge() {
 }
 const LOCAL_OSC_PORT = 10023;
 
-console.log(`🎛️ X-Air Bridge starting on ${BRIDGE_HOST}:${BRIDGE_PORT}...`);
+console.log(`🎛️ Mix It Play It bridge starting on ${BRIDGE_HOST}:${BRIDGE_PORT}...`);
 
 // Radio software configuration - Load from settings
 let radioConfig = config.radioSoftware.enabled ? config.radioSoftware : null;
@@ -120,6 +120,44 @@ let appState = { onAir: false, speakerMuted: false, silenceAlarm: false };
 let dashboardState = null;
 let dashboardPublisher = null;
 const companion = new integrations.CompanionPusher();
+// The app's built-in playout, for Stream Deck buttons (GET/POST /api/playout...) and Companion
+let playoutState = null;
+let playoutHost = null;
+const pendingPlayout = new Map();
+let playoutCommandId = 0;
+const PLAYOUT_COMMAND_TIMEOUT_MS = 3000;
+
+/** Passes a button to the app and waits for its answer. */
+function runPlayoutCommand(command) {
+    if (!playoutHost || playoutHost.readyState !== WebSocket.OPEN) {
+        return Promise.resolve({ ok: false, status: 503, error: 'The app is not running' });
+    }
+    const id = ++playoutCommandId;
+    return new Promise(resolve => {
+        const timer = setTimeout(() => {
+            pendingPlayout.delete(id);
+            resolve({ ok: false, status: 504, error: 'The app did not answer' });
+        }, PLAYOUT_COMMAND_TIMEOUT_MS);
+        pendingPlayout.set(id, result => {
+            clearTimeout(timer);
+            pendingPlayout.delete(id);
+            resolve(result);
+        });
+        try {
+            playoutHost.send(JSON.stringify({ type: 'playout_command', id, command }));
+        } catch (error) {
+            pendingPlayout.get(id)({ ok: false, status: 503, error: 'Could not reach the app' });
+        }
+    });
+}
+
+/** The app is gone: no stale playout on the buttons, and no button left waiting. */
+function dropPlayoutHost() {
+    playoutHost = null;
+    playoutState = null;
+    for (const finish of [...pendingPlayout.values()]) finish({ ok: false, status: 503, error: 'The app closed' });
+    pushCompanionState();
+}
 
 function currentStatus() {
     const scene = currentSceneId !== null ? sceneList[currentSceneId] : null;
@@ -136,7 +174,7 @@ function currentStatus() {
 }
 
 function pushCompanionState() {
-    companion.push(currentStatus()).then(results => {
+    companion.push({ ...currentStatus(), playout: playoutState }).then(results => {
         const failed = results.filter(r => !r.ok);
         if (failed.length > 0) {
             console.warn(`🎛️ Companion: could not set ${failed.map(f => f.name).join(', ')} (${failed[0].error}). Create these custom variables in Companion.`);
@@ -1108,6 +1146,8 @@ const httpServer = http.createServer(async (req, res) => {
         getStatus: currentStatus,
         getScenes: () => sceneList.filter(scene => scene.name).map(scene => ({ number: scene.id + 1, name: scene.name })),
         loadScene: index => loadScene(index) === true,
+        getPlayout: () => playoutState,
+        runPlayout: runPlayoutCommand,
         runCommand: async command => {
             if (!radioConfig) return { success: false, error: 'No radio software configured' };
             try {
@@ -1893,6 +1933,16 @@ wss.on('connection', (ws, req) => {
           sendDashboardState();
           if (newPublisher) sendDashboardViewers(true);
         }
+      } else if (message.type === 'playout_state') {
+        // Only the app on this computer runs the playout the buttons operate
+        if (ws.isLocal && message.state && typeof message.state === 'object') {
+          playoutState = message.state;
+          playoutHost = ws;
+          pushCompanionState();
+        }
+      } else if (message.type === 'playout_command_result') {
+        const finish = ws === playoutHost ? pendingPlayout.get(message.id) : undefined;
+        if (finish) finish({ ok: !!message.ok, status: message.ok ? 200 : 409, error: typeof message.error === 'string' ? message.error : undefined });
       } else if (message.type === 'playout_meters') {
         if (ws === dashboardPublisher && message.levels && typeof message.levels === 'object') sendPlayoutMeters(message.levels);
       } else if (message.type === 'get_dashboard_state') {
@@ -2114,6 +2164,7 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     clients.delete(ws);
+    if (ws === playoutHost) dropPlayoutHost();
     if (ws === dashboardPublisher) {
       // The app is gone: the browser dashboard must not keep showing a stale "on air"
       dashboardPublisher = null;

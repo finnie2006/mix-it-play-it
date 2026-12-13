@@ -98,6 +98,8 @@ function sendHttpRequest({ url, method, headers, body }, timeoutMs = 5000) {
 // ---- Companion ----------------------------------------------------------------
 
 const COMPANION_VARIABLE_NAME = /^[A-Za-z0-9_-]+$/;
+/** A variable Companion refused is tried again after this long (it may have been created meanwhile). */
+const COMPANION_RETRY_MS = 30000;
 
 /** The custom variables pushed to Companion, from the bridge's view of the app state. */
 function companionVariables(state, prefix = 'xair_') {
@@ -109,7 +111,43 @@ function companionVariables(state, prefix = 'xair_') {
         [`${p}mixer`]: state.mixerConnected ? '1' : '0',
         [`${p}scene`]: state.sceneName || '',
         [`${p}scene_number`]: state.sceneNumber ? String(state.sceneNumber) : '',
+        ...playoutVariables(state.playout, p),
     };
+}
+
+/** "3:07" for a countdown on a button; empty when there is none. */
+function formatRemaining(seconds) {
+    if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return '';
+    const s = Math.max(0, Math.round(seconds));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The built-in playout's variables (only while the app sends its playout):
+ * <p>automation, <p>next, per player <p>deck_a_status/_title/_artist/_remaining,
+ * per cart <p>cart_1 (playing/ready/empty), <p>cart_1_title, <p>cart_1_remaining.
+ */
+function playoutVariables(playout, p) {
+    if (!playout || typeof playout !== 'object') return {};
+    const vars = {
+        [`${p}automation`]: playout.automation ? '1' : '0',
+        [`${p}next`]: playout.next ? String(playout.next) : '',
+    };
+    for (const deck of Array.isArray(playout.decks) ? playout.decks : []) {
+        const id = String(deck.id || '').toLowerCase();
+        if (!/^[a-c]$/.test(id)) continue;
+        vars[`${p}deck_${id}_status`] = String(deck.status || 'empty');
+        vars[`${p}deck_${id}_title`] = String(deck.title || '');
+        vars[`${p}deck_${id}_artist`] = String(deck.artist || '');
+        vars[`${p}deck_${id}_remaining`] = formatRemaining(deck.remaining);
+    }
+    for (const cart of Array.isArray(playout.carts) ? playout.carts : []) {
+        if (!Number.isInteger(cart.number) || cart.number < 1 || cart.number > 99) continue;
+        vars[`${p}cart_${cart.number}`] = cart.playing ? 'playing' : cart.title ? 'ready' : 'empty';
+        vars[`${p}cart_${cart.number}_title`] = String(cart.title || '');
+        vars[`${p}cart_${cart.number}_remaining`] = formatRemaining(cart.remaining);
+    }
+    return vars;
 }
 
 /**
@@ -118,16 +156,24 @@ function companionVariables(state, prefix = 'xair_') {
  * Companion 3+: POST /api/custom-variable/<name>/value?value=<value>
  */
 class CompanionPusher {
-    constructor(send = sendHttpRequest) {
+    constructor(send = sendHttpRequest, now = Date.now) {
         this.send = send;
+        this.now = now;
         this.config = null;
         this.sent = new Map();
+        // Variables Companion refused (most often: not created there) or could not take (not
+        // running): left alone for a while, so the playout's many variables, a few of which
+        // change every second, don't flood Companion
+        this.refused = new Map();
     }
 
     configure(config) {
         const next = config && config.enabled && config.host ? config : null;
         const key = c => (c ? `${c.host}:${c.port}:${c.prefix}` : '');
-        if (key(next) !== key(this.config)) this.sent = new Map();
+        if (key(next) !== key(this.config)) {
+            this.sent = new Map();
+            this.refused = new Map();
+        }
         this.config = next;
     }
 
@@ -135,8 +181,10 @@ class CompanionPusher {
         if (!this.config) return [];
         const { host, port = 8000, prefix } = this.config;
         const variables = companionVariables(state, prefix);
+        const now = this.now();
         const jobs = Object.entries(variables)
             .filter(([name, value]) => this.sent.get(name) !== value)
+            .filter(([name]) => !(now - (this.refused.get(name) ?? -Infinity) < COMPANION_RETRY_MS))
             .map(async ([name, value]) => {
                 const url = `http://${host}:${port}/api/custom-variable/${encodeURIComponent(name)}/value?value=${encodeURIComponent(value)}`;
                 // Marked before sending so back-to-back pushes don't send the same value twice
@@ -144,9 +192,12 @@ class CompanionPusher {
                 sent.set(name, value);
                 try {
                     await this.send({ url, method: 'POST', headers: {}, body: null }, 2000);
+                    this.refused.delete(name);
                     return { name, ok: true };
                 } catch (error) {
-                    if (sent.get(name) === value) sent.delete(name); // retry on the next push
+                    if (sent.get(name) === value) sent.delete(name); // retry later
+                    // Not created in Companion, or Companion not reachable: try again later
+                    this.refused.set(name, this.now());
                     return { name, ok: false, error: error.error || error.message };
                 }
             });
@@ -195,8 +246,29 @@ async function readCommand(req, url) {
 }
 
 /**
+ * A playout button from its path; null when the path is not one.
+ *   /api/playout/deck/<a|b|c>/<play|pause|stop|fade|toggle>
+ *   /api/playout/next
+ *   /api/playout/cart/<1-99>
+ *   /api/playout/carts/stop
+ *   /api/playout/automation/<on|off|toggle>
+ */
+function parsePlayoutRoute(path) {
+    let m = path.match(/^\/api\/playout\/deck\/([abc])\/(play|pause|stop|fade|toggle)$/i);
+    if (m) return { type: 'deck', deck: m[1].toUpperCase(), action: m[2].toLowerCase() };
+    if (/^\/api\/playout\/next$/i.test(path)) return { type: 'next' };
+    m = path.match(/^\/api\/playout\/cart\/(\d{1,2})$/i);
+    if (m && parseInt(m[1], 10) >= 1) return { type: 'cart', number: parseInt(m[1], 10) };
+    if (/^\/api\/playout\/carts\/stop$/i.test(path)) return { type: 'stopCarts' };
+    m = path.match(/^\/api\/playout\/automation\/(on|off|toggle)$/i);
+    if (m) return { type: 'automation', mode: m[1].toLowerCase() };
+    return null;
+}
+
+/**
  * Handles /api/* requests. Returns false when the path is not an API path.
- * ctx: { isAuthorized(req, url), getStatus(), getScenes(), loadScene(index0), runCommand(command) }
+ * ctx: { isAuthorized(req, url), getStatus(), getScenes(), loadScene(index0), runCommand(command),
+ *        getPlayout(), runPlayout(command) → Promise<{ ok, error?, status? }> }
  *
  * Actions are POST-only: a web page can make a browser send a GET (e.g. an <img>)
  * without an Origin header, which would bypass the origin check.
@@ -206,6 +278,8 @@ async function readCommand(req, url) {
  *   GET  /api/scenes
  *   POST /api/scene/<1-64>/load
  *   POST /api/radio/command   (command via ?command=, JSON {command}, form or text body)
+ *   GET  /api/playout         (the built-in playout: players, carts, automation)
+ *   POST /api/playout/...     (see parsePlayoutRoute)
  */
 async function handleApiRequest(req, res, ctx) {
     let url;
@@ -243,6 +317,27 @@ async function handleApiRequest(req, res, ctx) {
             }
             const loaded = ctx.loadScene(number - 1);
             sendJson(res, loaded ? 200 : 503, loaded ? { ok: true, scene: number } : { ok: false, error: 'Mixer not connected' });
+            return true;
+        }
+        if (path === '/api/playout') {
+            if (method !== 'GET') {
+                res.setHeader('Allow', 'GET');
+                sendJson(res, 405, { ok: false, error: 'Method not allowed' });
+                return true;
+            }
+            const playout = ctx.getPlayout();
+            sendJson(res, playout ? 200 : 503, playout ? { ok: true, ...playout } : { ok: false, error: 'The app is not running' });
+            return true;
+        }
+        if (path.toLowerCase().startsWith('/api/playout/')) {
+            const command = parsePlayoutRoute(path);
+            if (!command) {
+                sendJson(res, 404, { ok: false, error: 'Unknown playout button' });
+                return true;
+            }
+            if (method !== 'POST') return methodNotAllowed(res), true;
+            const result = await ctx.runPlayout(command);
+            sendJson(res, result.ok ? 200 : result.status || 409, { ok: !!result.ok, ...(result.error ? { error: result.error } : {}) });
             return true;
         }
         if (path === '/api/radio/command') {
@@ -289,6 +384,8 @@ module.exports = {
     buildHttpCommandRequest,
     sendHttpRequest,
     companionVariables,
+    formatRemaining,
     CompanionPusher,
+    parsePlayoutRoute,
     handleApiRequest,
 };

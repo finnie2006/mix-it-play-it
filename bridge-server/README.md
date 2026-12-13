@@ -75,12 +75,52 @@ Actions are POST-only.
 | GET | `/api/scenes` | Named scenes (`number` is 1-64) |
 | POST | `/api/scene/<1-64>/load` | Load a mixer scene |
 | POST | `/api/radio/command` | Send a command to the configured playout software (`?command=`, JSON `{"command"}`, form or text body) |
+| GET | `/api/playout` | The app's built-in playout: players, carts, automation, the player "next" starts |
+| POST | `/api/playout/deck/<a\|b\|c>/<play\|pause\|stop\|fade\|toggle>` | Operate a player; `toggle` plays, or pauses while it plays |
+| POST | `/api/playout/next` | Start the next ready player; what is on air fades out (unless it is already past its start-next point) |
+| POST | `/api/playout/cart/<1-99>` | Start a cart by its number on the cartwall (left to right, row by row); a playing cart stops |
+| POST | `/api/playout/carts/stop` | Stop all carts |
+| POST | `/api/playout/automation/<on\|off\|toggle>` | Switch automation |
+
+The playout buttons go to the app, which checks them like its own buttons: a refused button answers
+`409` with the reason (`{"ok": false, "error": "Nothing is loaded in player B"}`), `503` while the app
+is not running and `504` when it does not answer within 3 seconds.
 
 In Bitfocus Companion, use the **Generic: HTTP Requests** module with base URL `http://127.0.0.1:8080`.
 
 When Companion is enabled in the app (Settings → Companion), the bridge also sets these Companion
 custom variables (create them in Companion first): `xair_onair`, `xair_speakers_muted`,
 `xair_silence`, `xair_mixer`, `xair_scene`, `xair_scene_number`.
+
+For the built-in playout (`xair_` is the prefix set in the app):
+
+| Variable | Value |
+| --- | --- |
+| `xair_automation` | `1` while automation is on |
+| `xair_next` | The player `next` starts now (`A`, `B`, `C`, or empty) |
+| `xair_deck_a_status` | `playing`, `paused`, `ready`, `empty` or `error` (also `deck_b_…`, `deck_c_…`) |
+| `xair_deck_a_title`, `xair_deck_a_artist` | What is loaded (a stream: what it plays now) |
+| `xair_deck_a_remaining` | Time left, `3:07` |
+| `xair_cart_1` | `playing`, `ready` or `empty` (also `cart_2`, …) |
+| `xair_cart_1_title`, `xair_cart_1_remaining` | Its name, and the time left while it plays |
+
+Only create the variables you use. A variable Companion refuses (not created, or Companion not
+running) is left alone for 30 seconds before the bridge tries it again.
+
+### Example: a Stream Deck page for the playout
+
+In Companion, add a **Generic: HTTP Requests** connection with base URL `http://127.0.0.1:8080`
+(the port shown in the app under Settings → Companion). Then per button:
+
+| Button | Action (POST) | Text | Feedback (Internal: Variable: Check value / expression) |
+| --- | --- | --- | --- |
+| Player A | `/api/playout/deck/a/toggle` | `A\n$(custom:xair_deck_a_remaining)` | `$(custom:xair_deck_a_status) == 'playing'` → red |
+| Next | `/api/playout/next` | `NEXT $(custom:xair_next)` | |
+| Fade A | `/api/playout/deck/a/fade` | `FADE A` | |
+| Cart 1 | `/api/playout/cart/1` | `$(custom:xair_cart_1_title)` | `$(custom:xair_cart_1) == 'playing'` → orange |
+| Stop carts | `/api/playout/carts/stop` | `STOP CARTS` | |
+| Automation | `/api/playout/automation/toggle` | `AUTO` | `$(custom:xair_automation) == '1'` → green |
+
 
 ## Broadcasting dashboard in a browser
 

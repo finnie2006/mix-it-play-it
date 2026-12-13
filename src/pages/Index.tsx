@@ -27,11 +27,13 @@ import { useToast } from '@/hooks/use-toast';
 import { playoutService } from '@/services/playout/playoutService';
 import { planRunner } from '@/services/playout/planRunner';
 import { dashboardPublisher } from '@/services/dashboardPublisher';
+import { playoutApiService } from '@/services/playoutApiService';
 import { playoutMeterPublisher } from '@/services/playoutMeterPublisher';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { useT } from '@/i18n/useT';
 import { DashboardWindowButton } from '@/components/DashboardWindowButton';
 import { localBridgePort } from '@/lib/bridgePort';
+import { APP_NAME } from '@/lib/appName';
 
 // Loaded on first use: keeps the startup bundle small
 const ConfigurationPanel = lazy(() => import('@/components/ConfigurationPanel').then(m => ({ default: m.ConfigurationPanel })));
@@ -152,6 +154,8 @@ const Index = () => {
     mixerReady.current = isConnected && mixerValidated;
   }, [isConnected, mixerValidated]);
   useEffect(() => dashboardPublisher.start(() => mixerReady.current), []);
+  // Stream Deck / Companion: the playout's buttons and their feedback, through the bridge
+  useEffect(() => playoutApiService.start(), []);
   // Playout-only mode: the dashboard's meters come from the playout itself
   useEffect(() => playoutMeterPublisher.start(), []);
 
@@ -217,7 +221,7 @@ const Index = () => {
           <div className="classic-titlebar hidden">
             <div className="flex items-center gap-1.5 pl-1 classic-title-text">
               <Radio size={14} className="classic-title-icon" />
-              <span>X-Air Radio Control</span>
+              <span>{APP_NAME}</span>
             </div>
             <div className="classic-window-controls flex">
               <button className="win-btn win-minimize" disabled><span>_</span></button>
@@ -232,7 +236,7 @@ const Index = () => {
                 <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-paper-2 ring-1 ring-rule">
                   <Radio className="text-ink app-header-icon" size={20} />
                 </span>
-                X-Air Radio Control
+                {APP_NAME}
               </h1>
               <p className="text-muted app-header-subtitle text-sm">{t(playoutOnly ? 'header.subtitlePlayout' : 'header.subtitle')}</p>
             </div>
@@ -309,14 +313,8 @@ const Index = () => {
                     isConnected={isConnected && mixerValidated}
                     mixerModel={mixerModel}
                     channelNames={channelNames}
-                    extraActions={
-                      playoutFocus ? (
-                        <>
-                          {compactHeader && !playoutOnly && <SceneQuickSwitcher isConnected />}
-                          <FullscreenButton className={HEADER_BUTTON_CLASS} />
-                        </>
-                      ) : undefined
-                    }
+                    // No scene switcher while focused on the playout: one wrong click switches the whole mixer on air
+                    extraActions={playoutFocus ? <FullscreenButton className={HEADER_BUTTON_CLASS} /> : undefined}
                   />
                 }
               />

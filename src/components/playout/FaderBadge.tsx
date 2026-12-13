@@ -26,7 +26,9 @@ export const FaderBadge: React.FC<FaderBadgeProps> = ({ channel, open, label }) 
       title={t('fader.on', { channel: label(channel) })}
     >
       <SlidersVertical size={12} />
-      <span className="max-w-[10rem] truncate">{label(channel)}</span>
+      {/* The mixer's channel name (often the player's own name) is in the tooltip, not repeated here */}
+      <span>{t('fader.badge', { channel })}</span>
+      <span aria-hidden className="opacity-50">·</span>
       <span className="font-semibold uppercase">{open ? t('fader.open') : t('fader.closed')}</span>
     </span>
   );

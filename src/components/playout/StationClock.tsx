@@ -15,7 +15,11 @@ const LABEL = 'mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-mu
  * The studio clock: time of day, time to the top of the hour, and how the playlist meets
  * the next fixed time (or, with none, when it ends). The question every presenter asks.
  */
-export const StationClock: React.FC<{ timing: PlaylistTiming; playlist: PlaylistItem[] }> = ({ timing: { now, plan, backtime }, playlist }) => {
+export const StationClock: React.FC<{ timing: PlaylistTiming; playlist: PlaylistItem[]; talk?: number | null }> = ({
+  timing: { now, plan, backtime },
+  playlist,
+  talk = null,
+}) => {
   const t = useT();
   const date = new Date(now);
   const time = date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
@@ -69,6 +73,12 @@ export const StationClock: React.FC<{ timing: PlaylistTiming; playlist: Playlist
         <div className={LABEL}>{t('clock.toHour')}</div>
         <div className="text-2xl font-semibold leading-none tabular-nums text-ink">{formatTime(toHour)}</div>
       </div>
+      {talk !== null && talk > 0 && (
+        <div title={t('clock.talkTitle')}>
+          <div className={LABEL}>{t('clock.talk')}</div>
+          <div className="text-2xl font-semibold leading-none tabular-nums text-info">{formatTime(talk)}</div>
+        </div>
+      )}
       {timingBlock}
     </div>
   );

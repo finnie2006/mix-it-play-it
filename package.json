@@ -1,10 +1,10 @@
 {
-  "name": "xair-radio-control",
-  "description": "X-Air Radio Control - Professional mixer control for radio broadcasting",
+  "name": "mix-it-play-it",
+  "description": "Mix It Play It - radio playout and mixer control for Behringer X-Air 16/18",
   "author": "Mix It Play It",
   "license": "MIT",
   "private": true,
-  "version": "2.9.1",
+  "version": "3.0.0",
   "type": "module",
   "main": "electron/main.js",
   "homepage": "./",
@@ -97,7 +97,7 @@
   },
   "build": {
     "appId": "com.mixitplayit.xair-radio-control",
-    "productName": "X-Air Radio Control",
+    "productName": "Mix It Play It",
     "publish": [
       {
         "provider": "github",
@@ -145,7 +145,7 @@
       ]
     },
     "portable": {
-      "artifactName": "X-Air-Radio-Control-${version}-portable.${ext}"
+      "artifactName": "Mix-It-Play-It-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -162,11 +162,11 @@
       "include": "assets/installer.nsh",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "X-Air Radio Control",
-      "uninstallDisplayName": "X-Air Radio Control ${version}",
+      "shortcutName": "Mix It Play It",
+      "uninstallDisplayName": "Mix It Play It ${version}",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "X-Air-Radio-Control-${version}-setup.${ext}"
+      "artifactName": "Mix-It-Play-It-${version}-setup.${ext}"
     },
     "mac": {
       "icon": "assets/icon.png",
@@ -187,19 +187,19 @@
           ]
         }
       ],
-      "artifactName": "X-Air-Radio-Control-${version}-mac-${arch}.${ext}",
+      "artifactName": "Mix-It-Play-It-${version}-mac-${arch}.${ext}",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "X-Air Radio Control records voice tracks and measures the room with the RTA analyzer."
+        "NSMicrophoneUsageDescription": "Mix It Play It records voice tracks and measures the room with the RTA analyzer."
       }
     },
     "dmg": {
-      "artifactName": "X-Air-Radio-Control-${version}-mac-${arch}.${ext}"
+      "artifactName": "Mix-It-Play-It-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "icon": "assets/icon.png",
       "target": "AppImage",
       "category": "AudioVideo",
-      "artifactName": "X-Air-Radio-Control-${version}.${ext}",
+      "artifactName": "Mix-It-Play-It-${version}.${ext}",
       "syncDesktopName": true
     },
     "copyright": "Copyright © 2024-2026 Mix It Play It"
@@ -213,10 +213,8 @@
     "rimraf@2": "file:../../tools/rimraf-compat",
     "app-builder-lib": {
       "tar": "^8.1.3",
-      "node-gyp": {
-        "tar": "^7.5.7"
-      }
+      "node-gyp": "^13.2.0"
     }
   },
-  "desktopName": "xair-radio-control.desktop"
+  "desktopName": "mix-it-play-it.desktop"
 }

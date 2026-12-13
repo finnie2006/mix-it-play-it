@@ -81,6 +81,15 @@ describe('PlayoutService', () => {
     expect(service.getSnapshot().decks.A.status).toBe('ready');
   });
 
+  it('shows a fader that was already open at the first reading as open', () => {
+    const service = makeService();
+    const listener = vi.fn();
+    service.subscribe(listener);
+    service.processFaderUpdate(9, 80);
+    expect(listener).toHaveBeenCalled();
+    expect(service.getSnapshot().decks.A.faderOpen).toBe(true);
+  });
+
   it('does not start again after a reconnect with the fader still open', () => {
     const service = makeService();
     service.processFaderUpdate(9, 0);
@@ -180,6 +189,26 @@ describe('PlayoutService', () => {
     service.setDeckCount(2);
     expect(service.getSettings().deckItems.C).toBeNull();
     expect(service.getSnapshot().deckIds).toEqual(['A', 'B']);
+  });
+
+  it('start next starts the next ready player and fades out the one on air', async () => {
+    const service = makeService();
+    await service.playDeck('A');
+    expect(service.nextDeck()).toBe('B');
+    const result = await service.startNext();
+    expect(result).toEqual({ ok: true, deck: 'B' });
+    const { decks } = service.getSnapshot();
+    expect(decks.B.status).toBe('playing');
+    expect(decks.A.fading).toBe(true);
+  });
+
+  it('start next refuses when no player is ready', async () => {
+    const service = makeService();
+    await service.playDeck('A');
+    service.processFaderUpdate(11, 0); // player B's fader is down
+    expect(service.nextDeck()).toBeNull();
+    expect(await service.startNext()).toMatchObject({ ok: false });
+    expect(service.getSnapshot().decks.A.fading).toBe(false);
   });
 
   it('a player that is not in use cannot be loaded', () => {

@@ -10,7 +10,7 @@ import { dirname, extname, isAbsolute, join } from 'path';
 import { Transform, Readable } from 'stream';
 import { IcyStripper } from './icy.js';
 
-const USER_AGENT = 'X-Air Radio Control';
+const USER_AGENT = 'Mix It Play It';
 const MAX_REDIRECTS = 4;
 const CONNECT_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;

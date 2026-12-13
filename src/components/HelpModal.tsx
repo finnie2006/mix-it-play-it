@@ -29,10 +29,10 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-ink">
             <Radio className="text-ok" size={24} />
-            {t('help.xAirRadioControlHelp')}
+            {t('help.title')}
           </DialogTitle>
           <DialogDescription className="text-muted">
-            {t(playoutOnly ? 'header.subtitlePlayout' : 'help.professionalXAirMixerControl')}
+            {t(playoutOnly ? 'header.subtitlePlayout' : 'header.subtitle')}
           </DialogDescription>
         </DialogHeader>
         
@@ -103,7 +103,7 @@ export const HelpModal = ({ triggerClassName = 'gap-2' }: { triggerClassName?: s
 
           <div className="pt-4 border-t border-rule">
             <p className="text-xs text-muted text-center">
-              {t('help.xAirRadioControlAll', { value: new Date().getFullYear() })}
+              {t('help.copyright', { value: new Date().getFullYear() })}
             </p>
           </div>
         </div>
