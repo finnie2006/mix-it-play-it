@@ -3,6 +3,7 @@ import { fromSavedItems, toSavedItems } from '@/lib/playout/savedPlaylist';
 import { PlanContext, PlannerService, plannerService } from './plannerService';
 import { AdsService, adsService } from './adsService';
 import { PlayoutService, playoutService } from './playoutService';
+import { eventLog } from '../eventLogService';
 
 const TICK_MS = 10_000;
 /** A block goes into the playlist this long before it starts. */
@@ -101,6 +102,13 @@ export class PlanRunner {
     const items = fromSavedItems(toSavedItems(itemsFrom(block, now)));
     if (!items.length) return;
     this.playout.addPlanned(items, block.start);
+    const start = new Date(block.start);
+    eventLog.add({
+      kind: 'auto',
+      level: 'info',
+      key: 'log.planned',
+      params: { time: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`, count: items.length },
+    });
   }
 
   /** From 23:45 on: plans tomorrow when that has not been done. */

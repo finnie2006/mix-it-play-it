@@ -30,6 +30,8 @@ import { dashboardPublisher } from '@/services/dashboardPublisher';
 import { playoutApiService } from '@/services/playoutApiService';
 import { playoutMeterPublisher } from '@/services/playoutMeterPublisher';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
+import { eventLog } from '@/services/eventLogService';
+import { startEventLog } from '@/services/eventLogWatcher';
 import { useT } from '@/i18n/useT';
 import { DashboardWindowButton } from '@/components/DashboardWindowButton';
 import { localBridgePort } from '@/lib/bridgePort';
@@ -131,6 +133,18 @@ const Index = () => {
   }, []);
 
   useEffect(() => startDailyBackup(), []);
+
+  // The log window: what went on air and what happened around it
+  useEffect(() => startEventLog(), []);
+  const mixerWasConnected = useRef(false);
+  useEffect(() => {
+    const ready = isConnected && mixerValidated;
+    if (ready === mixerWasConnected.current) return;
+    mixerWasConnected.current = ready;
+    eventLog.add(ready
+      ? { kind: 'system', level: 'ok', key: 'log.mixerConnected' }
+      : { kind: 'system', level: 'bad', key: 'log.mixerLost' });
+  }, [isConnected, mixerValidated]);
 
   // While something is on air, closing the window asks first
   useEffect(() => startOnAirReporter(), []);

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bot, DatabaseBackup, Disc3, FileClock, FolderPlus, Gauge, LayoutDashboard, Library as LibraryIcon, ListMusic, Newspaper, SlidersHorizontal, X } from 'lucide-react';
+import { Bot, DatabaseBackup, Disc3, FileClock, FolderPlus, Gauge, LayoutDashboard, Library as LibraryIcon, ListMusic, Newspaper, Palette, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BackupActions } from '@/components/BackupActions';
 import { hasCustomTitleBar } from '@/components/TitleBar';
@@ -10,6 +10,7 @@ import type { ChannelNameMap } from '@/services/settingsService';
 import { usePlayoutOnly } from '@/services/appModeService';
 import { useT } from '@/i18n/useT';
 import type { PlayoutLayout } from '../layout';
+import { AppearanceSettings } from './AppearanceSettings';
 import { BroadcastSettings } from './BroadcastSettings';
 import { DashboardSettings } from './DashboardSettings';
 import { LayoutSettings } from './LayoutSettings';
@@ -19,7 +20,7 @@ import type { Notice, Notify } from './notice';
 
 const NOTICE_MS = 6000;
 
-type Tab = 'outputs' | 'sound' | 'playlist' | 'broadcast' | 'news' | 'logs' | 'library' | 'layout' | 'dashboard' | 'backup';
+type Tab = 'outputs' | 'sound' | 'playlist' | 'broadcast' | 'news' | 'logs' | 'library' | 'layout' | 'appearance' | 'dashboard' | 'backup';
 
 interface SettingsWindowProps {
   popout: Window;
@@ -56,10 +57,10 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({ popout, playout,
     ['logs', FileClock, t('settings.logs')],
     ['library', LibraryIcon, t('lib.title')],
     ['layout', LayoutDashboard, t('layout.button')],
-    // With a mixer the dashboard and the backups have a place of their own in the app
-    ...(playoutOnly
-      ? [['dashboard', Gauge, t('dashboardSettings.title')], ['backup', DatabaseBackup, t('settings.backups')]] as Array<[Tab, typeof Disc3, string]>
-      : []),
+    ['appearance', Palette, t('appearance.title')],
+    ['dashboard', Gauge, t('dashboardSettings.title')],
+    // With a mixer the backups have a place of their own in the app
+    ...(playoutOnly ? [['backup', DatabaseBackup, t('settings.backups')]] as Array<[Tab, typeof Disc3, string]> : []),
   ];
 
   const broadcast = { settings: settings.broadcast, status: playout.broadcast, news: playout.news, automation: settings.automation, notify };
@@ -106,7 +107,8 @@ export const SettingsWindow: React.FC<SettingsWindowProps> = ({ popout, playout,
             {(tab === 'broadcast' || tab === 'news' || tab === 'logs') && <BroadcastSettings {...broadcast} part={tab} />}
             {tab === 'library' && <LibraryFolders folders={settings.libraryFolders} />}
             {tab === 'layout' && <LayoutSettings layout={layout} onChange={onLayout} onReset={onLayoutReset} />}
-            {tab === 'dashboard' && playoutOnly && <DashboardSettings mic={settings.dashboardMic} />}
+            {tab === 'appearance' && <AppearanceSettings />}
+            {tab === 'dashboard' && <DashboardSettings mic={settings.dashboardMic} playoutOnly={playoutOnly} />}
             {tab === 'backup' && playoutOnly && (
               <>
                 <p className="text-sm text-ink-2">{t('settings.backupsHelp')}</p>

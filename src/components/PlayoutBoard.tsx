@@ -4,6 +4,8 @@ import { Card } from '@/components/ui/card';
 import { VUMeter } from '@/components/VUMeter';
 import { AnalogClock } from '@/components/AnalogClock';
 import { MeterCard } from '@/components/BroadcastBoard';
+import { BoardNotes } from '@/components/BoardNotes';
+import { BoardOptions, DEFAULT_BOARD } from '@/lib/boardOptions';
 import type { DashboardPlayout } from '@/lib/dashboardSnapshot';
 import type { PlayoutLevels } from '@/services/playoutMeterPublisher';
 import { useT } from '@/i18n/useT';
@@ -18,6 +20,9 @@ interface PlayoutBoardProps {
   nowPlaying?: React.ReactNode;
   /** On the right of the top bar (the fullscreen button). */
   controls?: React.ReactNode;
+  /** What is shown besides the meters (older apps send none). */
+  board?: BoardOptions;
+  notes?: { pinned: string; hour: string } | null;
 }
 
 /** A stereo meter pair under one label, the label lit while it plays. */
@@ -37,7 +42,7 @@ const StereoMeter: React.FC<{ label: string; levels: [number, number] | undefine
  * The dashboard when the app is only a playout: no mixer, so the meters are those of the
  * players, the cartwall and a microphone the app listens to itself.
  */
-export const PlayoutBoard: React.FC<PlayoutBoardProps> = ({ playout, levels, use24Hour, large, nowPlaying, controls }) => {
+export const PlayoutBoard: React.FC<PlayoutBoardProps> = ({ playout, levels, use24Hour, large, nowPlaying, controls, board = DEFAULT_BOARD, notes }) => {
   const t = useT();
   const playing = [
     ...playout.players.filter(player => player.playing).map(player => player.label),
@@ -47,7 +52,7 @@ export const PlayoutBoard: React.FC<PlayoutBoardProps> = ({ playout, levels, use
     `minmax(0,${Math.max(1, playout.players.length * 0.6)}fr)`,
     'minmax(0,0.8fr)',
     ...(playout.mic !== null ? ['minmax(0,0.6fr)'] : []),
-    'minmax(15rem,0.85fr)',
+    ...(board.clock !== 'hidden' ? ['minmax(15rem,0.85fr)'] : []),
   ].join(' ');
   const cardHeight = large ? '' : 'h-[26rem] xl:h-auto';
   const icon = large ? 24 : 20;
@@ -65,7 +70,8 @@ export const PlayoutBoard: React.FC<PlayoutBoardProps> = ({ playout, levels, use
         {controls && <div className="flex shrink-0 items-center gap-2">{controls}</div>}
       </div>
 
-      {nowPlaying}
+      {board.nowPlaying && nowPlaying}
+      {notes && <BoardNotes notes={notes} large={large} />}
 
       <div
         className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-(--dashboard-columns) ${large ? 'min-h-0 flex-1 gap-6' : 'xl:h-[34rem]'}`}
@@ -101,11 +107,13 @@ export const PlayoutBoard: React.FC<PlayoutBoardProps> = ({ playout, levels, use
           </MeterCard>
         )}
 
-        <Card className={`flex items-center justify-center border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'}`}>
-          <div className={`w-full ${large ? 'scale-125' : ''}`}>
-            <AnalogClock use24Hour={use24Hour} />
-          </div>
-        </Card>
+        {board.clock !== 'hidden' && (
+          <Card className={`flex items-center justify-center border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'}`}>
+            <div className={`w-full ${large ? 'scale-125' : ''}`}>
+              <AnalogClock use24Hour={use24Hour} digital={board.clock === 'digital'} />
+            </div>
+          </Card>
+        )}
       </div>
     </>
   );

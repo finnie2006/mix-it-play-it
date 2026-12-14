@@ -315,14 +315,17 @@ function isAppUrl(url) {
   return url.startsWith(`${pathToFileURL(join(__dirname, '../dist')).href}/`);
 }
 
+/** Windows of the page itself (see usePopout): playout settings, the log and the presenter notes. */
+const POPOUT_WINDOWS = new Set(['playout-settings', 'playout-log', 'playout-notes']);
+
 /**
  * No window ever leaves the app's own pages: a link or a page that redirects would replace
  * the playout mid-broadcast. Web links open in the browser instead; new windows are refused,
- * except the one for the playout settings: an empty window the page fills itself (usePopout).
+ * except the playout's own (POPOUT_WINDOWS): empty windows the page fills itself (usePopout).
  */
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(({ url, frameName }) => {
-    if (url === 'about:blank' && frameName === 'playout-settings' && mainWindow && contents === mainWindow.webContents) {
+    if (url === 'about:blank' && POPOUT_WINDOWS.has(frameName) && mainWindow && contents === mainWindow.webContents) {
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {

@@ -117,6 +117,24 @@
   --color-info-soft: oklch(38% 0.035 230);
 }
 
+/* Accent (Settings → Appearance): the primary control and the focus ring in a hue instead of
+ * ink. Only hues that mean nothing else: green, red and amber stay for on air, alarm, warning. */
+:root[data-accent='blue'] { --accent-hue: 250; }
+:root[data-accent='cyan'] { --accent-hue: 210; --accent-chroma: 0.11; }
+:root[data-accent='violet'] { --accent-hue: 295; }
+:root[data-accent='pink'] { --accent-hue: 350; }
+:root[data-accent='orange'] { --accent-hue: 55; }
+:root[data-accent] {
+  --color-primary: oklch(76% var(--accent-chroma, 0.135) var(--accent-hue));
+  --color-on-fill: oklch(19% 0.02 var(--accent-hue));
+  --color-focus: oklch(80% 0.11 var(--accent-hue));
+}
+:root[data-theme='light'][data-accent] {
+  --color-primary: oklch(50% calc(var(--accent-chroma, 0.135) + 0.02) var(--accent-hue));
+  --color-on-fill: oklch(98.5% 0.004 var(--accent-hue));
+  --color-focus: oklch(50% 0.13 var(--accent-hue));
+}
+
 /* Text in a label's colour (the kinds in the music database) */
 :root {
   --label-lightness: 80%;

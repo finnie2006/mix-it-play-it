@@ -25,11 +25,13 @@ interface PlayerDeckProps {
   startsAt?: number;
   /** Wall clock for the countdown to the start. */
   now: number;
+  /** Smaller: no artwork, level meter or next line, a smaller countdown (Layout settings). */
+  compact?: boolean;
 }
 
 const CONTROL = 'flex h-11 flex-1 items-center justify-center gap-2 rounded-md border text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-40';
 
-export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDropItem, onDropFiles, onEditMix, isNext, startsAt, now }) => {
+export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDropItem, onDropFiles, onEditMix, isNext, startsAt, now, compact = false }) => {
   const t = useT();
   const { id, item, status, position, start, end, cues } = deck;
   const length = end !== undefined ? end - start : undefined;
@@ -84,10 +86,10 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
         <FaderBadge channel={deck.faderChannel} open={deck.faderOpen} label={channelLabel} />
       </header>
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3">
+      <div className={`flex flex-1 flex-col ${compact ? 'gap-1.5 p-2' : 'gap-2.5 p-3'}`}>
         {/* Title on the left, the time left large on the right */}
         <div className="flex items-center gap-3">
-          <Artwork key={item?.path} path={item?.path} className="h-14 w-14 rounded-md" iconSize={20} />
+          {!compact && <Artwork key={item?.path} path={item?.path} className="h-14 w-14 rounded-md" iconSize={20} />}
           <div className="min-w-0 flex-1">
             <div className={`truncate text-lg font-semibold leading-tight ${hasItem ? 'text-ink' : 'text-muted'}`} title={item ? displayTitle(item) : undefined}>
               {item ? item.title : t('deck.nothingLoaded')}
@@ -124,13 +126,13 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
           </div>
           <div className="shrink-0 text-right tabular-nums">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t('nowPlaying.remaining')}</div>
-            <div className={`text-5xl font-semibold leading-none ${ending ? 'text-bad motion-safe:animate-pulse' : playing ? 'text-ok' : hasItem ? 'text-ink' : 'text-muted'}`}>
+            <div className={`${compact ? 'text-4xl' : 'text-5xl'} font-semibold leading-none ${ending ? 'text-bad motion-safe:animate-pulse' : playing ? 'text-ok' : hasItem ? 'text-ink' : 'text-muted'}`}>
               {hasItem ? `-${formatTime(remaining, true)}` : '0:00'}
             </div>
           </div>
         </div>
 
-        {deck.next && (
+        {deck.next && !compact && (
           <div className="truncate text-xs text-muted" title={t('deck.nextTitle')}>
             {t('deck.nextLabel')} <span className="text-ink-2">{displayTitle(deck.next)}</span>
           </div>
@@ -150,9 +152,11 @@ export const PlayerDeck: React.FC<PlayerDeckProps> = ({ deck, channelLabel, onDr
         />
 
         {/* Kept in place while empty, so the cards keep their height */}
-        <div className={hasItem ? undefined : 'invisible'}>
-          <DeckMeter deckId={id} active={playing} />
-        </div>
+        {!compact && (
+          <div className={hasItem ? undefined : 'invisible'}>
+            <DeckMeter deckId={id} active={playing} />
+          </div>
+        )}
 
         {/* Timers and controls share a line; on a narrow card the controls wrap below */}
         <div className="flex flex-wrap items-end gap-x-5 gap-y-2.5">

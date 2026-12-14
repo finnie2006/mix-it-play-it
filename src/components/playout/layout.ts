@@ -13,9 +13,16 @@ export interface PlayoutLayout {
   split: number;
   /** Cartwall height (bottom, under a panel) or width (right) in px; null = its default size. */
   cartwallSize: number | null;
+  /** The library next to the playlist; hidden, the playlist takes the whole width. */
+  library: boolean;
+  /** Smaller players: no artwork, meter or next line, so the playlist gets more room. */
+  compactDecks: boolean;
+  /** Extra windows in the Manage menu, off until someone wants them. */
+  notesWindow: boolean;
+  logWindow: boolean;
 }
 
-export const DEFAULT_LAYOUT: PlayoutLayout = { cartwall: 'bottom', libraryFirst: false, split: 0.6, cartwallSize: null };
+export const DEFAULT_LAYOUT: PlayoutLayout = { cartwall: 'bottom', libraryFirst: false, split: 0.6, cartwallSize: null, library: true, compactDecks: false, notesWindow: false, logWindow: false };
 
 const LAYOUT_KEY = 'playout-layout';
 /** The default split before 2.8: the playlist had less room than the library. */
@@ -40,6 +47,10 @@ const readLayout = (): PlayoutLayout => {
       libraryFirst: stored.libraryFirst === true,
       split: typeof stored.split === 'number' ? Math.min(0.8, Math.max(0.2, newDefault(stored.split, stored.libraryFirst === true))) : DEFAULT_LAYOUT.split,
       cartwallSize: typeof stored.cartwallSize === 'number' && stored.cartwallSize > 0 ? stored.cartwallSize : null,
+      library: stored.library !== false,
+      compactDecks: stored.compactDecks === true,
+      notesWindow: stored.notesWindow === true,
+      logWindow: stored.logWindow === true,
     };
   } catch {
     return DEFAULT_LAYOUT;

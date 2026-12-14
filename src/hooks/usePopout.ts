@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const ROOT_ATTRIBUTES = ['class', 'lang', 'data-theme', 'data-color-scheme'];
+// style: the interface scale (root font size, see appearanceService)
+const ROOT_ATTRIBUTES = ['class', 'lang', 'data-theme', 'data-color-scheme', 'data-accent', 'style'];
 
 const setTitle = (popout: Window, title: string) => {
   popout.document.title = title;

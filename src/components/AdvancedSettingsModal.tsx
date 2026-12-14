@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { hasStoredPassword, isPasswordProtectionEnabled, setPasswordProtection, verifyPassword } from '@/services/passwordService';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -74,6 +74,8 @@ export const AdvancedSettingsModal: React.FC<AdvancedSettingsModalProps> = ({
 
   // Color scheme settings
   const [selectedColorScheme, setSelectedColorScheme] = useState<string>(() => colorSchemeService.getCurrentScheme().id);
+  // Also chosen in the playout settings (Appearance): saving here must not put the old one back
+  useEffect(() => colorSchemeService.subscribe(() => setSelectedColorScheme(colorSchemeService.getCurrentScheme().id)), []);
 
   const { toast } = useToast();
 

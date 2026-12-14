@@ -5,6 +5,8 @@ import { VUMeter } from '@/components/VUMeter';
 import { AnalogClock } from '@/components/AnalogClock';
 import { OnAirBar } from '@/components/OnAirBar';
 import { DashboardStatusBar } from '@/components/DashboardStatusBar';
+import { BoardNotes } from '@/components/BoardNotes';
+import { DEFAULT_BOARD } from '@/lib/boardOptions';
 import { channelLabelClass } from '@/lib/broadcastStatus';
 import { formatTime } from '@/lib/utils';
 import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
@@ -41,6 +43,7 @@ interface BroadcastBoardProps {
 export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterData, firmwareVersion, large, nowPlaying, onAirControls }) => {
   const t = useT();
   const { channels, mics, bus } = snapshot;
+  const board = snapshot.board ?? DEFAULT_BOARD;
   const level = (index: number) => meterData?.channels[index] || SILENT_DB;
   const mainLR = [level(36), level(37)];
   const busLevel = meterData?.buses?.[bus.busNumber - 1] || SILENT_DB;
@@ -58,7 +61,7 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
   const columns = [
     'minmax(0,1fr)',
     ...(mics.length > 0 ? ['minmax(0,1fr)'] : []),
-    'minmax(15rem,0.85fr)',
+    ...(board.clock !== 'hidden' ? ['minmax(15rem,0.85fr)'] : []),
     'minmax(0,1.3fr)',
     ...(bus.enabled ? ['minmax(0,1fr)'] : []),
   ].join(' ');
@@ -79,7 +82,8 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
         {onAirControls}
       </OnAirBar>
 
-      {nowPlaying}
+      {board.nowPlaying && nowPlaying}
+      {snapshot.notes && <BoardNotes notes={snapshot.notes} large={large} />}
 
       <div
         className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-(--dashboard-columns) ${large ? 'min-h-0 flex-1 gap-6' : 'xl:h-[34rem]'}`}
@@ -156,11 +160,13 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
           </MeterCard>
         )}
 
-        <Card className={`flex items-center justify-center border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'}`}>
-          <div className={`w-full ${large ? 'scale-125' : ''}`}>
-            <AnalogClock use24Hour={snapshot.use24Hour} />
-          </div>
-        </Card>
+        {board.clock !== 'hidden' && (
+          <Card className={`flex items-center justify-center border-rule bg-paper-2 ${large ? 'p-6' : 'p-5'}`}>
+            <div className={`w-full ${large ? 'scale-125' : ''}`}>
+              <AnalogClock use24Hour={snapshot.use24Hour} digital={board.clock === 'digital'} />
+            </div>
+          </Card>
+        )}
 
         <MeterCard
           title={t('board.output', { name: snapshot.mainLabel })}
@@ -204,13 +210,15 @@ export const BroadcastBoard: React.FC<BroadcastBoardProps> = ({ snapshot, meterD
         )}
       </div>
 
-      <DashboardStatusBar
-        mixerConnected={snapshot.mixerConnected}
-        sceneName={snapshot.scene}
-        silence={snapshot.silence}
-        technical={technical}
-        size={large ? 'large' : 'normal'}
-      />
+      {board.statusBar && (
+        <DashboardStatusBar
+          mixerConnected={snapshot.mixerConnected}
+          sceneName={snapshot.scene}
+          silence={snapshot.silence}
+          technical={technical}
+          size={large ? 'large' : 'normal'}
+        />
+      )}
     </>
   );
 };

@@ -7,6 +7,7 @@ import { PlayoutBoard } from '@/components/PlayoutBoard';
 import type { PlayoutLevels } from '@/services/playoutMeterPublisher';
 import { BridgeClient } from '@/services/bridgeClient';
 import { colorSchemeService } from '@/services/colorSchemeService';
+import { applyAccent, isAccent } from '@/services/appearanceService';
 import type { DashboardSnapshot } from '@/lib/dashboardSnapshot';
 import type { VUMeterData } from '@/services/vuMeterService';
 import { setLanguageOverride } from '@/i18n/i18n';
@@ -72,6 +73,10 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
   useEffect(() => {
     if (scheme) colorSchemeService.showScheme(scheme);
   }, [scheme]);
+  const accent = snapshot?.accent;
+  useEffect(() => {
+    if (accent) applyAccent(isAccent(accent) ? accent : 'ink');
+  }, [accent]);
   const language = snapshot?.language;
   useEffect(() => setLanguageOverride(language), [language]);
 
@@ -137,6 +142,8 @@ export const RemoteDashboard: React.FC<{ bridge: BridgeClient; hasToken: boolean
           large={large}
           nowPlaying={nowPlaying}
           controls={fullscreenButton}
+          board={snapshot.board}
+          notes={snapshot.notes}
         />
       ) : (
         <BroadcastBoard

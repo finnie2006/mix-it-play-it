@@ -25,6 +25,7 @@ const JSON_FIELDS = {
 const PLAIN_KEYS = [
   APP_MODE_KEY, 'ui-language', 'timeSettings', 'playout-layout', 'playout-library-view',
   'vuMeter_micChannels', 'vuMeter_showStereoFaderMappings', 'channelProcessingSettings',
+  'ui-appearance', 'dashboard-board', 'presenter-notes',
 ];
 
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);

@@ -90,6 +90,7 @@ const LIGHT_SCHEMES = new Set(['light']);
 
 export class ColorSchemeService {
   private currentScheme: ColorScheme;
+  private listeners = new Set<() => void>();
 
   constructor() {
     this.currentScheme = this.loadScheme();
@@ -116,7 +117,16 @@ export class ColorSchemeService {
     this.currentScheme = scheme;
     localStorage.setItem(STORAGE_KEY, schemeId);
     this.applyScheme(scheme);
+    for (const listener of this.listeners) listener();
   }
+
+  /** Called after setScheme; returns the unsubscribe. */
+  public subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
 
   /** Shows a scheme without saving it (the browser dashboard follows the studio app's scheme). */
   public showScheme(schemeId: string): void {

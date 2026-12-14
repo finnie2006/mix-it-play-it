@@ -14,6 +14,10 @@ import { sceneService } from '@/services/sceneService';
 import { silenceDetectionService } from '@/services/silenceDetectionService';
 import { BusMeterConfig, SettingsService } from '@/services/settingsService';
 import { colorSchemeService } from '@/services/colorSchemeService';
+import { appearanceService, type Accent } from '@/services/appearanceService';
+import { presenterNotesService } from '@/services/presenterNotesService';
+import { BoardOptions, loadBoard } from '@/lib/boardOptions';
+import { currentNotes } from '@/lib/presenterNotes';
 import { getLanguage, t } from '@/i18n/i18n';
 
 export const MIC_CHANNELS_KEY = 'vuMeter_micChannels';
@@ -67,6 +71,12 @@ export interface DashboardSnapshot {
   technical: Array<[string, string]>;
   use24Hour: boolean;
   colorScheme: string;
+  /** The studio app's accent colour; older apps send none. */
+  accent?: Accent;
+  /** What the dashboard shows besides the meters; older apps send none (all as before). */
+  board?: BoardOptions;
+  /** The presenter notes of now, when the dashboard shows them. */
+  notes?: { pinned: string; hour: string } | null;
   nowPlaying: NowPlayingView | null;
   /** The language the studio app shows; the browser dashboard follows it. */
   language?: string;
@@ -169,6 +179,7 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
     .filter(channel => channelStatus(faderMappingService.getFaderState(channel), micThreshold) === 'open')
     .map(micName);
 
+  const board = loadBoard();
   const sceneId = sceneService.getCurrentSceneId();
   const sceneName = sceneId !== null ? sceneService.getScenes().find(scene => scene.id === sceneId)?.name : undefined;
 
@@ -192,6 +203,9 @@ export function buildDashboardSnapshot(inputs: DashboardInputs): DashboardSnapsh
     ],
     use24Hour: getTimeSettings().use24Hour,
     colorScheme: colorSchemeService.getCurrentScheme().id,
+    accent: appearanceService.get().accent,
+    board,
+    notes: board.notes ? currentNotes(presenterNotesService.get(), new Date()) : null,
     nowPlaying: inputs.nowPlaying ?? null,
     language: getLanguage(),
     ...(inputs.playout ? { playout: inputs.playout } : {}),

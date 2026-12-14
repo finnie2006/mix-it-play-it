@@ -1,4 +1,4 @@
-import { AlertTriangle, Bot, CalendarClock, ChevronDown, Info, Megaphone, Settings2 } from 'lucide-react';
+import { AlertTriangle, Bot, CalendarClock, ChevronDown, Info, Megaphone, NotebookPen, ScrollText, Settings2 } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,8 @@ import { Library } from './Library';
 import { MixEditor } from './MixEditor';
 import { VoiceTrackEditor } from './VoiceTrackEditor';
 import { SettingsWindow } from './settings/SettingsWindow';
+import { LogWindow } from './LogWindow';
+import { NotesWindow } from './NotesWindow';
 import { PlannerDialog } from './planner/PlannerDialog';
 import { AdsDialog } from './ads/AdsDialog';
 import { DEFAULT_LAYOUT, PlayoutLayout, useMediaQuery, usePlayoutLayout } from './layout';
@@ -106,6 +108,8 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
   const { layout, update, reset } = usePlayoutLayout();
   const wide = useMediaQuery('(min-width: 80rem)');
   const { popout, open: openPopout } = usePopout('playout-settings', t('settings.windowTitle'), 'popup,width=980,height=780');
+  const logWindow = usePopout('playout-log', t('log.title'), 'popup,width=760,height=720');
+  const notesWindow = usePopout('playout-notes', t('notes.title'), 'popup,width=900,height=760');
   const deckIds = playout.deckIds;
   const playoutOnly = usePlayoutOnly();
   const maxChannels = mixerModel === 'X-Air 16' ? 12 : 16;
@@ -137,9 +141,10 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
 
   const refuse = (message: string) => toast({ title: t('panel.notLoaded'), description: message, variant: 'destructive' });
 
-  const openSettings = () => {
-    if (!openPopout()) toast({ title: t('settings.blocked'), variant: 'destructive' });
+  const openWindow = (open: () => boolean, blocked: MessageKey = 'panel.windowBlocked') => {
+    if (!open()) toast({ title: t(blocked), variant: 'destructive' });
   };
+  const openSettings = () => openWindow(openPopout, 'settings.blocked');
 
   const dropIntoDeck = (deck: DeckId, itemId: string) => {
     if (!playoutService.loadItemIntoDeck(deck, itemId)) refuse(t('panel.playerPlaying', { id: deck }));
@@ -186,6 +191,7 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
           isNext={id === nextDeck}
           startsAt={deckStarts.get(id)}
           now={timing.now}
+          compact={layout.compactDecks}
         />
       ))}
     </div>
@@ -235,8 +241,17 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
 
   const cartwallUnder = layout.cartwall === 'under-left' || layout.cartwall === 'under-right';
 
-  // Playlist and library side by side; the splitter sets the share of the left one
-  const middle = (
+  // Playlist and library side by side; the splitter sets the share of the left one.
+  // Without the library the playlist has the whole width (and the cartwall, when under a panel).
+  const middle = !layout.library ? (
+    <div
+      ref={middleRef}
+      className="flex flex-1 basis-0"
+      style={{ minHeight: cartwallUnder ? MIN_PANEL + SPLITTER + MIN_CARTWALL : MIN_MIDDLE }}
+    >
+      <div className="min-w-0 flex-1">{cartwallUnder ? withCartwall(playlist) : playlist}</div>
+    </div>
+  ) : (
     <div
       ref={middleRef}
       className="flex flex-1 basis-0"
@@ -367,6 +382,12 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
               {window.electronAPI?.ads && (
                 <MenuItem icon={<Megaphone size={14} />} onSelect={() => setOpenDialog('ads')}>{t('ads.button')}</MenuItem>
               )}
+              {layout.notesWindow && (
+                <MenuItem icon={<NotebookPen size={14} />} onSelect={() => openWindow(notesWindow.open)}>{t('notes.button')}</MenuItem>
+              )}
+              {layout.logWindow && (
+                <MenuItem icon={<ScrollText size={14} />} onSelect={() => openWindow(logWindow.open)}>{t('log.button')}</MenuItem>
+              )}
               <MenuItem icon={<Settings2 size={14} />} onSelect={openSettings}>{t('settings.button')}</MenuItem>
             </RowMenu>
           )}
@@ -457,11 +478,13 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
         <div className="space-y-4">
           {decks}
           <div className="h-[34rem]">{playlist}</div>
-          <div className="h-[34rem]">{library}</div>
+          {layout.library && <div className="h-[34rem]">{library}</div>}
           {layout.cartwall !== 'hidden' && cartwall(false)}
         </div>
       )}
 
+      {logWindow.popout && <LogWindow popout={logWindow.popout} />}
+      {notesWindow.popout && <NotesWindow popout={notesWindow.popout} />}
       {popout && (
         <SettingsWindow
           popout={popout}
