@@ -206,7 +206,11 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           <button
             type="button"
             className={ICON_BUTTON}
-            onClick={event => setMoreMenu(current => (current ? null : placeBelow(event.currentTarget)))}
+            onClick={event => {
+              // Measure now: React clears currentTarget after the click, and the updater may run later
+              const place = placeBelow(event.currentTarget);
+              setMoreMenu(current => (current ? null : place));
+            }}
             aria-haspopup="menu"
             aria-expanded={!!moreMenu}
             aria-label={t('playlist.more')}

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import Index from "./pages/Index";
 import { TitleBar, hasCustomTitleBar } from "@/components/TitleBar";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const LOADING_SCREEN_DURATION_MS = 3000;
 
@@ -19,8 +20,10 @@ const App = () => {
     <>
       <LoadingScreen isVisible={isLoading} />
       <Toaster />
-      {/* Single-page app: no router needed */}
-      <Index />
+      {/* Single-page app: no router needed. The boundary keeps an error from leaving an empty window */}
+      <ErrorBoundary>
+        <Index />
+      </ErrorBoundary>
     </>
   );
 

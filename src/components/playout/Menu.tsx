@@ -4,7 +4,14 @@ import type { MenuPlace } from './menuPlace';
 /** A row's actions: opens from the ⋯ button or a right click; arrow keys move, Escape closes. */
 export const RowMenu: React.FC<{ place: MenuPlace; label: string; onClose: () => void; children: React.ReactNode }> = ({ place, label, onClose, children }) => {
   const ref = useRef<HTMLDivElement>(null);
+  // The panel passes a new onClose on every render (several a second while playing); through a ref
+  // the effect below runs once, and focus does not jump back to the first item on each render.
+  const closeRef = useRef(onClose);
   useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    const onClose = () => closeRef.current();
     const items = () => Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
     items()[0]?.focus();
     const outside = (event: PointerEvent) => {
@@ -26,7 +33,7 @@ export const RowMenu: React.FC<{ place: MenuPlace; label: string; onClose: () =>
       window.removeEventListener('scroll', away, true);
       window.removeEventListener('resize', onClose);
     };
-  }, [onClose]);
+  }, []);
   return (
     <div
       ref={ref}

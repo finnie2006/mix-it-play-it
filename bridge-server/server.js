@@ -192,6 +192,11 @@ let sceneResponseCount = 0; // Track how many responses we've received
 let mixerConnected = false;
 let lastMixerResponse = null;
 let validationTimer = null;
+// One renewal timer each: a mixer that drops out and comes back (every time on a shaky network)
+// subscribes again, and must not add another timer every time
+let metersRenewTimer = null;
+let dynamicsRenewTimer = null;
+let xremoteTimer = null;
 
 // Parse meter blob for /meters/1 based on debug findings
 function parseMeterBlob(blob) {
@@ -554,7 +559,8 @@ function subscribeToMeters() {
     metersSubscribed = true;
 
     // Re-subscribe every 5 seconds to maintain connection
-    setInterval(() => {
+    clearInterval(metersRenewTimer);
+    metersRenewTimer = setInterval(() => {
         if (oscPort && oscPort.socket && mixerConnected) {
             oscPort.send({
                 address: '/meters',
@@ -582,7 +588,8 @@ function subscribeToDynamics() {
     dynamicsSubscribed = true;
 
     // Re-subscribe every 5 seconds to maintain connection
-    setInterval(() => {
+    clearInterval(dynamicsRenewTimer);
+    dynamicsRenewTimer = setInterval(() => {
         if (oscPort && oscPort.socket && mixerConnected) {
             oscPort.send({
                 address: '/meters',
@@ -1416,8 +1423,9 @@ function setupOSCHandlers() {
         // Start mixer validation
         validateMixerConnection();
 
-        // Send periodic /xremote command to keep connection alive
-        setInterval(() => {
+        // Send periodic /xremote command to keep connection alive (one timer, also after a new mixer address)
+        clearInterval(xremoteTimer);
+        xremoteTimer = setInterval(() => {
             if (oscPort && oscPort.socket) {
                 oscPort.send({
                     address: '/xremote',

@@ -406,6 +406,8 @@ export class PlayoutService {
   private lastMoved = new Map<DeckId, { voice: Voice; position: number; at: number }>();
   /** A backup was put back: nothing may overwrite it until the window reloads. */
   private frozen = false;
+  /** The page reloads after an error in the interface: what is on air must carry on afterwards. */
+  private keepResume = false;
   private newsCheckedAt = 0;
   private newsChecking = false;
 
@@ -414,7 +416,9 @@ export class PlayoutService {
     this.cues = this.loadCues();
     subscribeAppMode(() => this.notify());
     // A normal close is not a crash: nothing to resume next time
-    if (typeof window !== 'undefined') window.addEventListener('beforeunload', () => this.clearResume());
+    if (typeof window !== 'undefined') window.addEventListener('beforeunload', () => {
+      if (!this.keepResume) this.clearResume();
+    });
   }
 
   // ---------- state & persistence ----------
@@ -1802,6 +1806,16 @@ export class PlayoutService {
     } catch {
       // Storage full or unavailable: nothing to resume then
     }
+  }
+
+  /**
+   * Reloads the window after the interface failed. Like after a crash, the players carry on
+   * where they were when "carry on after a crash" is on; otherwise this stops them.
+   */
+  reloadAfterError() {
+    this.saveResume();
+    this.keepResume = true;
+    window.location.reload();
   }
 
   private clearResume() {

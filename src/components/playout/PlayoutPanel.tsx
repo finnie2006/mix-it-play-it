@@ -347,7 +347,11 @@ export const PlayoutPanel: React.FC<PlayoutPanelProps> = ({ isConnected, mixerMo
           {/* Preparation, not needed while on air: one menu instead of three buttons */}
           <button
             type="button"
-            onClick={event => setManageMenu(current => (current ? null : placeBelow(event.currentTarget)))}
+            onClick={event => {
+              // Measure now: React clears currentTarget after the click, and the updater may run later
+              const place = placeBelow(event.currentTarget);
+              setManageMenu(current => (current ? null : place));
+            }}
             aria-haspopup="menu"
             aria-expanded={!!manageMenu}
             className="flex h-9 items-center gap-2 rounded-md border border-rule bg-paper-2 px-3 text-sm font-medium text-ink hover:bg-raise"
