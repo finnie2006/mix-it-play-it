@@ -1,0 +1,27 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"id": "mix-it-play-it",
+	"name": "mix-it-play-it",
+	"shortname": "mixitplayit",
+	"description": "Mix It Play It: radio playout and X-Air mixer control. Players, carts, automation, on air and scenes.",
+	"version": "0.0.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/finnie2006/mix-it-play-it.git",
+	"bugs": "https://github.com/finnie2006/mix-it-play-it/issues",
+	"maintainers": [
+		{
+			"name": "Mix It Play It",
+			"github": "finnie2006"
+		}
+	],
+	"legacyIds": [],
+	"runtime": {
+		"type": "node22",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../src/main.js"
+	},
+	"manufacturer": "Mix It Play It",
+	"products": ["Mix It Play It"],
+	"keywords": ["radio", "playout", "broadcast", "cartwall", "on air"]
+}

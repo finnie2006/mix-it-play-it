@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20Mix%20It%20Play%20It/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-3.1.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-3.2.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">
@@ -201,10 +201,14 @@ A command that is itself a full `http://` or `https://` URL is called as-is.
 
 ### Bitfocus Companion / Stream Deck
 
-Set this up under **Settings → Companion**. It works in both directions:
+The easiest way is the Companion module in [companion-module/](companion-module/README.md): import its package
+in Companion, add a **Mix It Play It** connection and drag ready-made buttons from the presets. Players, carts,
+automation, mute groups, on air and scenes then work and light up without further setup.
+
+Without the module, set it up by hand under **Settings → Companion**. It works in both directions:
 
 - **Buttons control the app.** Add Companion's *Generic: HTTP Requests* module with base URL
-  `http://127.0.0.1:8080`, then use POST actions such as `/api/scene/3/load`, or for the
+  `http://127.0.0.1:8080`, then use POST actions such as `/api/scene/3/load`, `/api/mutegroup/1/toggle`, or for the
   built-in playout `/api/playout/deck/a/toggle`, `/api/playout/next`, `/api/playout/cart/1`
   and `/api/playout/automation/toggle`.
 - **The app lights up the buttons.** The app sets Companion custom variables
@@ -296,6 +300,7 @@ close button; while a player or cart is playing it asks first.
 
 - [bridge-server/README.md](bridge-server/README.md): the OSC ↔ WebSocket bridge, its HTTP API and environment variables
 - [mixing-station/README.md](mixing-station/README.md): the Mixing Station tablet layout (START/STOP for the players)
+- [companion-module/README.md](companion-module/README.md): the Bitfocus Companion module (Stream Deck buttons with feedback)
 - [RTA_ANALYZER_GUIDE.md](RTA_ANALYZER_GUIDE.md): measuring the room and applying EQ
 - [WORKFLOW_SETUP.md](WORKFLOW_SETUP.md): CI build workflow
 - Release notes: [v2.8.0](docs/release-notes/v2.8.0.md), [v2.7.0](docs/release-notes/v2.7.0.md), [v2.6.0](docs/release-notes/v2.6.0.md), [v2.5.0](docs/release-notes/v2.5.0.md), [v2.4.0](docs/release-notes/v2.4.0.md), [v2.3.0](docs/release-notes/v2.3.0.md), [v2.2.0](docs/release-notes/v2.2.0.md), [v2.1.1](docs/release-notes/v2.1.1.md), [v2.1.0](docs/release-notes/v2.1.0.md), [v2.0.1](docs/release-notes/v2.0.1.md), [v2.0.0](docs/release-notes/v2.0.0.md), [v1.0.0](docs/release-notes/v1.0.0.md)

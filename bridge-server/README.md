@@ -71,9 +71,10 @@ Actions are POST-only.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| GET | `/api/status` | Mixer connection, on air, speakers muted, silence alarm, current scene |
+| GET | `/api/status` | Mixer connection, on air, speakers muted, silence alarm, current scene, mute groups (`muteGroups`: four times `true`, `false` or `null` while not read) |
 | GET | `/api/scenes` | Named scenes (`number` is 1-64) |
 | POST | `/api/scene/<1-64>/load` | Load a mixer scene |
+| POST | `/api/mutegroup/<1-4>/<on\|off\|toggle>` | Switch one of the mixer's mute groups (`503` while the mixer is not connected) |
 | POST | `/api/radio/command` | Send a command to the configured playout software (`?command=`, JSON `{"command"}`, form or text body) |
 | GET | `/api/playout` | The app's built-in playout: players, carts, automation, the player "next" starts |
 | POST | `/api/playout/deck/<a\|b\|c>/<play\|pause\|stop\|fade\|toggle>` | Operate a player; `toggle` plays, or pauses while it plays |
@@ -90,7 +91,8 @@ In Bitfocus Companion, use the **Generic: HTTP Requests** module with base URL `
 
 When Companion is enabled in the app (Settings → Companion), the bridge also sets these Companion
 custom variables (create them in Companion first): `xair_onair`, `xair_speakers_muted`,
-`xair_silence`, `xair_mixer`, `xair_scene`, `xair_scene_number`.
+`xair_silence`, `xair_mixer`, `xair_scene`, `xair_scene_number`, and `xair_mutegroup_1` to `_4`
+(`1` while that mute group is active).
 
 For the built-in playout (`xair_` is the prefix set in the app):
 

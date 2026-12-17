@@ -159,6 +159,33 @@ function dropPlayoutHost() {
     pushCompanionState();
 }
 
+/** Asks the mixer for its mute groups; the answers arrive as /config/mute/<n>. */
+function requestMuteGroups() {
+    if (!oscPort || !oscPort.socket) return;
+    for (let n = 1; n <= MUTE_GROUP_COUNT; n++) {
+        oscPort.send({ address: `/config/mute/${n}`, args: [] });
+    }
+}
+
+/**
+ * Switches mute group 1-4 (mode on, off or toggle). A toggle of a group not read yet turns it on.
+ * Returns { ok, active } or { ok: false, status, error }.
+ */
+function setMuteGroup(group, mode) {
+    if (!Number.isInteger(group) || group < 1 || group > MUTE_GROUP_COUNT) {
+        return { ok: false, status: 400, error: `Mute group must be 1-${MUTE_GROUP_COUNT}` };
+    }
+    if (!oscPort || !oscPort.socket || !mixerConnected) {
+        return { ok: false, status: 503, error: 'Mixer not connected' };
+    }
+    const active = mode === 'toggle' ? !muteGroups[group - 1] : mode === 'on';
+    oscPort.send({ address: `/config/mute/${group}`, args: [{ type: 'i', value: active ? 1 : 0 }] });
+    muteGroups[group - 1] = active;
+    console.log(`🔇 Mute group ${group} ${active ? 'on' : 'off'} (HTTP API)`);
+    pushCompanionState();
+    return { ok: true, active };
+}
+
 function currentStatus() {
     const scene = currentSceneId !== null ? sceneList[currentSceneId] : null;
     return {
@@ -169,6 +196,7 @@ function currentStatus() {
         silenceAlarm: !!appState.silenceAlarm,
         sceneNumber: currentSceneId !== null ? currentSceneId + 1 : null,
         sceneName: scene ? scene.name || '' : '',
+        muteGroups: [...muteGroups],
         radioSoftware: radioConfig ? radioConfig.type : null
     };
 }
@@ -190,6 +218,9 @@ let sceneResponseCount = 0; // Track how many responses we've received
 
 // Mixer validation state
 let mixerConnected = false;
+// The mixer's four mute groups (/config/mute/1-4): true active, false off, null not read yet
+const MUTE_GROUP_COUNT = 4;
+let muteGroups = Array(MUTE_GROUP_COUNT).fill(null);
 let lastMixerResponse = null;
 let validationTimer = null;
 // One renewal timer each: a mixer that drops out and comes back (every time on a shaky network)
@@ -354,6 +385,8 @@ function sendSpeakerMuteCommand(mute) {
       address: `/config/mute/${speakerMuteConfig.muteGroupNumber || 1}`,
       args: [{ type: 'i', value: mute ? 1 : 0 }]
     };
+    const group = speakerMuteConfig.muteGroupNumber || 1;
+    if (group >= 1 && group <= MUTE_GROUP_COUNT) muteGroups[group - 1] = mute;
   }
 
   oscPort.send(oscCommand);
@@ -1153,6 +1186,7 @@ const httpServer = http.createServer(async (req, res) => {
         getStatus: currentStatus,
         getScenes: () => sceneList.filter(scene => scene.name).map(scene => ({ number: scene.id + 1, name: scene.name })),
         loadScene: index => loadScene(index) === true,
+        setMuteGroup,
         getPlayout: () => playoutState,
         runPlayout: runPlayoutCommand,
         runCommand: async command => {
@@ -1478,6 +1512,9 @@ function setupOSCHandlers() {
 
             // Request scene list when connection is established
             setTimeout(() => requestSceneList(), 2000);
+
+            // And the mute groups (changes made elsewhere arrive through /xremote)
+            setTimeout(() => requestMuteGroups(), 2500);
         }
 
         // VU METER HANDLING - IMPLEMENT BASED ON DEBUG FINDINGS
@@ -1726,6 +1763,17 @@ function setupOSCHandlers() {
                     sceneListRequesting = false;
                     global.sceneListBroadcastTimeout = null;
                 }, 1500); // Wait 1.5 seconds after last response to ensure batch processing completes
+            }
+        }
+
+        // Mute groups: /config/mute/1-4 with 1 (active) or 0 (off), as an answer or through /xremote
+        const muteGroupMatch = oscMessage.address && oscMessage.address.match(/^\/config\/mute\/([1-4])$/);
+        if (muteGroupMatch && oscMessage.args && oscMessage.args.length > 0) {
+            const active = Number(oscMessage.args[0].value) === 1;
+            const index = parseInt(muteGroupMatch[1], 10) - 1;
+            if (muteGroups[index] !== active) {
+                muteGroups[index] = active;
+                pushCompanionState();
             }
         }
 

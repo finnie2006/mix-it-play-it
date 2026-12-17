@@ -111,8 +111,19 @@ function companionVariables(state, prefix = 'xair_') {
         [`${p}mixer`]: state.mixerConnected ? '1' : '0',
         [`${p}scene`]: state.sceneName || '',
         [`${p}scene_number`]: state.sceneNumber ? String(state.sceneNumber) : '',
+        ...muteGroupVariables(state.muteGroups, p),
         ...playoutVariables(state.playout, p),
     };
+}
+
+/** <p>mutegroup_1 … _4: 1 active, 0 off, empty while not read from the mixer. */
+function muteGroupVariables(groups, p) {
+    if (!Array.isArray(groups)) return {};
+    const vars = {};
+    groups.forEach((active, i) => {
+        vars[`${p}mutegroup_${i + 1}`] = active === null || active === undefined ? '' : active ? '1' : '0';
+    });
+    return vars;
 }
 
 /** "3:07" for a countdown on a button; empty when there is none. */
@@ -267,7 +278,7 @@ function parsePlayoutRoute(path) {
 
 /**
  * Handles /api/* requests. Returns false when the path is not an API path.
- * ctx: { isAuthorized(req, url), getStatus(), getScenes(), loadScene(index0), runCommand(command),
+ * ctx: { isAuthorized(req, url), getStatus(), getScenes(), loadScene(index0), setMuteGroup(n, mode), runCommand(command),
  *        getPlayout(), runPlayout(command) → Promise<{ ok, error?, status? }> }
  *
  * Actions are POST-only: a web page can make a browser send a GET (e.g. an <img>)
@@ -277,6 +288,7 @@ function parsePlayoutRoute(path) {
  *   GET  /api/status
  *   GET  /api/scenes
  *   POST /api/scene/<1-64>/load
+ *   POST /api/mutegroup/<1-4>/<on|off|toggle>
  *   POST /api/radio/command   (command via ?command=, JSON {command}, form or text body)
  *   GET  /api/playout         (the built-in playout: players, carts, automation)
  *   POST /api/playout/...     (see parsePlayoutRoute)
@@ -317,6 +329,15 @@ async function handleApiRequest(req, res, ctx) {
             }
             const loaded = ctx.loadScene(number - 1);
             sendJson(res, loaded ? 200 : 503, loaded ? { ok: true, scene: number } : { ok: false, error: 'Mixer not connected' });
+            return true;
+        }
+        const muteGroup = path.match(/^\/api\/mutegroup\/(\d{1,2})\/(on|off|toggle)$/i);
+        if (muteGroup) {
+            if (method !== 'POST') return methodNotAllowed(res), true;
+            const result = ctx.setMuteGroup(parseInt(muteGroup[1], 10), muteGroup[2].toLowerCase());
+            sendJson(res, result.ok ? 200 : result.status || 409, result.ok
+                ? { ok: true, muteGroup: parseInt(muteGroup[1], 10), active: result.active }
+                : { ok: false, error: result.error });
             return true;
         }
         if (path === '/api/playout') {

@@ -380,6 +380,8 @@ export const en = {
   'companion.inCompanionAddAConnection': 'In Companion, add a connection of type',
   'companion.letStreamDeckButtonsLoad': 'Let Stream Deck buttons load scenes and fire playout commands, and show on air, silence and the current scene on the buttons.',
   'companion.loadMixerScene3': 'Load mixer scene 3',
+  'companion.muteGroupToggle': 'Switch mute group 1 (also on or off; groups 1-4)',
+  'companion.varMuteGroup': '1 while mute group 1 is active (also mutegroup_2 to _4)',
   'companion.nameOfTheCurrentScene': 'name of the current scene',
   'companion.namedScenesAsJson': 'Named scenes as JSON',
   'companion.noTokenNeededTheBridge': 'No token needed: the bridge always trusts this computer.',

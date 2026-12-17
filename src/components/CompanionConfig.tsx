@@ -21,6 +21,7 @@ const VARIABLES: Array<[string, MessageKey]> = [
   ['mixer', 'companion.1WhileTheMixerIs'],
   ['scene', 'companion.nameOfTheCurrentScene'],
   ['scene_number', 'companion.numberOfTheCurrentScene'],
+  ['mutegroup_1', 'companion.varMuteGroup'],
 ];
 
 /** The built-in playout's variables; for players B and C and the other carts the same with their letter or number. */
@@ -38,6 +39,7 @@ const PLAYOUT_VARIABLES: Array<[string, MessageKey]> = [
 
 const ENDPOINTS: Array<[string, string, MessageKey]> = [
   ['POST', '/api/scene/3/load', 'companion.loadMixerScene3'],
+  ['POST', '/api/mutegroup/1/toggle', 'companion.muteGroupToggle'],
   ['POST', '/api/radio/command?command=PLAYER%201-1%20START', 'companion.sendACommandToThe'],
   ['GET', '/api/status', 'companion.currentStateAsJson'],
   ['GET', '/api/scenes', 'companion.namedScenesAsJson'],

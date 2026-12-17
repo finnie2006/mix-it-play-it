@@ -381,6 +381,8 @@ export const nl: Record<MessageKey, string> = {
   'companion.inCompanionAddAConnection': 'Voeg in Companion een verbinding toe van het type',
   'companion.letStreamDeckButtonsLoad': 'Laat Stream Deck-knoppen scènes laden en playoutcommando\'s sturen, en toon on air, stilte en de huidige scène op de knoppen.',
   'companion.loadMixerScene3': 'Laad mixerscène 3',
+  'companion.muteGroupToggle': 'Mute group 1 omschakelen (ook on of off; groepen 1-4)',
+  'companion.varMuteGroup': '1 zolang mute group 1 actief is (ook mutegroup_2 t/m _4)',
   'companion.nameOfTheCurrentScene': 'naam van de huidige scène',
   'companion.namedScenesAsJson': 'Scènes met een naam als JSON',
   'companion.noTokenNeededTheBridge': 'Geen token nodig: de bridge vertrouwt deze computer altijd.',

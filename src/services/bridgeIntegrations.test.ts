@@ -75,6 +75,9 @@ describe('Companion variables', () => {
       studio_mixer: '1', studio_scene: 'Ochtend', studio_scene_number: '3',
     });
     expect(Object.keys(companionVariables(state, 'bad prefix/'))[0]).toBe('xair_onair');
+    expect(companionVariables({ ...state, muteGroups: [true, false, null, false] }, 'studio_')).toMatchObject({
+      studio_mutegroup_1: '1', studio_mutegroup_2: '0', studio_mutegroup_3: '', studio_mutegroup_4: '0',
+    });
   });
 
   it('only sends changed values and retries values Companion rejected after a while', async () => {
@@ -177,6 +180,7 @@ function apiContext(overrides = {}) {
     getStatus: () => ({ onAir: true }),
     getScenes: () => [{ number: 1, name: 'Show' }],
     loadScene: vi.fn(() => true),
+    setMuteGroup: vi.fn((group: number, mode: string) => ({ ok: true, active: mode !== 'off' })),
     runCommand: vi.fn(async (command: string) => ({ success: true, statusCode: 200, command })),
     getPlayout: () => ({ automation: false, next: 'A', decks: [], carts: [] }),
     runPlayout: vi.fn(async () => ({ ok: true })),
@@ -213,6 +217,24 @@ describe('bridge HTTP API', () => {
     const bad = fakeResponse();
     await handleApiRequest(fakeRequest('POST', '/api/scene/65/load'), bad, ctx);
     expect(bad.status).toBe(400);
+  });
+
+  it('switches mute groups 1-4, POST only', async () => {
+    const ctx = apiContext();
+    const res = fakeResponse();
+    await handleApiRequest(fakeRequest('POST', '/api/mutegroup/2/toggle'), res, ctx);
+    expect(ctx.setMuteGroup).toHaveBeenCalledWith(2, 'toggle');
+    expect(res.body).toEqual({ ok: true, muteGroup: 2, active: true });
+
+    const get = fakeResponse();
+    await handleApiRequest(fakeRequest('GET', '/api/mutegroup/2/on'), get, ctx);
+    expect(get.status).toBe(405);
+
+    const refused = fakeResponse();
+    const offline = apiContext({ setMuteGroup: () => ({ ok: false, status: 503, error: 'Mixer not connected' }) });
+    await handleApiRequest(fakeRequest('POST', '/api/mutegroup/1/on'), refused, offline);
+    expect(refused.status).toBe(503);
+    expect(refused.body).toEqual({ ok: false, error: 'Mixer not connected' });
   });
 
   it('only accepts actions over POST', async () => {
