@@ -119,7 +119,7 @@ describe('Companion variables', () => {
         { id: 'B', status: 'empty', title: '', artist: '', remaining: null, fading: false },
       ],
       carts: [
-        { number: 1, title: 'Jingle', playing: true, remaining: 4 },
+        { number: 1, title: 'Jingle', playing: true, color: 'teal', remaining: 4 },
         { number: 2, title: '', playing: false, remaining: null },
       ],
     };
@@ -134,7 +134,9 @@ describe('Companion variables', () => {
       x_deck_b_remaining: '',
       x_cart_1: 'playing',
       x_cart_1_remaining: '0:04',
+      x_cart_1_color: 'teal',
       x_cart_2: 'empty',
+      x_cart_2_color: 'grey',
     });
     expect(Object.keys(companionVariables(state, 'x_'))).not.toContain('x_automation');
   });

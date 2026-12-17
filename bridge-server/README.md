@@ -105,6 +105,7 @@ For the built-in playout (`xair_` is the prefix set in the app):
 | `xair_deck_a_remaining` | Time left, `3:07` |
 | `xair_cart_1` | `playing`, `ready` or `empty` (also `cart_2`, …) |
 | `xair_cart_1_title`, `xair_cart_1_remaining` | Its name, and the time left while it plays |
+| `xair_cart_1_color` | Its colour on the cartwall: `grey`, `red`, `orange`, `yellow`, `green`, `teal`, `blue` or `purple` |
 
 Only create the variables you use. A variable Companion refuses (not created, or Companion not
 running) is left alone for 30 seconds before the bridge tries it again.

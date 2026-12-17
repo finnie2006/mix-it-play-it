@@ -157,6 +157,7 @@ function playoutVariables(playout, p) {
         vars[`${p}cart_${cart.number}`] = cart.playing ? 'playing' : cart.title ? 'ready' : 'empty';
         vars[`${p}cart_${cart.number}_title`] = String(cart.title || '');
         vars[`${p}cart_${cart.number}_remaining`] = formatRemaining(cart.remaining);
+        vars[`${p}cart_${cart.number}_color`] = String(cart.color || 'grey');
     }
     return vars;
 }

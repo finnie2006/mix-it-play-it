@@ -80,10 +80,7 @@ function getPresetDefinitions(label, { decks, carts, scenes }) {
 			`Cart ${n}`,
 			`${v(`cart_${n}_label`)}\\n${v(`cart_${n}_remaining`)}`,
 			[{ actionId: 'cart', options: { number: String(n) } }],
-			[
-				{ feedbackId: 'cart_status', options: { number: n, status: 'ready' }, style: { bgcolor: colors.grey } },
-				{ feedbackId: 'cart_status', options: { number: n, status: 'playing' }, style: { bgcolor: colors.orange } },
-			],
+			[{ feedbackId: 'cart_color', options: { number: n } }],
 		)
 	}
 	presets.stop_carts = button('Carts', 'Stop all carts', 'STOP\\nCARTS', [{ actionId: 'stop_carts', options: {} }], [], {
@@ -99,6 +96,17 @@ function getPresetDefinitions(label, { decks, carts, scenes }) {
 	presets.silence = button('Studio', 'Silence alarm', 'SILENCE', [], [
 		{ feedbackId: 'silence', options: {}, style: { bgcolor: colors.red, color: colors.white } },
 	], { color: colors.grey })
+	presets.top_of_hour = button(
+		'Studio',
+		'Countdown to the whole hour',
+		v('hour_remaining'),
+		[],
+		[
+			{ feedbackId: 'hour_ending', options: { seconds: 60 }, style: { bgcolor: colors.orange } },
+			{ feedbackId: 'hour_ending', options: { seconds: 10 }, style: { bgcolor: colors.red } },
+		],
+	)
+	presets.clock = button('Studio', 'Time of day', v('clock_time'), [], [])
 	presets.status = button('Studio', 'App and mixer status', `APP ${v('app')}\\nMIXER ${v('mixer')}`, [], [
 		{ feedbackId: 'mixer', options: {}, style: { bgcolor: colors.green } },
 		{ feedbackId: 'app', options: {}, isInverted: true, style: { bgcolor: colors.red } },

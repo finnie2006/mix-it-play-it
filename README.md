@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/finnie2006/mix-it-play-it/actions"><img src="https://github.com/finnie2006/mix-it-play-it/workflows/Build%20Mix%20It%20Play%20It/badge.svg" alt="Build Status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License" /></a>
-  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-3.2.0-blue.svg" alt="Version" /></a>
+  <a href="https://github.com/finnie2006/mix-it-play-it/releases"><img src="https://img.shields.io/badge/version-3.3.0-blue.svg" alt="Version" /></a>
 </p>
 
 <p align="center">

@@ -2,12 +2,18 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {
 	formatRemaining,
+	secondsToHour,
+	clockValues,
+	parseClock,
+	timeOf,
 	cartCount,
 	deckIds,
 	variableDefinitions,
 	variableValues,
 	changedValues,
 	deckEnding,
+	cartKeyColors,
+	CART_PALETTE,
 } = require('../src/state')
 const { baseUrl, paths, BridgeClient, ApiError } = require('../src/api')
 const { getPresetDefinitions } = require('../src/presets')
@@ -40,6 +46,28 @@ test('formatRemaining', () => {
 	assert.equal(formatRemaining(187.4), '3:07')
 	assert.equal(formatRemaining(0), '0:00')
 	assert.equal(formatRemaining(null), '')
+})
+
+test('clock counts down to the whole hour', () => {
+	assert.equal(secondsToHour({ m: 55, s: 53 }), 247)
+	assert.equal(secondsToHour({ m: 0, s: 0 }), 0)
+	assert.equal(secondsToHour({ m: 0, s: 1 }), 3599)
+	assert.deepEqual(timeOf(new Date(2026, 11, 17, 9, 55, 53)), { h: 9, m: 55, s: 53 })
+	assert.deepEqual(clockValues({ h: 9, m: 55, s: 53 }), {
+		clock_time: '09:55:53',
+		hour_remaining: '04:07',
+		hour_remaining_seconds: '247',
+	})
+	const ids = new Set(variableDefinitions(8).map((d) => d.variableId))
+	for (const key of Object.keys(clockValues(timeOf(new Date())))) assert.ok(ids.has(key), key)
+})
+
+test('parseClock reads Companion\'s time_hms', () => {
+	assert.deepEqual(parseClock('19:38:18'), { h: 19, m: 38, s: 18 })
+	assert.deepEqual(parseClock(' 7:05:09 '), { h: 7, m: 5, s: 9 })
+	assert.equal(parseClock('$NA'), null)
+	assert.equal(parseClock('25:00:00'), null)
+	assert.equal(parseClock(undefined), null)
 })
 
 test('cartCount and deckIds have sensible minimums', () => {
@@ -85,6 +113,16 @@ test('variableValues without the app', () => {
 	assert.equal(values.mutegroup_1, '')
 	assert.equal(values.deck_a_label, 'A: app closed')
 	assert.equal(values.cart_1_label, 'Cart 1')
+})
+
+test('cart keys take the cartwall colour', () => {
+	assert.deepEqual(cartKeyColors({ title: 'Jingle', color: 'teal', playing: false }), { bg: CART_PALETTE.teal.ready, text: 'white' })
+	assert.deepEqual(cartKeyColors({ title: 'Jingle', color: 'teal', playing: true }), { bg: CART_PALETTE.teal.playing, text: 'black' })
+	// An app before 3.3.0 sends no colour; an unknown one falls back to grey too
+	assert.deepEqual(cartKeyColors({ title: 'Bed', playing: false }), { bg: CART_PALETTE.grey.ready, text: 'white' })
+	assert.deepEqual(cartKeyColors({ title: 'Bed', color: 'pink', playing: true }), { bg: CART_PALETTE.grey.playing, text: 'black' })
+	assert.equal(cartKeyColors({ title: '', color: 'red', playing: false }), null)
+	assert.equal(cartKeyColors(null), null)
 })
 
 test('changedValues', () => {

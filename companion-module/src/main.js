@@ -3,7 +3,17 @@ const { ApiError, BridgeClient } = require('./api')
 const { getActionDefinitions } = require('./actions')
 const { getFeedbackDefinitions } = require('./feedbacks')
 const { getPresetDefinitions } = require('./presets')
-const { cartCount, changedValues, deckIds, variableDefinitions, variableValues } = require('./state')
+const {
+	cartCount,
+	changedValues,
+	clockValues,
+	deckIds,
+	parseClock,
+	secondsToHour,
+	timeOf,
+	variableDefinitions,
+	variableValues,
+} = require('./state')
 
 const DEFAULT_POLL_MS = 500
 /** Named scenes change rarely: read them again this often. */
@@ -18,6 +28,10 @@ class MixItPlayItInstance extends InstanceBase {
 		this.scenes = []
 		this.scenesReadAt = 0
 		this.timer = null
+		this.clockTimer = null
+		this.clock = {} // clock values Companion has
+		this.hourLeft = null // seconds to the whole hour, for the feedback
+		this.ticking = false
 		this.polling = false
 		this.lastProblem = ''
 	}
@@ -74,12 +88,16 @@ class MixItPlayItInstance extends InstanceBase {
 		this.updateStatus(InstanceStatus.Connecting)
 		const interval = Math.max(200, Number(this.config && this.config.pollInterval) || DEFAULT_POLL_MS)
 		this.timer = setInterval(() => this.poll(), interval)
+		// The clock runs on its own, also while the app cannot be reached
+		this.clockTimer = setInterval(() => this.tickClock(), 200)
 		this.poll()
 	}
 
 	stop() {
 		if (this.timer) clearInterval(this.timer)
+		if (this.clockTimer) clearInterval(this.clockTimer)
 		this.timer = null
+		this.clockTimer = null
 	}
 
 	/** Reads the bridge and the app's playout, and updates variables and feedbacks. */
@@ -121,6 +139,30 @@ class MixItPlayItInstance extends InstanceBase {
 		}
 	}
 
+	/** Time of day and the countdown to the hour, sent when the second changes. */
+	async tickClock() {
+		if (!this.layout || this.ticking) return // variables not defined yet, or still busy
+		this.ticking = true
+		try {
+			// Companion's own clock: this process may run on UTC (see parseClock)
+			let time = null
+			try {
+				time = parseClock(await this.parseVariablesInString('$(internal:time_hms)'))
+			} catch {
+				time = null
+			}
+			time = time || timeOf(new Date())
+			const changed = changedValues(this.clock, clockValues(time))
+			this.hourLeft = secondsToHour(time)
+			if (Object.keys(changed).length === 0) return
+			this.clock = { ...this.clock, ...changed }
+			this.setVariableValues(changed)
+			this.checkFeedbacks('hour_ending')
+		} finally {
+			this.ticking = false
+		}
+	}
+
 	/** Status and log line, only when they change (the poll runs twice a second). */
 	problem(status, message) {
 		const key = `${status}:${message}`
@@ -154,6 +196,7 @@ class MixItPlayItInstance extends InstanceBase {
 			this.setVariableDefinitions(variableDefinitions(carts))
 			this.setPresetDefinitions(getPresetDefinitions(this.label, { decks, carts, scenes: this.scenes }))
 			this.values = {} // new definitions: send every value again
+			this.clock = {}
 		}
 		const values = variableValues(status, playout, carts)
 		const changed = changedValues(this.values, values)

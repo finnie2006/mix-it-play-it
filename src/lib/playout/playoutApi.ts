@@ -1,4 +1,4 @@
-import { DECK_IDS, DeckId } from '@/lib/playout/model';
+import { CartColor, DECK_IDS, DeckId } from '@/lib/playout/model';
 import type { PlayoutSnapshot } from '@/services/playout/playoutService';
 import { RemoteCommandResult, RemoteControllable, runRemoteCommand } from './remoteCommands';
 
@@ -94,6 +94,8 @@ export interface PlayoutApiCart {
   number: number;
   title: string;
   playing: boolean;
+  /** Its colour on the cartwall, so Stream Deck buttons can match. */
+  color: CartColor;
   /** Whole seconds left while it plays. */
   remaining: number | null;
 }
@@ -131,6 +133,7 @@ export function buildPlayoutApiState(
       number: index + 1,
       title: cart.slot.track ? cart.slot.label || cart.slot.track.title : '',
       playing: cart.playing,
+      color: cart.slot.color ?? 'grey',
       remaining: cart.playing ? secondsLeft(cart.position, cart.end) : null,
     })),
   };

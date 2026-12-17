@@ -7,6 +7,7 @@ const {
 	findDeck,
 	findCart,
 	cartStatus,
+	cartKeyColors,
 	deckEnding,
 	muteGroupActive,
 } = require('./state')
@@ -77,6 +78,18 @@ function getFeedbackDefinitions(self) {
 			defaultStyle: { bgcolor: colors.blue, color: colors.white },
 			options: [deckOption],
 			callback: (fb) => String(playout()?.next || '').toUpperCase() === fb.options.deck,
+		},
+		cart_color: {
+			type: 'advanced',
+			name: 'Cart: colours as on the cartwall',
+			description:
+				'The cart\'s colour from the cartwall: darker while loaded, bright while it plays. An empty cart keeps the button\'s own style.',
+			options: [cartOption],
+			callback: (fb) => {
+				const key = cartKeyColors(findCart(playout(), fb.options.number))
+				if (!key) return {}
+				return { bgcolor: combineRgb(...key.bg), color: key.text === 'black' ? colors.black : colors.white }
+			},
 		},
 		cart_status: {
 			type: 'boolean',
@@ -154,6 +167,14 @@ function getFeedbackDefinitions(self) {
 				},
 			],
 			callback: (fb) => muteGroupActive(status(), Number(fb.options.group)) === true,
+		},
+		hour_ending: {
+			type: 'boolean',
+			name: 'Clock: whole hour coming up',
+			description: 'At most this many seconds to the next whole hour (Companion\'s clock)',
+			defaultStyle: { bgcolor: colors.red, color: colors.white },
+			options: [{ type: 'number', id: 'seconds', label: 'Seconds before the hour', default: 10, min: 1, max: 3599 }],
+			callback: (fb) => self.hourLeft !== null && self.hourLeft <= fb.options.seconds,
 		},
 		app: {
 			type: 'boolean',

@@ -14,6 +14,31 @@ const MIN_CARTS = 8
 const MAX_CARTS = 99
 const MUTE_GROUPS = 4
 
+/**
+ * The cartwall's colours (Mix It Play It's cartColors, OKLCH) as RGB for Stream Deck keys:
+ * loaded a mid tone with white text, playing the bright accent with black text.
+ */
+const CART_PALETTE = {
+	grey: { ready: [68, 72, 77], playing: [185, 190, 196] },
+	red: { ready: [150, 61, 58], playing: [255, 149, 141] },
+	orange: { ready: [143, 71, 0], playing: [247, 160, 98] },
+	yellow: { ready: [120, 89, 0], playing: [216, 179, 73] },
+	green: { ready: [25, 112, 55], playing: [118, 207, 138] },
+	teal: { ready: [0, 114, 109], playing: [33, 209, 202] },
+	blue: { ready: [26, 96, 158], playing: [115, 189, 255] },
+	purple: { ready: [110, 73, 147], playing: [203, 161, 250] },
+}
+
+/**
+ * The key colours of a cart as on the cartwall: { bg: [r, g, b], text: 'white' | 'black' }, or null
+ * for an empty cart (the button keeps its own style). Before 3.3.0 the app sent no colour: grey.
+ */
+function cartKeyColors(cart) {
+	if (!cart || !cart.title) return null
+	const palette = CART_PALETTE[cart.color] || CART_PALETTE.grey
+	return cart.playing ? { bg: palette.playing, text: 'black' } : { bg: palette.ready, text: 'white' }
+}
+
 /** "3:07"; empty without a known time. */
 function formatRemaining(seconds) {
 	if (typeof seconds !== 'number' || !Number.isFinite(seconds)) return ''
@@ -51,8 +76,45 @@ function deckIds(playout) {
 	return DECK_IDS.filter((id) => ids.includes(id))
 }
 
+const pad2 = (n) => String(n).padStart(2, '0')
+
+/** { h, m, s } of a Date in this process's time zone. */
+function timeOf(date) {
+	return { h: date.getHours(), m: date.getMinutes(), s: date.getSeconds() }
+}
+
+/**
+ * { h, m, s } from Companion's own clock, $(internal:time_hms) ("19:38:18"); null when it is not
+ * one. Companion may start modules without the computer's time zone (they then run on UTC), its
+ * own variables have the right local time.
+ */
+function parseClock(text) {
+	const match = /^\s*(\d{1,2}):(\d{2}):(\d{2})\s*$/.exec(String(text || ''))
+	if (!match) return null
+	const [h, m, s] = match.slice(1).map(Number)
+	return h < 24 && m < 60 && s < 60 ? { h, m, s } : null
+}
+
+/** Seconds until the next whole hour, 0 at the hour itself (then 3599, 3598, ...). */
+function secondsToHour({ m, s }) {
+	return (3600 - (m * 60 + s)) % 3600
+}
+
+/** Time of day and the countdown to the next hour. */
+function clockValues(time) {
+	const left = secondsToHour(time)
+	return {
+		clock_time: `${pad2(time.h)}:${pad2(time.m)}:${pad2(time.s)}`,
+		hour_remaining: `${pad2(Math.floor(left / 60))}:${pad2(left % 60)}`,
+		hour_remaining_seconds: String(left),
+	}
+}
+
 function variableDefinitions(carts) {
 	const defs = [
+		{ variableId: 'clock_time', name: 'Time of day (HH:MM:SS, Companion\'s clock)' },
+		{ variableId: 'hour_remaining', name: 'Time to the next whole hour (MM:SS)' },
+		{ variableId: 'hour_remaining_seconds', name: 'Seconds to the next whole hour' },
 		{ variableId: 'app', name: 'App running (1/0)' },
 		{ variableId: 'on_air', name: 'On air: a microphone is open (1/0)' },
 		{ variableId: 'speakers_muted', name: 'Studio speakers muted (1/0)' },
@@ -84,6 +146,7 @@ function variableDefinitions(carts) {
 			{ variableId: `cart_${n}_title`, name: `Cart ${n}: name` },
 			{ variableId: `cart_${n}_label`, name: `Cart ${n}: name for a button, or "Cart ${n}"` },
 			{ variableId: `cart_${n}_remaining`, name: `Cart ${n}: time left while it plays` },
+			{ variableId: `cart_${n}_color`, name: `Cart ${n}: colour on the cartwall` },
 		)
 	}
 	return defs
@@ -133,6 +196,7 @@ function variableValues(status, playout, carts) {
 		values[`cart_${n}_title`] = cart ? String(cart.title || '') : ''
 		values[`cart_${n}_label`] = (cart && cart.title) || `Cart ${n}`
 		values[`cart_${n}_remaining`] = cart ? formatRemaining(cart.remaining) : ''
+		values[`cart_${n}_color`] = cart ? String(cart.color || 'grey') : ''
 	}
 	return values
 }
@@ -165,7 +229,13 @@ module.exports = {
 	MIN_CARTS,
 	MAX_CARTS,
 	MUTE_GROUPS,
+	CART_PALETTE,
+	cartKeyColors,
 	muteGroupActive,
+	timeOf,
+	parseClock,
+	secondsToHour,
+	clockValues,
 	formatRemaining,
 	findDeck,
 	findCart,

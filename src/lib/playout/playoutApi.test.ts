@@ -89,7 +89,7 @@ describe('playout API state', () => {
         B: { status: 'empty', item: null, position: 0, fading: false },
       } as never,
       carts: [
-        { slot: { track: { title: 'Jingle' }, label: '' }, playing: true, position: 1, end: 4.5 },
+        { slot: { track: { title: 'Jingle' }, label: '', color: 'teal' }, playing: true, position: 1, end: 4.5 },
         { slot: {}, playing: false, position: 0 },
       ] as never,
     }, 'B');
@@ -101,8 +101,8 @@ describe('playout API state', () => {
         { id: 'B', status: 'empty', title: '', artist: '', remaining: null, fading: false },
       ],
       carts: [
-        { number: 1, title: 'Jingle', playing: true, remaining: 4 },
-        { number: 2, title: '', playing: false, remaining: null },
+        { number: 1, title: 'Jingle', playing: true, color: 'teal', remaining: 4 },
+        { number: 2, title: '', playing: false, color: 'grey', remaining: null },
       ],
     });
   });

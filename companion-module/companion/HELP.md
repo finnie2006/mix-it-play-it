@@ -20,8 +20,10 @@ Drag ready-made buttons from **Presets → Mix It Play It**:
 
 - **Players**: play/pause with the time left (green loaded, red playing, yellow the last 10 seconds, orange paused),
   title, fade, stop, Next and Automation
-- **Carts**: one button per cart with its name and time left, and Stop all carts
-- **Studio**: on air light, speakers muted, silence alarm, app and mixer status
+- **Carts**: one button per cart with its name and time left, in the cart's colour from the cartwall (darker
+  while loaded, bright while it plays), and Stop all carts
+- **Studio**: countdown to the whole hour (orange the last minute, red the last 10 seconds), time of day,
+  on air light, speakers muted, silence alarm, app and mixer status
 - **Mute groups**: mute groups 1-4 of the mixer, red while active
 - **Scenes**: the mixer's named scenes
 
@@ -39,8 +41,10 @@ A button the app refuses (for example *Nothing is loaded in player B*) is writte
 
 ### Feedbacks
 
-Player status, player ending soon, player fading, player that Next starts, cart status, automation on, on air,
-speakers muted, silence alarm, mixer connected, scene loaded, mute group active, app running.
+Player status, player ending soon, player fading, player that Next starts, cart status, cart colours as on the cartwall,
+automation on, on air,
+speakers muted, silence alarm, mixer connected, scene loaded, mute group active, whole hour coming up,
+app running.
 
 ### Variables
 
@@ -54,10 +58,16 @@ speakers muted, silence alarm, mixer connected, scene loaded, mute group active,
 | `automation` | `1` while automation is on |
 | `cart_1`, `cart_1_title`, `cart_1_remaining` | `playing`, `ready` or `empty`; its name; time left while it plays |
 | `cart_1_label` | Its name for a button, or `Cart 1` |
+| `cart_1_color` | Its colour on the cartwall (`grey`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`) |
 | `on_air`, `speakers_muted`, `silence`, `mixer`, `app` | `1` or `0` |
 | `scene`, `scene_number` | The mixer's current scene |
 | `mutegroup_1` … `mutegroup_4` | `1` active, `0` off |
+| `hour_remaining`, `hour_remaining_seconds` | Time to the next whole hour, `04:07` and in seconds |
+| `clock_time` | Time of day, `09:55:53` |
 
-Mute groups need Mix It Play It 3.2.0 or later.
+The clock and the countdown use Companion's own clock (`$(internal:time_hms)`), in the time zone of the
+computer Companion runs on, and keep running while the app is closed.
+
+Mute groups need Mix It Play It 3.2.0 or later, cart colours 3.3.0 or later (before that, carts are grey).
 
 Use them as `$(label:deck_a_remaining)`, where *label* is the name of this connection.
