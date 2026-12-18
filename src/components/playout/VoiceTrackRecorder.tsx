@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Circle, Mic, Square } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Circle, Square } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -25,6 +25,8 @@ interface Recording {
 }
 
 interface VoiceTrackRecorderProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   /** Called with the new playlist item, to open it in the voice track editor. */
   onRecorded?: (item: PlaylistItem) => void;
 }
@@ -33,10 +35,9 @@ interface VoiceTrackRecorderProps {
  * Records a voice track from the chosen input as WAV (exact length from the first byte,
  * which the players need for their countdowns) and puts it in the playlist.
  */
-export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecorded }) => {
+export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ open, onOpenChange: setOpen, onRecorded }) => {
   const t = useT();
   const playout = usePlayout();
-  const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<'next' | 'end'>('next');
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -45,7 +46,6 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
   const [saving, setSaving] = useState(false);
   const capture = useRef<{ capture: Capture; startedAt: number } | null>(null);
   const { toast } = useToast();
-  const desktop = !!window.electronAPI?.broadcast;
 
   const discard = useCallback(() => {
     setResult(previous => {
@@ -138,16 +138,6 @@ export const VoiceTrackRecorder: React.FC<VoiceTrackRecorderProps> = ({ onRecord
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          disabled={!desktop}
-          title={desktop ? t('voiceRec.recordAVoiceTrack') : t('voiceRec.voiceTracksNeedTheDesktop')}
-          className="flex items-center gap-1 rounded px-2 py-1 text-sm text-muted hover:bg-raise-2 hover:text-ink disabled:opacity-40"
-        >
-          <Mic size={15} />{' '}{t('ui.voiceTrack')}
-        </button>
-      </DialogTrigger>
       <DialogContent className="max-w-lg border-rule bg-paper-2 text-ink">
         <DialogHeader>
           <DialogTitle>{t('voiceRec.recordAVoiceTrack')}</DialogTitle>

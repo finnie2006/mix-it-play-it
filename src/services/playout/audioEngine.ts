@@ -268,6 +268,9 @@ export class Voice {
   private wantPlaying = false;
   /** A failure of what is loaded was reported (once is enough). */
   private failed = false;
+  /** Started with a delay (a bed's intro): counts as playing; position counts up to cue in. */
+  private introTimer: ReturnType<typeof setTimeout> | undefined;
+  private introEndsAt: number | null = null;
 
   constructor(readonly deviceId: string, channelOffset: number, private readonly events: VoiceEvents) {
     this.element = new Audio();
@@ -364,9 +367,15 @@ export class Voice {
   get loaded() { return this.loadedUrl !== null; }
   /** A stream that is (re)connecting counts as playing: it holds the air. */
   get playing() {
+    if (this.introEndsAt !== null) return true;
     return (!this.element.paused && !this.element.ended) || (this.live && this.wantPlaying && (this.liveConnecting || this.liveRetryPending));
   }
-  get position() { return (this.live ? this.liveOffset : 0) + (this.element.currentTime || 0); }
+  get position() {
+    if (this.introEndsAt !== null) return (this.cues.cueIn ?? 0) - Math.max(0, this.introEndsAt - performance.now()) / 1000;
+    return (this.live ? this.liveOffset : 0) + (this.element.currentTime || 0);
+  }
+  /** Waiting out an intro: the audio itself has not started yet. */
+  get inIntro() { return this.introEndsAt !== null; }
   get isLive() { return this.live; }
   /** The output itself runs (a position that stands still is then the file's doing). */
   get outputRunning() { return this.ctx.state === 'running'; }
@@ -380,6 +389,40 @@ export class Voice {
   private clearTimers() {
     clearTimeout(this.stopTimer);
     clearTimeout(this.endTimer);
+    this.clearIntro();
+  }
+
+  private clearIntro() {
+    clearTimeout(this.introTimer);
+    this.introTimer = undefined;
+    if (this.introEndsAt === null) return;
+    this.introEndsAt = null;
+    this.events.onChange();
+  }
+
+  /**
+   * Starts from cue in after `seconds` (under a bed's intro). Meanwhile it counts as
+   * playing and its position counts up to cue in; pause, stop or a new play cancel it.
+   */
+  playAfter(seconds: number) {
+    if (!this.loadedUrl || this.live || seconds <= 0) return this.play(true);
+    this.clearTimers();
+    this.failed = false;
+    this.element.currentTime = this.cues.cueIn ?? 0;
+    this.retimeIntro(seconds);
+    return Promise.resolve();
+  }
+
+  /** Moves the end of a running intro to `seconds` from now (to stay in step with the bed). */
+  retimeIntro(seconds: number) {
+    clearTimeout(this.introTimer);
+    this.introEndsAt = performance.now() + Math.max(0, seconds) * 1000;
+    this.introTimer = setTimeout(() => {
+      this.introTimer = undefined;
+      this.introEndsAt = null;
+      void this.play(true);
+    }, Math.max(0, seconds) * 1000);
+    this.events.onChange();
   }
 
   /** Fade in (when starting at cue in), fade out before cue out, and the stop at cue out. */
@@ -618,12 +661,12 @@ export class Voice {
     this.events.onChange();
   }
 
-  /** Loudness correction in dB (0 = as recorded). Ramps briefly so a change never clicks. */
-  setTrim(db: number) {
+  /** Loudness correction in dB (0 = as recorded). Ramps (briefly by default) so a change never clicks. */
+  setTrim(db: number, seconds = 0.05) {
     const now = this.ctx.currentTime;
     this.trim.gain.cancelScheduledValues(now);
     this.trim.gain.setValueAtTime(this.trim.gain.value, now);
-    this.trim.gain.linearRampToValueAtTime(Math.pow(10, db / 20), now + 0.05);
+    this.trim.gain.linearRampToValueAtTime(Math.pow(10, db / 20), now + Math.max(0.01, seconds));
   }
 
   /**

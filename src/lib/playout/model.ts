@@ -163,7 +163,26 @@ export interface NewsSource {
   play?: { enabled: boolean; minute: number; mode: FixedMode };
   /** Too old when a fixed time (or the hour) comes: leave it out instead of playing it. */
   skipWhenOld?: boolean;
+  /** Optional: a music bed under it, looped on the same player, faded out when it ends. */
+  bed?: NewsBed;
 }
+
+/** A bed under a news item: a looped file at a lower level. */
+export interface NewsBed {
+  enabled: boolean;
+  path: string;
+  /** Level of the bed under the news in dB, relative to its loudness-corrected level (negative). */
+  gainDb: number;
+  /**
+   * Where in the bed the news comes in (seconds from its cue in). 0: they start together.
+   * Before that the bed plays at full level, as an intro; then it drops to `gainDb`.
+   */
+  newsAt: number;
+}
+
+export const MAX_BED_INTRO_SECONDS = 120;
+
+export const DEFAULT_BED_GAIN_DB = -14;
 
 /** The last time it was this minute of the hour (ms). */
 export const lastHourlyTime = (minute: number, now: number) => {
@@ -663,6 +682,14 @@ const newsFromStored = (raw: Partial<NewsSource> | null | undefined): NewsSource
         }
       : undefined,
     skipWhenOld: raw.skipWhenOld === true || undefined,
+    bed: raw.bed && typeof raw.bed === 'object'
+      ? {
+          enabled: bool(raw.bed.enabled, false),
+          path: text(raw.bed.path, ''),
+          gainDb: Math.round(finite(raw.bed.gainDb, DEFAULT_BED_GAIN_DB, -40, 0)),
+          newsAt: Math.round(finite(raw.bed.newsAt, 0, 0, MAX_BED_INTRO_SECONDS) * 100) / 100,
+        }
+      : undefined,
   }];
 };
 

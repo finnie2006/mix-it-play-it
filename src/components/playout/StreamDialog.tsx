@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Radio } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,9 +15,8 @@ const SILENCE_CHOICES = [0, 10, 15, 30, 60];
  * Adds an internet stream to the playlist, for example a programme relayed from another
  * station. It plays live for its planned length and then hands over to the next item.
  */
-export const StreamDialog: React.FC<{ className?: string }> = ({ className }) => {
+export const StreamDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange: setOpen }) => {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [length, setLength] = useState('1:00:00');
@@ -38,11 +36,6 @@ export const StreamDialog: React.FC<{ className?: string }> = ({ className }) =>
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button type="button" className={className} title={t('stream.buttonTitle')}>
-          <Radio size={16} /> {t('stream.button')}
-        </button>
-      </DialogTrigger>
       <DialogContent className="max-w-lg border-rule bg-paper-2 text-ink">
         <DialogHeader>
           <DialogTitle>{t('stream.title')}</DialogTitle>

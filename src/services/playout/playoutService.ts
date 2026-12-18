@@ -193,6 +193,10 @@ const NEWS_RETRY_SOON_MS = 10 * 60 * 1000;
 const NEWS_RETRY_LATER_MS = 5 * 60 * 1000;
 /** A news source that plays every hour is put in the playlist this long before its time. */
 const NEWS_INSERT_MS = 20_000;
+/** A bed under the news fades out over this long when the news ends or is stopped. */
+const BED_FADE_SECONDS = 2.5;
+/** …and drops from its intro level to its level under the news over this long. */
+const BED_DROP_SECONDS = 0.6;
 /** Audio outputs are looked at this often (and whenever the browser reports a change). */
 const OUTPUT_CHECK_MS = 5000;
 const OUTPUT_SETTLE_MS = 500;
@@ -410,6 +414,10 @@ export class PlayoutService {
   private keepResume = false;
   private newsCheckedAt = 0;
   private newsChecking = false;
+  /** Beds under the news, per player: the item they belong to. */
+  private beds = new Map<DeckId, { itemId: string; voice: Voice; dropTimer?: ReturnType<typeof setTimeout> }>();
+  /** Players whose bed is being made (creating a voice takes a moment). */
+  private bedsStarting = new Set<DeckId>();
 
   constructor() {
     this.settings = this.load();
@@ -1296,7 +1304,8 @@ export class PlayoutService {
     });
     this.stoppedByHand = false;
     this.goneOnAir(id, next);
-    void incoming.play().then(() => {
+    const intro = this.introFor(id, next, incoming);
+    void (intro > 0 ? incoming.playAfter(intro) : incoming.play()).then(() => {
       this.applyDucking();
       this.notify();
     });
@@ -1339,7 +1348,8 @@ export class PlayoutService {
     if (!voice || voice.playing || this.deckItem(id)?.id !== item.id) return;
     this.decks[id].started = true;
     this.decks[id].fading = false;
-    await voice.play();
+    const intro = this.introFor(id, item);
+    await (intro > 0 ? voice.playAfter(intro) : voice.play());
     if (voice.playing) {
       this.stoppedByHand = false;
       this.goneOnAir(id, item);
@@ -1484,8 +1494,9 @@ export class PlayoutService {
   deckLevels(id: DeckId): [number, number] {
     const runtime = this.decks[id];
     const levels: [number, number] = runtime.slot.voice?.levels() ?? [0, 0];
-    for (const tail of runtime.tails) {
-      const [l, r] = tail.levels();
+    const bed = this.beds.get(id)?.voice;
+    for (const voice of bed ? [...runtime.tails, bed] : runtime.tails) {
+      const [l, r] = voice.levels();
       levels[0] = Math.max(levels[0], l);
       levels[1] = Math.max(levels[1], r);
     }
@@ -1587,6 +1598,7 @@ export class PlayoutService {
     const seconds = this.settings.fadeOutSeconds;
     // The outgoing item of a one-player hand-over fades along
     for (const tail of runtime.tails) void tail.fadeOut(seconds);
+    this.syncBeds();
     await voice.fadeOut(seconds);
     // Interrupted (played again, stopped or reloaded meanwhile)?
     if (!runtime.fading || runtime.slot.voice !== voice || this.settings.deckItems[id] !== itemId) return;
@@ -1780,6 +1792,7 @@ export class PlayoutService {
     this.checkSchedule(now);
     this.checkDeadAir(now);
     this.checkStalled(now);
+    this.syncBeds();
     if (now - this.newsCheckedAt >= NEWS_CHECK_MS) {
       this.newsCheckedAt = now;
       void this.checkNews(now);
@@ -1903,6 +1916,11 @@ export class PlayoutService {
         runtime.tails.delete(tail);
         runtime.voiceTails.delete(tail);
         tail.dispose();
+      }
+      const bed = this.beds.get(id);
+      if (bed && lost.has(bed.voice.deviceId)) {
+        this.beds.delete(id);
+        bed.voice.dispose();
       }
       if (gone(runtime.standby)) {
         runtime.standby.dispose();
@@ -2075,6 +2093,162 @@ export class PlayoutService {
       runtime.slot.voice?.setDuck(voiceOnAir && !isVoice ? duck : 0);
       for (const tail of runtime.tails) tail.setDuck(voiceOnAir && !runtime.voiceTails.has(tail) ? duck : 0);
     }
+    this.syncBeds();
+  }
+
+  // ---------- broadcast: beds under the news ----------
+
+  /** The bed set for this item's news source, if it has one. */
+  private bedFor(item: PlaylistItem | null): { path: string; gainDb: number; newsAt: number } | null {
+    if (!item?.path) return null;
+    const bed = this.settings.broadcast.news.find(s => s.path === item.path && s.bed?.enabled && s.bed.path)?.bed;
+    return bed ? { path: bed.path, gainDb: bed.gainDb, newsAt: bed.newsAt } : null;
+  }
+
+  /** Seconds of bed before this item comes in, when it starts from the top now (0: none). */
+  private introFor(id: DeckId, item: PlaylistItem, voice = this.decks[id].slot.voice): number {
+    const bed = this.bedFor(item);
+    if (!bed || bed.newsAt <= 0 || !voice || voice.isLive) return 0;
+    // Resuming halfway (after a pause or a crash) goes on without the intro
+    return voice.position <= (this.getCues(item).cueIn ?? 0) + 0.05 ? bed.newsAt : 0;
+  }
+
+  private endBed(id: DeckId, seconds: number) {
+    const bed = this.beds.get(id);
+    if (!bed) return;
+    this.beds.delete(id);
+    clearTimeout(bed.dropTimer);
+    void bed.voice.fadeOut(seconds).then(() => bed.voice.dispose());
+  }
+
+  /**
+   * Keeps each player's bed in step with its news item: it starts when the news plays,
+   * pauses with it, and fades out when the news ends, is stopped or faded, or hands over.
+   * Called after every change on the players, and on the broadcast tick.
+   */
+  private syncBeds() {
+    for (const id of DECK_IDS) {
+      const runtime = this.decks[id];
+      const item = this.deckItem(id);
+      const playing = !!runtime.slot.voice?.playing && !runtime.fading;
+      const live = item && !item.played ? item : null;
+      const bed = this.beds.get(id);
+      if (bed) {
+        const deckVoice = runtime.slot.voice;
+        // Paused (or stopped) during the intro: it starts over from the top next time
+        const introBroken = !playing && !!live && !!deckVoice && deckVoice.position <= (this.getCues(live).cueIn ?? 0) + 0.05;
+        if (bed.itemId !== live?.id || runtime.fading || !runtime.started || introBroken) {
+          this.endBed(id, runtime.fading ? this.settings.fadeOutSeconds : introBroken ? 0.1 : BED_FADE_SECONDS);
+        } else if (playing && !bed.voice.playing) {
+          void bed.voice.play();
+        } else if (!playing && bed.voice.playing) {
+          void bed.voice.pause();
+        }
+        continue;
+      }
+      if (playing && live && !this.bedsStarting.has(id)) {
+        const wanted = this.bedFor(live);
+        if (wanted) void this.startBed(id, live.id, wanted);
+      }
+    }
+  }
+
+  private async startBed(id: DeckId, itemId: string, bed: { path: string; gainDb: number; newsAt: number }) {
+    const track = tracksFromPaths([bed.path])[0];
+    const url = trackUrl(track);
+    if (!url) return;
+    this.bedsStarting.add(id);
+    let voice: Voice | null = null;
+    try {
+      voice = await createVoice(this.settings.decks[id].output, {
+        onEnded: () => {},
+        onError: message => {
+          const current = this.beds.get(id);
+          if (current?.voice !== voice) return;
+          this.beds.delete(id);
+          voice?.dispose();
+          this.note(`News bed could not play: ${message}`);
+          this.notify();
+        },
+        onChange: () => {},
+      });
+    } catch (error) {
+      console.warn('News bed: no output', error);
+    } finally {
+      this.bedsStarting.delete(id);
+    }
+    if (!voice) return;
+    // Still wanted now that the voice is there?
+    const item = this.deckItem(id);
+    if (item?.id !== itemId || item.played || this.beds.has(id) || !this.decks[id].slot.voice?.playing || this.decks[id].fading) {
+      voice.dispose();
+      return;
+    }
+    const cues = this.getCues(track);
+    voice.load(url, cues);
+    voice.loop = true;
+    const deckVoice = this.decks[id].slot.voice!;
+    // An intro plays at full level, then the bed drops under the news
+    const intro = deckVoice.inIntro;
+    voice.setTrim(this.trimFor(track) + (intro ? 0 : bed.gainDb));
+    const entry: { itemId: string; voice: Voice; dropTimer?: ReturnType<typeof setTimeout> } = { itemId, voice };
+    this.beds.set(id, entry);
+    await voice.play(true);
+    if (this.beds.get(id) !== entry) return;
+    if (intro && deckVoice.inIntro) {
+      // The bed took a moment to start: the news comes in at its point in the bed
+      const left = Math.max(0, bed.newsAt - (voice.position - (cues.cueIn ?? 0)));
+      deckVoice.retimeIntro(left);
+      entry.dropTimer = setTimeout(() => voice.setTrim(this.trimFor(track) + bed.gainDb, BED_DROP_SECONDS), left * 1000);
+    } else if (intro) {
+      voice.setTrim(this.trimFor(track) + bed.gainDb, BED_DROP_SECONDS);
+    }
+    this.notify();
+  }
+
+  /**
+   * Pre-listens a news bed on the preview output: the bed from `from` seconds (from its
+   * cue in), at full level, and the news coming in at `newsAt` with the bed dropping to
+   * `gainDb`. Uses the given, possibly unsaved, settings.
+   */
+  async previewNewsBed(bedPath: string, newsPath: string, newsAt: number, gainDb: number, from = 0) {
+    await this.stopPreviewNext();
+    const [bedVoice, newsVoice] = await Promise.all([this.previewVoice(), this.previewNextVoice()]);
+    if (!bedVoice || !newsVoice) return;
+    const [bedTrack, newsTrack] = tracksFromPaths([bedPath, newsPath]);
+    const bedUrl = trackUrl(bedTrack);
+    const newsUrl = trackUrl(newsTrack);
+    if (!bedUrl || !newsUrl) {
+      this.preview.error = 'File is not available';
+      this.notify();
+      return;
+    }
+    const bedCues = this.getCues(bedTrack);
+    const newsCues = this.getCues(newsTrack);
+    const bedIn = bedCues.cueIn ?? 0;
+    const start = Math.min(from, newsAt);
+    this.preview.track = bedTrack;
+    this.preview.withCues = true;
+    this.preview.error = undefined;
+    bedVoice.load(bedUrl, bedCues);
+    bedVoice.loop = true;
+    this.previewNext.track = newsTrack;
+    newsVoice.load(newsUrl, newsCues);
+    newsVoice.setTrim(this.trimFor(newsTrack));
+    const level = this.trimFor(bedTrack);
+    bedVoice.setTrim(level + (from >= newsAt ? gainDb : 0));
+    bedVoice.seek(bedIn + start);
+    await bedVoice.play();
+    const wait = Math.max(0, newsAt - start);
+    const timer = setTimeout(() => {
+      if (this.previewNext.timer !== timer) return;
+      this.previewNext.timer = undefined;
+      bedVoice.setTrim(level + gainDb, BED_DROP_SECONDS);
+      if (from > newsAt) newsVoice.seek((newsCues.cueIn ?? 0) + from - newsAt);
+      void newsVoice.play(from <= newsAt).then(() => this.notify());
+    }, wait * 1000);
+    this.previewNext.timer = timer;
+    this.notify();
   }
 
   // ---------- broadcast: news ----------
@@ -2989,6 +3163,8 @@ export class PlayoutService {
     this.previewNext.timer = undefined;
     this.clearPreviewThird();
     this.preview.slot.voice?.setDuck(0);
+    // A news bed pre-listen loops and lowers the bed: a next pre-listen plays it plainly
+    if (this.preview.slot.voice) this.preview.slot.voice.loop = false;
     await Promise.all([this.previewNext.slot.voice?.pause(), this.previewThird.slot.voice?.pause()]);
     this.previewNext.track = null;
   }

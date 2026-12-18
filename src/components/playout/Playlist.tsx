@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, Clock, Crosshair, Eraser, Link2, ListMusic, Mic, MoreHorizontal, Newspaper, Play, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowDownToLine, ArrowUp, ChevronDown, Clock, Crosshair, Eraser, Link2, ListMusic, Mic, MoreHorizontal, Music, Newspaper, Play, Plus, Radio, RotateCcw, SlidersHorizontal, Trash2, Undo2, X } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { DeckId, FixedMode, PlaylistItem, PlayoutSettings, PlayoutTrack, formatTime, formatTimeOfDay, parseTimeOfDay } from '@/lib/playout/model';
+import { DeckId, FixedMode, PlaylistItem, PlayoutSettings, PlayoutTrack, formatTime, formatTimeOfDay, parseTimeOfDay, titleFromPath } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
 import type { NewsStatus } from '@/services/playout/playoutService';
 import { dragHasAudio, droppedAudio, pickAudio } from '@/services/playout/pickAudio';
@@ -45,6 +45,12 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
   const [timing, setTiming] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; place: MenuPlace } | null>(null);
   const [moreMenu, setMoreMenu] = useState<MenuPlace | null>(null);
+  const [addMenu, setAddMenu] = useState<MenuPlace | null>(null);
+  const [streamOpen, setStreamOpen] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const desktop = !!window.electronAPI?.broadcast;
+  /** News sources with a file, to put in by hand. */
+  const newsSources = settings.broadcast.news.filter(source => source.path);
   const [chosen, setChosen] = useState<string | null>(null);
   const [onAirInView, setOnAirInView] = useState(true);
   const list = useRef<HTMLOListElement>(null);
@@ -190,7 +196,6 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
             <Switch checked={settings.autoLoadNext} onCheckedChange={checked => playoutService.setAutoLoadNext(checked)} />
             {t('playlist.autoLoad')}
           </label>
-          <VoiceTrackRecorder onRecorded={onEditMix} />
           <button
             type="button"
             onClick={() => playoutService.undoPlaylist()}
@@ -202,7 +207,6 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
             <Undo2 size={16} />
           </button>
           <PlaylistsDialog playlist={playlist} className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink" />
-          <StreamDialog className="flex items-center gap-1 rounded px-2 py-1 text-sm text-ink-2 hover:bg-raise-2 hover:text-ink" />
           <button
             type="button"
             className={ICON_BUTTON}
@@ -230,11 +234,36 @@ export const Playlist: React.FC<PlaylistProps> = ({ settings, deckIds, playingDe
           )}
           <button
             type="button"
-            onClick={() => void addFiles()}
+            onClick={event => {
+              const place = placeBelow(event.currentTarget);
+              setAddMenu(current => (current ? null : place));
+            }}
+            aria-haspopup="menu"
+            aria-expanded={!!addMenu}
             className="flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-on-fill hover:opacity-90"
           >
-            <Plus size={16} /> {t('playlist.addAudio')}
+            <Plus size={16} /> {t('playlist.add')} <ChevronDown size={14} />
           </button>
+          {addMenu && (
+            <RowMenu place={addMenu} label={t('playlist.add')} onClose={() => setAddMenu(null)}>
+              <MenuItem icon={<Music size={14} />} onSelect={() => void addFiles()}>
+                {t('playlist.addFiles')}
+              </MenuItem>
+              {newsSources.map(source => (
+                <MenuItem key={source.id} icon={<Newspaper size={14} />} onSelect={() => playoutService.addNewsToPlaylist(source.id)}>
+                  {source.name || titleFromPath(source.path)}
+                </MenuItem>
+              ))}
+              <MenuItem icon={<Radio size={14} />} onSelect={() => setStreamOpen(true)}>
+                {t('playlist.addStream')}
+              </MenuItem>
+              <MenuItem icon={<Mic size={14} />} disabled={!desktop} onSelect={() => setVoiceOpen(true)}>
+                {t(desktop ? 'playlist.addVoiceTrack' : 'playlist.addVoiceTrackDesktop')}
+              </MenuItem>
+            </RowMenu>
+          )}
+          <StreamDialog open={streamOpen} onOpenChange={setStreamOpen} />
+          <VoiceTrackRecorder open={voiceOpen} onOpenChange={setVoiceOpen} onRecorded={onEditMix} />
         </div>
       </header>
 

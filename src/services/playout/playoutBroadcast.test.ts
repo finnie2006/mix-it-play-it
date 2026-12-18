@@ -15,7 +15,12 @@ class FakeVoice {
   get loaded() { return this.url !== null; }
   load(url: string | null, cues = {}) { this.url = url; this.cues = cues; this.playing = false; this.position = 0; }
   setCues(cues: Record<string, number>) { this.cues = cues; }
-  async play(fromStart = false) { if (fromStart) this.position = 0; this.playing = true; this.position ||= 0.1; }
+  async play(fromStart = false) { if (fromStart) this.position = 0; this.playing = true; this.position ||= 0.1; this.inIntro = false; }
+  inIntro = false;
+  intro = 0;
+  async playAfter(seconds: number) { this.inIntro = true; this.playing = true; this.intro = seconds; }
+  retimeIntro(seconds: number) { this.intro = seconds; }
+  get isLive() { return false; }
   async pause() { this.playing = false; }
   async stop() { this.playing = false; this.position = 0; }
   fadeOut() { return new Promise<void>(resolve => { this.finishFade = () => { this.playing = false; this.position = 0; resolve(); }; }); }
@@ -279,5 +284,93 @@ describe('crash recovery', () => {
     const after = new PlayoutService();
     await after.resumeAfterCrash();
     expect(after.getSnapshot().decks.A.status).toBe('ready');
+  });
+});
+
+describe('bed under the news', () => {
+  const withBed = (service: Service, bed = { enabled: true, path: '/beds/bed.mp3', gainDb: -14, newsAt: 0 }) => {
+    service.updateBroadcast({
+      ...service.getSettings().broadcast,
+      news: [{ id: 'n1', name: 'News', path: '/m/news.mp3', maxAgeMinutes: 20, download: { enabled: false, url: '', minute: 58 }, bed }],
+    });
+  };
+  const bedVoices = () => voices.filter(v => v.url === 'media:/beds/bed.mp3');
+
+  it('loops under the news on its player, pauses with it and fades out when it ends', async () => {
+    const service = makeService('news', 'two');
+    withBed(service);
+    await service.playDeck('A');
+    await vi.waitFor(() => expect(bedVoices()).toHaveLength(1));
+    const bed = bedVoices()[0];
+    expect(bed.playing).toBe(true);
+    expect(bed.loop).toBe(true);
+    expect(bed.trim).toBeLessThanOrEqual(-14 + 12);
+    expect(bed.trim).toBeGreaterThanOrEqual(-14 - 12);
+
+    await service.pauseDeck('A');
+    expect(bed.playing).toBe(false);
+    await service.playDeck('A');
+    expect(bed.playing).toBe(true);
+    expect(bedVoices()).toHaveLength(1);
+
+    const fadeOut = vi.spyOn(bed, 'fadeOut');
+    voiceOf('news').end();
+    expect(fadeOut).toHaveBeenCalled();
+    bed.finishFade();
+    await settle();
+    expect(bed.playing).toBe(false);
+    // Not started again for the next item
+    service.updateBroadcast({ ...service.getSettings().broadcast });
+    await settle();
+    expect(bedVoices()).toHaveLength(1);
+  });
+
+  it('stops with the news when it is stopped by hand', async () => {
+    const service = makeService('news', 'two');
+    withBed(service);
+    await service.playDeck('A');
+    await vi.waitFor(() => expect(bedVoices()).toHaveLength(1));
+    const bed = bedVoices()[0];
+    const fadeOut = vi.spyOn(bed, 'fadeOut');
+    await service.stopDeck('A');
+    expect(fadeOut).toHaveBeenCalled();
+    bed.finishFade();
+    await settle();
+    expect(bed.playing).toBe(false);
+  });
+
+  it('plays no bed under other items, or when it is switched off', async () => {
+    const service = makeService('two', 'news');
+    withBed(service, { enabled: false, path: '/beds/bed.mp3', gainDb: -14, newsAt: 0 });
+    await service.playDeck('A');
+    await service.playDeck('B');
+    await settle();
+    expect(bedVoices()).toHaveLength(0);
+  });
+});
+
+describe('bed intro before the news', () => {
+  it('starts the bed first at full level; the news comes in at its point and the bed drops', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const service = makeService('news', 'two');
+      service.updateBroadcast({
+        ...service.getSettings().broadcast,
+        news: [{ id: 'n1', name: 'News', path: '/m/news.mp3', maxAgeMinutes: 20, download: { enabled: false, url: '', minute: 58 }, bed: { enabled: true, path: '/beds/bed.mp3', gainDb: -14, newsAt: 4.5 } }],
+      });
+      await service.playDeck('A');
+      const news = voiceOf('news');
+      expect(news.inIntro).toBe(true);
+      expect(news.intro).toBe(4.5);
+      await vi.waitFor(() => expect(voices.some(v => v.url === 'media:/beds/bed.mp3' && v.playing)).toBe(true));
+      const bed = voices.find(v => v.url === 'media:/beds/bed.mp3')!;
+      const fullLevel = bed.trim;
+      // In step with the bed once it runs (the stand-in bed is 0.1 s in)
+      await vi.waitFor(() => expect(news.intro).toBeCloseTo(4.4, 5));
+      vi.advanceTimersByTime(4600);
+      expect(bed.trim).toBe(fullLevel - 14);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

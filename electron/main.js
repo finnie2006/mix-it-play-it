@@ -12,7 +12,7 @@ import { registerBackup } from './backupMain.js';
 import { registerUpdater } from './updater.js';
 import { registerDashboardWindow } from './dashboardWindow.js';
 import { mainText, setMainLanguage } from './mainText.js';
-import { appendFileSync, mkdirSync } from 'fs';
+import { appendFileSync, mkdirSync, renameSync, statSync } from 'fs';
 import { spawn } from 'child_process';
 import { createRequire } from 'module';
 import { promises as fsp } from 'fs';
@@ -75,21 +75,62 @@ registerMediaScheme();
 
 // ---------------------------------------------------------------- crash recovery
 
-/** Appends to logs/crash.log in the app data folder; never throws. */
+/** The crash log is set aside (once, as crash.old.log) when it grows past this. */
+const CRASH_LOG_MAX_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Started from a terminal or launcher that has since closed, stdout and stderr are a broken
+ * pipe: every console line then fails with EPIPE. Without a listener that error is uncaught,
+ * the handler below logs it to the console again, which fails again: the main process spins
+ * and the window stops responding. A broken pipe just silences the console.
+ */
+let consoleGone = false;
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on?.('error', error => {
+    if (error?.code === 'EPIPE' || error?.code === 'ERR_STREAM_DESTROYED') consoleGone = true;
+  });
+}
+
+let loggingCrash = false;
+
+/** Appends to logs/crash.log in the app data folder; never throws, never recurses. */
 function logCrash(message) {
+  if (loggingCrash) return;
+  loggingCrash = true;
   const line = `${new Date().toISOString()} ${message}\n`;
-  console.error(line.trim());
+  try {
+    if (!consoleGone) console.error(line.trim());
+  } catch {
+    consoleGone = true;
+  }
   try {
     const dir = join(app.getPath('userData'), 'logs');
     mkdirSync(dir, { recursive: true });
-    appendFileSync(join(dir, 'crash.log'), line);
+    const file = join(dir, 'crash.log');
+    try {
+      if (statSync(file).size > CRASH_LOG_MAX_BYTES) renameSync(file, join(dir, 'crash.old.log'));
+    } catch {
+      // No log yet
+    }
+    appendFileSync(file, line);
   } catch {
     // Logging must never take the app down
+  } finally {
+    loggingCrash = false;
   }
 }
 
+/** A broken console pipe is not worth a log line (and logging it could repeat forever). */
+const isBrokenPipe = error => error?.code === 'EPIPE' || error?.code === 'ERR_STREAM_DESTROYED';
+
 // The main process keeps running on an unexpected error: the bridge and the window stay up
-process.on('uncaughtException', error => logCrash(`Main process error: ${error?.stack ?? error}`));
+process.on('uncaughtException', error => {
+  if (isBrokenPipe(error)) {
+    consoleGone = true;
+    return;
+  }
+  logCrash(`Main process error: ${error?.stack ?? error}`);
+});
 process.on('unhandledRejection', reason => logCrash(`Main process rejection: ${reason?.stack ?? reason}`));
 
 const RELOAD_WINDOW_MS = 60_000;

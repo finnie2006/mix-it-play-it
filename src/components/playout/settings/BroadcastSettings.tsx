@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Download, FileDown, FolderOpen, ListPlus, Newspaper, Plus, Send, Trash2 } from 'lucide-react';
+import { Download, FileDown, FolderOpen, ListPlus, Newspaper, Plus, Send, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { NewsBedEditor } from '../NewsBedEditor';
+import { formatPrecise } from '../waveDraw';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { NativeSelect } from '@/components/ui/native-select';
-import { FixedMode, BroadcastSettings as Settings, DEFAULT_NOW_PLAYING_TEMPLATE, NewsSource, NowPlayingOutput, isStreamUrl, newNewsSource } from '@/lib/playout/model';
+import { FixedMode, BroadcastSettings as Settings, DEFAULT_BED_GAIN_DB, DEFAULT_NOW_PLAYING_TEMPLATE, NewsSource, NowPlayingOutput, isStreamUrl, newNewsSource } from '@/lib/playout/model';
 import { playoutService } from '@/services/playout/playoutService';
 import type { BroadcastStatus, NewsStatus } from '@/services/playout/playoutService';
 import { useT } from '@/i18n/useT';
@@ -57,11 +59,18 @@ const NewsSourceEditor: React.FC<{
   const t = useT();
   const age = status?.ageMinutes ?? null;
   const play = source.play ?? { enabled: false, minute: 0, mode: 'hard' as const };
+  const bed = source.bed ?? { enabled: false, path: '', gainDb: DEFAULT_BED_GAIN_DB, newsAt: 0 };
+  const [editingBed, setEditingBed] = useState(false);
   const badUrl = source.download.enabled && !!source.download.url && !isStreamUrl(source.download.url);
 
   const chooseFile = async () => {
     const [path] = (await window.electronAPI?.playout?.pickFiles(false)) ?? [];
     if (path) onChange({ path });
+  };
+
+  const chooseBed = async () => {
+    const [path] = (await window.electronAPI?.playout?.pickFiles(false)) ?? [];
+    if (path) onChange({ bed: { ...bed, path } });
   };
 
   return (
@@ -205,6 +214,64 @@ const NewsSourceEditor: React.FC<{
           <Switch checked={!!source.skipWhenOld} onCheckedChange={skip => onChange({ skipWhenOld: skip || undefined })} />
           {t('news.skipWhenOld')}
         </label>
+      </div>
+
+      <div className="space-y-2 border-t border-rule pt-3">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch checked={bed.enabled} onCheckedChange={enabled => onChange({ bed: { ...bed, enabled } })} />
+          {t('news.bed')}
+        </label>
+        {bed.enabled && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={bed.path}
+                onChange={e => onChange({ bed: { ...bed, path: e.target.value } })}
+                className={`${FIELD} min-w-0 flex-1 font-mono`}
+                aria-label={t('news.bedFile')}
+                placeholder={t('news.bedPlaceholder')}
+              />
+              <Button variant="outline" size="sm" className={SMALL_BUTTON} disabled={!desktop} onClick={() => void chooseBed()}>
+                <FolderOpen size={14} /> {t('news.choose')}
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <Label className="text-ink-2">{t('news.bedLevel')}</Label>
+              <Input
+                type="number"
+                min={-40}
+                max={0}
+                value={bed.gainDb}
+                onChange={e => onChange({ bed: { ...bed, gainDb: Math.max(-40, Math.min(0, Math.round(Number(e.target.value) || 0))) } })}
+                className={`${FIELD} w-20`}
+                aria-label={t('news.bedLevel')}
+              />
+              <span className="text-muted">dB</span>
+              <span className="text-ink-2">
+                {bed.newsAt > 0 ? t('news.bedNewsAt', { time: formatPrecise(bed.newsAt) }) : t('news.bedTogether')}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                className={SMALL_BUTTON}
+                disabled={!desktop || !bed.path || !source.path}
+                onClick={() => setEditingBed(true)}
+              >
+                <SlidersHorizontal size={14} /> {t('news.bedEdit')}
+              </Button>
+            </div>
+            <p className="text-xs text-muted">{t('news.bedHelp')}</p>
+            <NewsBedEditor
+              open={editingBed}
+              bedPath={bed.path}
+              newsPath={source.path}
+              newsAt={bed.newsAt}
+              gainDb={bed.gainDb}
+              onSave={values => onChange({ bed: { ...bed, ...values } })}
+              onClose={() => setEditingBed(false)}
+            />
+          </>
+        )}
       </div>
 
       <Button
